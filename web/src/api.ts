@@ -1,0 +1,157 @@
+import type { ViewName } from './constants/views'
+
+export interface Feed {
+  id: number
+  url: string
+  title: string
+  htmlUrl: string | null
+  group: ViewName
+  folder: string | null
+  lastFetchedAt: number | null
+  lastError: string | null
+  unread: number
+}
+
+export interface MediaItem {
+  url: string
+  type: 'photo' | 'video'
+}
+
+export interface EntrySummary {
+  id: number
+  feedId: number
+  title: string
+  url: string | null
+  author: string | null
+  snippet: string
+  image: string | null
+  media: MediaItem[]
+  publishedAt: number
+  read: 0 | 1
+  starred: 0 | 1
+  feedTitle: string
+  feedHtmlUrl: string | null
+  content?: string
+}
+
+export interface EntryFull extends EntrySummary {
+  content: string
+}
+
+export interface Selection {
+  view: ViewName
+  folder?: string
+  feedId?: number
+  starred?: boolean
+}
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+  return res.json() as Promise<T>
+}
+
+function parseMedia(raw: unknown): MediaItem[] {
+  if (typeof raw !== 'string' || !raw) return []
+  try { return JSON.parse(raw) as MediaItem[] } catch { return [] }
+}
+
+const normalizeEntry = <T extends { media: unknown }>(e: T) => ({ ...e, media: parseMedia(e.media) })
+
+export const api = {
+  feeds: () => fetch('/api/feeds').then((r) => json<Feed[]>(r)),
+
+  entries: (
+    sel: Selection,
+    opts: { unreadOnly: boolean; withContent?: boolean; limit?: number },
+    cursor?: { before: number; beforeId: number },
+  ) => {
+    const params = new URLSearchParams()
+    if (sel.feedId) params.set('feedId', String(sel.feedId))
+    else if (sel.folder) params.set('folder', sel.folder)
+    else params.set('group', sel.view)
+    if (sel.starred) params.set('starred', '1')
+    if (opts.unreadOnly) params.set('unread', '1')
+    if (opts.withContent) params.set('withContent', '1')
+    if (opts.limit) params.set('limit', String(opts.limit))
+    if (cursor) {
+      params.set('before', String(cursor.before))
+      params.set('beforeId', String(cursor.beforeId))
+    }
+    return fetch(`/api/entries?${params}`)
+      .then((r) => json<(EntrySummary & { media: unknown })[]>(r))
+      .then((list) => list.map(normalizeEntry) as EntrySummary[])
+  },
+
+  entry: (id: number) =>
+    fetch(`/api/entries/${id}`)
+      .then((r) => json<EntryFull & { media: unknown }>(r))
+      .then((e) => normalizeEntry(e) as EntryFull),
+
+  setState: (id: number, state: { read?: boolean; starred?: boolean }) =>
+    fetch(`/api/entries/${id}/state`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(state),
+    }).then((r) => json<{ ok: boolean }>(r)),
+
+  markAllRead: (sel: Selection) =>
+    fetch('/api/mark-all-read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        group: sel.view,
+        folder: sel.folder,
+        feedId: sel.feedId,
+      }),
+    }).then((r) => json<{ ok: boolean; changed: number }>(r)),
+
+  refresh: () =>
+    fetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r) => json<{ ok: boolean }>(r)),
+
+  refreshStatus: () =>
+    fetch('/api/refresh/status').then((r) =>
+      json<{ running: boolean; total: number; done: number }>(r)),
+
+  markReadBatch: (ids: number[]) =>
+    fetch('/api/entries/read-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    }).then((r) => json<{ ok: boolean; changed: number }>(r)),
+
+  readability: (id: number) =>
+    fetch(`/api/entries/${id}/readability`).then(async (r) => {
+      const body = await r.json()
+      if (!r.ok) throw new Error(body.error ?? `${r.status}`)
+      return body as { content: string }
+    }),
+
+  previewFeed: (url: string) =>
+    fetch('/api/feeds/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    }).then(async (r) => {
+      const body = await r.json()
+      if (!r.ok) throw new Error(body.error ?? `${r.status}`)
+      return body as { feedUrl: string; title: string; description: string; siteUrl: string | null; itemCount: number; latest: string | null }
+    }),
+
+  addFeed: (data: { url: string; title: string; htmlUrl?: string | null; group: string; folder?: string | null }) =>
+    fetch('/api/feeds', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }).then((r) => json<{ ok: boolean; id: number }>(r)),
+
+  updateFeed: (id: number, data: { title?: string; folder?: string | null; group?: string }) =>
+    fetch(`/api/feeds/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }).then((r) => json<{ ok: boolean }>(r)),
+
+  deleteFeed: (id: number) =>
+    fetch(`/api/feeds/${id}`, { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
+}

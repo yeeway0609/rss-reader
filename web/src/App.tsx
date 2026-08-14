@@ -1,0 +1,213 @@
+// 對應 Folo MainDestopLayout + AIEnhancedTimelineLayout 的三欄組合
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, type Selection } from './api'
+import { getView, views, type ViewName } from './constants/views'
+import { nav } from './nav'
+import { useSettings } from './settings'
+import { SubscriptionColumn } from './modules/subscription-column/SubscriptionColumn'
+import { EntryColumn } from './modules/entry-column/EntryColumn'
+import { EntryContent, EntryModal } from './modules/entry-content/EntryContent'
+
+/* Folo defaults.ts：feedColWidth 256（256–300）、entryColWidth 450 */
+const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
+
+export default function App() {
+  const [selection, setSelection] = useState<Selection>({ view: 'Articles' })
+  const [selectedEntryId, setSelectedEntryId] = useState<number | null>(null)
+  const [feedColWidth, setFeedColWidth] = useState(() => loadWidth('folo-lite:feedColWidth', 256))
+  const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', 450))
+  const queryClient = useQueryClient()
+  const { settings, set } = useSettings()
+
+  const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds, refetchInterval: 60_000 })
+  const view = getView(selection.view)
+  const wideMode = !!view.wideMode || !!view.gridMode
+
+  const selectEntry = useCallback((id: number) => {
+    setSelectedEntryId(id)
+    api.setState(id, { read: true }).then(() => {
+      queryClient.invalidateQueries({ queryKey: ['feeds'] })
+    })
+  }, [queryClient])
+
+  const changeSelection = useCallback((sel: Selection) => {
+    setSelection(sel)
+    setSelectedEntryId(null)
+  }, [])
+
+  /* 鍵盤導航註冊 */
+  nav.selectedId = selectedEntryId
+  nav.selectEntry = selectEntry
+  nav.setView = useCallback((v: ViewName) => changeSelection({ view: v }), [changeSelection])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+
+      switch (e.key) {
+        case 'Escape':
+          setSelectedEntryId(null)
+          return
+        case 'ArrowRight':
+        case 'j': {
+          if (nav.overlayOpen) return
+          e.preventDefault()
+          const idx = nav.entries.findIndex((en) => en.id === nav.selectedId)
+          const next = nav.entries[idx + 1] ?? nav.entries[0]
+          if (next) nav.selectEntry(next.id)
+          return
+        }
+        case 'ArrowLeft':
+        case 'k': {
+          if (nav.overlayOpen) return
+          e.preventDefault()
+          const idx = nav.entries.findIndex((en) => en.id === nav.selectedId)
+          const prev = idx > 0 ? nav.entries[idx - 1] : null
+          if (prev) nav.selectEntry(prev.id)
+          return
+        }
+        case 'ArrowDown':
+        case 'ArrowUp': {
+          if (nav.overlayOpen) return
+          const delta = e.key === 'ArrowDown' ? 240 : -240
+          const el = nav.readerEl ?? nav.listEl
+          if (el) {
+            e.preventDefault()
+            el.scrollBy({ top: delta, behavior: 'smooth' })
+          }
+          return
+        }
+        case 'm': {
+          const entry = nav.entries.find((en) => en.id === nav.selectedId)
+          if (entry) {
+            api.setState(entry.id, { read: !entry.read }).then(() => queryClient.invalidateQueries())
+          }
+          return
+        }
+        case 's': {
+          const entry = nav.entries.find((en) => en.id === nav.selectedId)
+          if (entry) {
+            api.setState(entry.id, { starred: !entry.starred }).then(() => queryClient.invalidateQueries())
+          }
+          return
+        }
+        case 'v':
+        case 'o': {
+          const entry = nav.entries.find((en) => en.id === nav.selectedId)
+          if (entry?.url) window.open(entry.url, '_blank')
+          return
+        }
+        case 'u':
+          set('unreadOnly', !settings.unreadOnly)
+          return
+        case '1':
+        case '2':
+        case '3': {
+          const v = views[Number(e.key) - 1]
+          if (v) nav.setView(v.view)
+          return
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [queryClient, set, settings.unreadOnly])
+
+  const showRightColumn = !wideMode
+  const showEntryDetails = showRightColumn && selectedEntryId != null
+
+  return (
+    <div className="relative z-0 flex h-screen overflow-hidden bg-background text-text">
+      <SubscriptionColumn
+        feeds={feedsQuery.data ?? []}
+        selection={selection}
+        onSelect={changeSelection}
+        width={feedColWidth}
+      />
+      <Splitter
+        onDrag={(dx, start) => setFeedColWidth(Math.min(300, Math.max(256, start + dx)))}
+        getStart={() => feedColWidth}
+        onEnd={() => localStorage.setItem('folo-lite:feedColWidth', String(feedColWidth))}
+      />
+
+      <main className="flex min-w-0 flex-1 bg-background">
+        <div className="flex h-full min-w-0 flex-1">
+          {/* 第二欄：entry list */}
+          <div
+            className={
+              showEntryDetails
+                ? 'relative flex h-full flex-none flex-col overflow-hidden'
+                : 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden'
+            }
+            style={showEntryDetails ? { flexBasis: entryColWidth, minWidth: 300 } : undefined}
+          >
+            <EntryColumn
+              selection={selection}
+              feeds={feedsQuery.data ?? []}
+              selectedEntryId={selectedEntryId}
+              onSelectEntry={selectEntry}
+            />
+          </div>
+
+          {/* 第三欄：entry content（非寬模式） */}
+          {showEntryDetails && (
+            <>
+              <Splitter
+                onDrag={(dx, start) => setEntryColWidth(Math.min(Math.max(600, window.innerWidth / 2), Math.max(300, start + dx)))}
+                getStart={() => entryColWidth}
+                onEnd={() => localStorage.setItem('folo-lite:entryColWidth', String(entryColWidth))}
+              />
+              <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l border-border bg-background">
+                <EntryContent entryId={selectedEntryId!} onClose={() => setSelectedEntryId(null)} />
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+
+      {/* 寬模式：覆蓋層閱讀器 */}
+      {wideMode && selectedEntryId != null && (
+        <EntryModal entryId={selectedEntryId} onClose={() => setSelectedEntryId(null)} />
+      )}
+    </div>
+  )
+}
+
+/* 對應 Folo PanelSplitter：w-0 + 絕對定位 2px 把手 */
+function Splitter({ onDrag, getStart, onEnd }: {
+  onDrag: (dx: number, startWidth: number) => void
+  getStart: () => number
+  onEnd: () => void
+}) {
+  const [dragging, setDragging] = useState(false)
+  const state = useRef({ startX: 0, startWidth: 0 })
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    state.current = { startX: e.clientX, startWidth: getStart() }
+    setDragging(true)
+    const onMove = (ev: PointerEvent) => onDrag(ev.clientX - state.current.startX, state.current.startWidth)
+    const onUp = () => {
+      setDragging(false)
+      onEnd()
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
+  return (
+    <div className="relative h-full w-0 shrink-0">
+      <div
+        onPointerDown={onPointerDown}
+        className={
+          'absolute inset-y-0 z-[3] w-[2px] -translate-x-1/2 cursor-ew-resize bg-transparent hover:bg-gray-400 dark:hover:bg-neutral-500' +
+          (dragging ? ' !bg-accent' : '')
+        }
+      />
+    </div>
+  )
+}
