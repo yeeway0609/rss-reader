@@ -9,6 +9,11 @@ import { SubscriptionColumn } from './modules/subscription-column/SubscriptionCo
 import { EntryColumn } from './modules/entry-column/EntryColumn'
 import { EntryContent, EntryModal } from './modules/entry-content/EntryContent'
 import { DiscoverPage } from './modules/discover/DiscoverPage'
+import { EntryActionsContext } from './modules/entry-actions/entry-actions'
+import { EditFeedModal } from './modules/subscription-column/feed-management'
+import { MediaLightbox } from './components/ui/media/MediaLightbox'
+import { ShortcutsModal } from './modules/shortcuts/ShortcutsModal'
+import type { EntrySummary, Feed } from './api'
 
 /* Folo defaults.ts：feedColWidth 256（256–300）、entryColWidth 450 */
 const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
@@ -17,6 +22,9 @@ export default function App() {
   const [selection, setSelection] = useState<Selection>({ view: 'Articles' })
   const [selectedEntryId, setSelectedEntryId] = useState<number | null>(null)
   const [showDiscover, setShowDiscover] = useState(false)
+  const [showShortcuts, setShowShortcuts] = useState(false)
+  const [editFeed, setEditFeed] = useState<{ feed: Feed; mode: 'rename' | 'move' } | null>(null)
+  const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
   const [feedColWidth, setFeedColWidth] = useState(() => loadWidth('folo-lite:feedColWidth', 256))
   const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', 450))
   const queryClient = useQueryClient()
@@ -54,6 +62,14 @@ export default function App() {
           setShowDiscover(false)
           setSelectedEntryId(null)
           return
+        case '?':
+          setShowShortcuts((v) => !v)
+          return
+        case 'b': {
+          const entry = nav.entries.find((en) => en.id === nav.selectedId)
+          if (entry?.url) window.open(entry.url, '_blank')
+          return
+        }
         case 'ArrowRight':
         case 'j': {
           if (nav.overlayOpen) return
@@ -123,6 +139,13 @@ export default function App() {
   const showEntryDetails = showRightColumn && selectedEntryId != null
 
   return (
+    <EntryActionsContext.Provider
+      value={{
+        feeds: feedsQuery.data ?? [],
+        openEditFeed: (feed, mode) => setEditFeed({ feed, mode }),
+        openGallery: (entry, index = 0) => setGallery({ entry, index }),
+      }}
+    >
     <div className="relative z-0 flex h-screen overflow-hidden bg-background text-text">
       <SubscriptionColumn
         feeds={feedsQuery.data ?? []}
@@ -180,7 +203,28 @@ export default function App() {
       {wideMode && selectedEntryId != null && (
         <EntryModal entryId={selectedEntryId} onClose={() => setSelectedEntryId(null)} />
       )}
+
+      {editFeed && (
+        <EditFeedModal
+          feed={editFeed.feed}
+          mode={editFeed.mode}
+          feeds={feedsQuery.data ?? []}
+          onClose={() => setEditFeed(null)}
+        />
+      )}
+      {gallery && (
+        <MediaLightbox
+          media={gallery.entry.media}
+          index={gallery.index}
+          title={gallery.entry.title}
+          entryUrl={gallery.entry.url}
+          onIndexChange={(index) => setGallery({ ...gallery, index })}
+          onClose={() => setGallery(null)}
+        />
+      )}
+      {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
     </div>
+    </EntryActionsContext.Provider>
   )
 }
 

@@ -1,0 +1,231 @@
+// 文章操作（對應 Folo modules/command/commands/entry.tsx + 截圖的右鍵選單）
+// 動作 id 同時用於工具欄自訂（settings.toolbarMain / toolbarMore）
+import { createContext, useCallback, useContext } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { api, type EntrySummary, type Feed } from '../../api'
+import { nav } from '../../nav'
+import type { MenuItem } from '../../components/ui/primitives'
+
+export interface EntryActionsCtx {
+  feeds: Feed[]
+  openEditFeed: (feed: Feed, mode: 'rename' | 'move') => void
+  openGallery: (entry: EntrySummary, index?: number) => void
+}
+
+export const EntryActionsContext = createContext<EntryActionsCtx>({
+  feeds: [],
+  openEditFeed: () => {},
+  openGallery: () => {},
+})
+
+export interface ActionDef {
+  id: string
+  label: string
+  icon: string // iconify class
+  shortcut?: string
+  available?: (entry: EntrySummary) => boolean
+  danger?: boolean
+  run: (entry: EntrySummary) => void
+}
+
+/** 全部可用動作（工具欄與選單共用）。readability 是閱讀面板的本地狀態，由 EntryContent 另行處理 */
+export function useEntryActions() {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const ctx = useContext(EntryActionsContext)
+
+  const invalidate = useCallback(() => queryClient.invalidateQueries(), [queryClient])
+
+  const markBatch = useCallback((ids: number[]) => {
+    if (!ids.length) {
+      toast.info('沒有可標記的未讀文章')
+      return
+    }
+    api.markReadBatch(ids).then(() => {
+      invalidate()
+      toast.success(`已將 ${ids.length} 篇標記為已讀`)
+    })
+  }, [invalidate])
+
+  const copy = useCallback((text: string, which: string) => {
+    navigator.clipboard.writeText(text)
+    toast.success(t('entry_actions.copied_notify', { which, defaultValue: `${which}已複製到剪貼簿` }))
+  }, [t])
+
+  const findFeed = useCallback(
+    (entry: EntrySummary) => ctx.feeds.find((f) => f.id === entry.feedId),
+    [ctx.feeds],
+  )
+
+  const which = t('words.browser', { ns: 'common', defaultValue: '瀏覽器' })
+
+  const actions: ActionDef[] = [
+    {
+      id: 'star',
+      label: t('entry_actions.star'),
+      icon: 'icon-[mingcute--star-line]',
+      shortcut: 'S',
+      run: (entry) => api.setState(entry.id, { starred: !entry.starred }).then(invalidate),
+    },
+    {
+      id: 'openInNewTab',
+      label: t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中打開' }),
+      icon: 'icon-[mingcute--tab-new-line]',
+      shortcut: 'B',
+      available: (entry) => !!entry.url,
+      run: (entry) => { if (entry.url) window.open(entry.url, '_blank') },
+    },
+    {
+      id: 'openInBrowser',
+      label: t('entry_actions.open_in_browser', { which }),
+      icon: 'icon-[mingcute--world-2-line]',
+      shortcut: 'V',
+      available: (entry) => !!entry.url,
+      run: (entry) => { if (entry.url) window.open(entry.url, '_blank') },
+    },
+    {
+      id: 'markRead',
+      label: t('entry_actions.mark_as_read'),
+      icon: 'icon-[mingcute--round-line]',
+      shortcut: 'M',
+      run: (entry) => api.setState(entry.id, { read: !entry.read }).then(invalidate),
+    },
+    {
+      id: 'markUnread',
+      label: t('entry_actions.mark_as_unread'),
+      icon: 'icon-[mingcute--round-line]',
+      run: (entry) => api.setState(entry.id, { read: false }).then(invalidate),
+    },
+    {
+      id: 'markAboveAsRead',
+      label: t('entry_actions.mark_above_as_read'),
+      icon: 'icon-[mingcute--align-arrow-up-line]',
+      run: (entry) => {
+        const idx = nav.entries.findIndex((e) => e.id === entry.id)
+        if (idx > 0) markBatch(nav.entries.slice(0, idx).filter((e) => !e.read).map((e) => e.id))
+      },
+    },
+    {
+      id: 'markBelowAsRead',
+      label: t('entry_actions.mark_below_as_read'),
+      icon: 'icon-[mingcute--align-arrow-down-line]',
+      run: (entry) => {
+        const idx = nav.entries.findIndex((e) => e.id === entry.id)
+        if (idx >= 0) markBatch(nav.entries.slice(idx + 1).filter((e) => !e.read).map((e) => e.id))
+      },
+    },
+    {
+      id: 'imageGallery',
+      label: t('entry_actions.image_gallery'),
+      icon: 'icon-[mingcute--pic-line]',
+      available: (entry) => entry.media.length > 0,
+      run: (entry) => ctx.openGallery(entry, 0),
+    },
+    {
+      id: 'copyLink',
+      label: t('entry_actions.copy_link'),
+      icon: 'icon-[mingcute--link-line]',
+      available: (entry) => !!entry.url,
+      run: (entry) => { if (entry.url) copy(entry.url, '連結') },
+    },
+    {
+      id: 'copyTitle',
+      label: t('entry_actions.copy_title'),
+      icon: 'icon-[mingcute--copy-line]',
+      run: (entry) => copy(entry.title, '標題'),
+    },
+    {
+      id: 'copyEntryId',
+      label: t('entry_actions.copy_entry_id', { defaultValue: '複製條目 ID' }),
+      icon: 'icon-[mingcute--hashtag-line]',
+      run: (entry) => copy(String(entry.id), '條目 ID'),
+    },
+    {
+      id: 'editFeed',
+      label: t('sidebar.feed_actions.edit_feed'),
+      icon: 'icon-[mingcute--edit-line]',
+      shortcut: 'E',
+      run: (entry) => {
+        const feed = findFeed(entry)
+        if (feed) ctx.openEditFeed(feed, 'rename')
+      },
+    },
+    {
+      id: 'moveToCategory',
+      label: t('sidebar.feed_column.context_menu.move_to_category', { defaultValue: '移動到類別' }),
+      icon: 'icon-[mingcute--folder-transfer-line]',
+      run: (entry) => {
+        const feed = findFeed(entry)
+        if (feed) ctx.openEditFeed(feed, 'move')
+      },
+    },
+    {
+      id: 'unfollow',
+      label: t('sidebar.feed_actions.unfollow_feed'),
+      icon: 'icon-[mingcute--unlink-line]',
+      danger: true,
+      run: (entry) => {
+        const feed = findFeed(entry)
+        if (feed && confirm(`確定要取消跟隨「${feed.title}」？已抓取的文章會一併刪除。`)) {
+          api.deleteFeed(feed.id).then(() => {
+            invalidate()
+            toast.success(`已取消跟隨「${feed.title}」`)
+          })
+        }
+      },
+    },
+  ]
+
+  const getAction = (id: string) => actions.find((a) => a.id === id)
+
+  /** 「移動到類別」子選單：直接列出該視圖現有資料夾（同 Folo 的 submenu 行為） */
+  const buildMoveToCategorySubmenu = useCallback((feed: Feed): MenuItem => {
+    const folders = [...new Set(ctx.feeds.filter((f) => f.group === feed.group && f.folder).map((f) => f.folder!))]
+    const moveTo = (folder: string | null) =>
+      api.updateFeed(feed.id, { folder }).then(() => {
+        invalidate()
+        toast.success(folder ? `已移動到「${folder}」` : '已移出資料夾')
+      })
+    return {
+      label: t('sidebar.feed_column.context_menu.move_to_category', { defaultValue: '移動到類別' }),
+      children: [
+        ...folders.map((folder): MenuItem => ({ label: folder, onClick: () => moveTo(folder) })),
+        ...(folders.length ? [{ type: 'separator' } as MenuItem] : []),
+        ...(feed.folder ? [{ label: '移出資料夾', onClick: () => moveTo(null) } as MenuItem] : []),
+        { label: '新增資料夾…', onClick: () => ctx.openEditFeed(feed, 'move') },
+      ],
+    }
+  }, [ctx, invalidate, t])
+
+  /** 截圖那個右鍵/更多選單的項目組合 */
+  const buildEntryMenu = (entry: EntrySummary): MenuItem[] => {
+    const item = (id: string): MenuItem | null => {
+      const a = getAction(id)
+      if (!a || (a.available && !a.available(entry))) return null
+      return { label: a.label, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
+    }
+    const sep: MenuItem = { type: 'separator' }
+    const compact = (list: (MenuItem | null)[]) => list.filter(Boolean) as MenuItem[]
+    const feed = findFeed(entry)
+    return compact([
+      item('star'),
+      item('openInNewTab'),
+      item('markRead'),
+      item('markAboveAsRead'),
+      item('markBelowAsRead'),
+      item('imageGallery'),
+      sep,
+      item('editFeed'),
+      item('unfollow'),
+      feed ? buildMoveToCategorySubmenu(feed) : null,
+      sep,
+      item('copyLink'),
+      item('copyTitle'),
+      item('copyEntryId'),
+    ])
+  }
+
+  return { actions, getAction, buildEntryMenu, buildMoveToCategorySubmenu }
+}

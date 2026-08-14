@@ -1,8 +1,8 @@
 // 對應 Folo modules/entry-column/index.tsx + list.tsx + layouts/EntryListHeader.tsx
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import clsx from 'clsx'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
 import { api, type EntrySummary, type Feed, type Selection } from '../../api'
 import { getView, readableContentMaxWidth } from '../../constants/views'
 import { nav } from '../../nav'
@@ -10,12 +10,18 @@ import { useSettings } from '../../settings'
 import {
   CheckCircleIcon, RefreshIcon, RoundIcon, RoundOutlineIcon, StarIcon, StarOutlineIcon, WorldIcon,
 } from '../../components/icons'
-import { Tooltip } from '../../components/ui/primitives'
+import { ContextMenu, Tooltip } from '../../components/ui/primitives'
+import { ScrollArea } from '../../components/ui/ScrollArea'
+import { useTranslation } from 'react-i18next'
+import { useEntryActions } from '../entry-actions/entry-actions'
 import { ListItem } from './templates/ListItemTemplate'
 import { SocialMediaItem } from './items/SocialMediaItem'
 import { PictureMasonry } from './PictureMasonry'
 
 const PAGE_SIZE = 60
+
+/* 捲動位置記憶（對應 Folo list.tsx 的 scroll offset LRU 快取） */
+const scrollMemory = new Map<string, number>()
 
 /* 滾動即標已讀的批次器（Folo batchMarkRead + READ_MARK_BATCH_WINDOW） */
 function createReadBatcher(onFlush: () => void) {
@@ -45,6 +51,7 @@ interface Props {
 }
 
 export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }: Props) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { settings, set } = useSettings()
   const view = getView(selection.view)
@@ -86,6 +93,25 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     return () => { nav.listEl = null }
   })
 
+  /* 捲動位置記憶：切換視圖/訂閱源後回來還原位置 */
+  const scrollKey = JSON.stringify([selection, unreadOnly])
+  useLayoutEffect(() => {
+    if (entriesQuery.isLoading) return
+    const el = scrollRef.current
+    if (el) el.scrollTop = scrollMemory.get(scrollKey) ?? 0
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollKey, entriesQuery.isLoading])
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const onScroll = () => {
+      scrollMemory.set(scrollKey, el.scrollTop)
+      if (scrollMemory.size > 50) scrollMemory.delete(scrollMemory.keys().next().value!)
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [scrollKey])
+
   /* 滾動即標已讀：只更新快取內的 read 標記，不觸發列表重排 */
   const readBatcher = useMemo(() => createReadBatcher(() => {
     queryClient.invalidateQueries({ queryKey: ['feeds'] })
@@ -104,10 +130,10 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
   }, [readBatcher, queryClient])
 
   const headerTitle = selection.starred
-    ? '星標'
+    ? t('words.starred', { ns: 'common' })
     : selection.feedId
-      ? feeds.find((f) => f.id === selection.feedId)?.title ?? '訂閱'
-      : selection.folder ?? view.label
+      ? feeds.find((f) => f.id === selection.feedId)?.title ?? ''
+      : selection.folder ?? t(view.i18nKey, { ns: 'common', defaultValue: view.label })
 
   /* 瀑布牆的無限捲動 */
   useEffect(() => {
@@ -134,20 +160,23 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             <span className="truncate">{headerTitle}</span>
           </div>
           <div className="relative z-[1] flex items-center gap-2 self-baseline text-text-secondary">
-            <HeaderButton title="重新整理" onClick={() => refreshMutation.mutate()}>
+            <HeaderButton title={t('entry_list_header.refresh')} onClick={() => refreshMutation.mutate()}>
               <RefreshIcon className={clsx('size-4', refreshMutation.isPending && 'animate-spin')} />
             </HeaderButton>
-            <HeaderButton title={unreadOnly ? '顯示全部' : '只看未讀 (u)'} onClick={() => set('unreadOnly', !unreadOnly)}>
+            <HeaderButton
+              title={unreadOnly ? t('entry_list_header.show_all') : t('entry_list_header.show_unread_only')}
+              onClick={() => set('unreadOnly', !unreadOnly)}
+            >
               {unreadOnly ? <RoundIcon className="size-4" /> : <RoundOutlineIcon className="size-4" />}
             </HeaderButton>
-            <HeaderButton title="全部標為已讀" onClick={() => markAllMutation.mutate()}>
+            <HeaderButton title={t('sidebar.feed_actions.mark_all_as_read')} onClick={() => markAllMutation.mutate()}>
               <CheckCircleIcon className="size-4" />
             </HeaderButton>
           </div>
         </div>
       </div>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+      <ScrollArea className="flex-1" viewportRef={scrollRef}>
         {entriesQuery.isLoading ? (
           <p className="p-6 text-sm text-text-tertiary">載入中…</p>
         ) : entries.length === 0 ? (
@@ -161,6 +190,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             onOpen={onSelectEntry}
             scrollRef={scrollRef}
             onScrolledPast={settings.scrollMarkUnread ? markScrolledPast : undefined}
+            onRendered={settings.renderMarkUnread ? markScrolledPast : undefined}
           />
         ) : (
           <EntryList
@@ -177,7 +207,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             hoverMarkUnread={settings.hoverMarkUnread}
           />
         )}
-      </div>
+      </ScrollArea>
     </div>
   )
 }
@@ -243,12 +273,28 @@ function EntryList({
     return out
   }, [entries, groupByDate])
 
+  /* sticky 日期標題（對應 Folo list.tsx 的 rangeExtractor 技巧） */
+  const stickyIndexes = useMemo(
+    () => rows.map((r, i) => (r.type === 'date' ? i : -1)).filter((i) => i >= 0),
+    [rows],
+  )
+  const activeStickyIndexRef = useRef(-1)
+
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: (i) => (rows[i]?.type === 'date' ? 36 : 112),
     overscan: 5,
     gap: view === 'SocialMedia' ? 10 : 0,
+    rangeExtractor: useCallback((range: Range) => {
+      activeStickyIndexRef.current =
+        [...stickyIndexes].reverse().find((i) => range.startIndex >= i) ?? -1
+      const next = new Set([
+        ...(activeStickyIndexRef.current >= 0 ? [activeStickyIndexRef.current] : []),
+        ...defaultRangeExtractor(range),
+      ])
+      return [...next].sort((a, b) => a - b)
+    }, [stickyIndexes]),
   })
 
   const virtualItems = virtualizer.getVirtualItems()
@@ -278,6 +324,7 @@ function EntryList({
   const toggleState = (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
     api.setState(entry.id, state).then(() => queryClient.invalidateQueries())
 
+  const { buildEntryMenu } = useEntryActions()
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   return (
@@ -285,19 +332,21 @@ function EntryList({
       {virtualItems.map((vi) => {
         const row = rows[vi.index]
         if (!row) return null
+        const isActiveSticky = row.type === 'date' && vi.index === activeStickyIndexRef.current
         return (
           <div
             key={row.key}
             data-index={vi.index}
             ref={virtualizer.measureElement}
-            className="absolute left-0 top-0 w-full"
-            style={{ transform: `translateY(${vi.start}px)` }}
+            className={clsx(isActiveSticky ? 'sticky z-[2]' : 'absolute', 'left-0 top-0 w-full')}
+            style={isActiveSticky ? undefined : { transform: `translateY(${vi.start}px)` }}
           >
             {row.type === 'date' ? (
-              <div className={clsx(readableContentMaxWidth, 'pl-4 pr-3')}>
+              <div className={clsx(readableContentMaxWidth, 'bg-background pl-4 pr-3')}>
                 <div className="flex h-9 items-end pb-1 text-xs font-semibold text-text-secondary">{row.label}</div>
               </div>
             ) : (
+              <ContextMenu items={buildEntryMenu(row.entry)}>
               <div
                 data-active={row.entry.id === selectedEntryId}
                 onClick={() => onSelectEntry(row.entry.id)}
@@ -318,30 +367,45 @@ function EntryList({
                   ? <SocialMediaItem entry={row.entry} />
                   : <ListItem entry={row.entry} />}
                 {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列） */}
-                <div className="absolute right-2 top-2 z-[2] hidden items-center gap-0.5 rounded-lg border border-border bg-background p-0.5 shadow-sm group-hover/wrapper:flex">
-                  <MiniAction
-                    title={row.entry.starred ? '取消星標 (s)' : '星標 (s)'}
-                    onClick={(e) => { e.stopPropagation(); toggleState(row.entry, { starred: !row.entry.starred }) }}
-                  >
-                    {row.entry.starred ? <StarIcon className="size-3.5 text-amber-500" /> : <StarOutlineIcon className="size-3.5" />}
-                  </MiniAction>
-                  <MiniAction
-                    title={row.entry.read ? '標為未讀 (m)' : '標為已讀 (m)'}
-                    onClick={(e) => { e.stopPropagation(); toggleState(row.entry, { read: !row.entry.read }) }}
-                  >
-                    {row.entry.read ? <RoundOutlineIcon className="size-3.5" /> : <RoundIcon className="size-3.5" />}
-                  </MiniAction>
-                  {row.entry.url && (
-                    <MiniAction title="開啟原文 (v)" onClick={(e) => { e.stopPropagation(); window.open(row.entry.url!, '_blank') }}>
-                      <WorldIcon className="size-3.5" />
-                    </MiniAction>
-                  )}
-                </div>
+                <EntryHoverActions entry={row.entry} toggleState={toggleState} />
               </div>
+              </ContextMenu>
             )}
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/* hover 動作列（文案用 Folo entry_actions.*） */
+function EntryHoverActions({ entry, toggleState }: {
+  entry: EntrySummary
+  toggleState: (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="absolute right-2 top-2 z-[2] hidden items-center gap-0.5 rounded-lg border border-border bg-background p-0.5 shadow-sm group-hover/wrapper:flex">
+      <MiniAction
+        title={entry.starred ? t('entry_actions.unstar', { defaultValue: '取消收藏' }) : t('entry_actions.star')}
+        onClick={(e) => { e.stopPropagation(); toggleState(entry, { starred: !entry.starred }) }}
+      >
+        {entry.starred ? <StarIcon className="size-3.5 text-amber-500" /> : <StarOutlineIcon className="size-3.5" />}
+      </MiniAction>
+      <MiniAction
+        title={t('entry_actions.mark_as_read')}
+        onClick={(e) => { e.stopPropagation(); toggleState(entry, { read: !entry.read }) }}
+      >
+        {entry.read ? <RoundOutlineIcon className="size-3.5" /> : <RoundIcon className="size-3.5" />}
+      </MiniAction>
+      {entry.url && (
+        <MiniAction
+          title={t('entry_actions.open_in_browser', { which: t('words.browser', { ns: 'common', defaultValue: '瀏覽器' }) })}
+          onClick={(e) => { e.stopPropagation(); window.open(entry.url!, '_blank') }}
+        >
+          <WorldIcon className="size-3.5" />
+        </MiniAction>
+      )}
     </div>
   )
 }

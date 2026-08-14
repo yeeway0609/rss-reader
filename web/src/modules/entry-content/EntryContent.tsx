@@ -1,20 +1,24 @@
 // 對應 Folo modules/entry-content：header（3.25rem 動作列）+ EntryTitle + 內文 + Readability
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api'
 import { nav } from '../../nav'
 import { useSettings } from '../../settings'
 import { FeedIcon } from '../../components/ui/FeedIcon'
 import { RelativeTime } from '../../components/ui/RelativeTime'
 import {
-  CalendarIcon, CloseIcon, DocumentFillIcon, DocumentIcon, RoundOutlineIcon,
-  StarIcon, StarOutlineIcon, UserIcon, WorldIcon,
+  CalendarIcon, CloseIcon, DocumentFillIcon, DocumentIcon, StarIcon, UserIcon,
 } from '../../components/icons'
-import { DialogShell, Tooltip } from '../../components/ui/primitives'
+import { DialogShell, DropdownMenu, Tooltip, type MenuItem } from '../../components/ui/primitives'
+import { useTranslation } from 'react-i18next'
+import { useEntryActions } from '../entry-actions/entry-actions'
+import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
+import { ScrollArea } from '../../components/ui/ScrollArea'
+import { cn } from '../../lib/cn'
 
 export function EntryContent({ entryId, onClose }: { entryId: number; onClose: () => void }) {
-  const queryClient = useQueryClient()
+  const { t } = useTranslation()
   const { settings } = useSettings()
   const scrollElRef = useRef<HTMLDivElement>(null)
   const [readabilityOn, setReadabilityOn] = useState(false)
@@ -30,11 +34,9 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
     staleTime: Infinity,
     retry: false,
   })
-  const stateMutation = useMutation({
-    mutationFn: ({ id, state }: { id: number; state: { read?: boolean; starred?: boolean } }) =>
-      api.setState(id, state),
-    onSuccess: () => queryClient.invalidateQueries(),
-  })
+  const { getAction } = useEntryActions()
+  const [isAtTop, setIsAtTop] = useState(true)
+  const [imageZoom, setImageZoom] = useState<string | null>(null)
 
   /* ↑↓ 捲動內文用 */
   useEffect(() => {
@@ -48,53 +50,146 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
     ? readabilityQuery.data.content
     : entry?.content
 
+  /* 程式碼高亮（shiki，A6）：lang 缺失時用 flourite 猜測（guessCodeLanguage） */
+  const contentElRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!displayContent) return
+    const el = contentElRef.current
+    if (!el) return
+    let cancelled = false
+    ;(async () => {
+      const blocks = [...el.querySelectorAll('pre > code')]
+      if (!blocks.length) return
+      const { codeToHtml } = await import('shiki')
+      for (const code of blocks) {
+        if (cancelled) return
+        const pre = code.parentElement
+        if (!pre || pre.getAttribute('data-highlighted')) continue
+        const text = code.textContent ?? ''
+        let lang = /language-([\w-]+)/.exec(code.className)?.[1]
+        if (!lang && settings.guessCodeLanguage && text.length > 20) {
+          const { default: flourite } = await import('flourite')
+          const guess = flourite(text, { shiki: true }).language
+          if (guess && guess !== 'unknown') lang = guess
+        }
+        try {
+          const html = await codeToHtml(text, {
+            lang: lang ?? 'text',
+            themes: { light: settings.codeHighlightThemeLight, dark: settings.codeHighlightThemeDark },
+          })
+          if (cancelled) return
+          const wrapper = document.createElement('div')
+          wrapper.innerHTML = html
+          const next = wrapper.firstElementChild as HTMLElement | null
+          if (next) {
+            next.setAttribute('data-highlighted', 'true')
+            // 程式碼塊右上角複製鈕（對應 Folo HTML renderer 的 code block 增強）
+            const holder = document.createElement('div')
+            holder.className = 'group/code relative'
+            const copyBtn = document.createElement('button')
+            copyBtn.className = 'absolute right-2 top-2 z-[1] flex size-7 items-center justify-center rounded-md bg-black/30 text-white/80 opacity-0 backdrop-blur transition-opacity duration-200 group-hover/code:opacity-100 hover:bg-black/50'
+            copyBtn.innerHTML = '<span class="icon-[mingcute--copy-line] size-3.5"></span>'
+            copyBtn.title = '複製程式碼'
+            copyBtn.addEventListener('click', () => {
+              navigator.clipboard.writeText(text)
+              copyBtn.innerHTML = '<span class="icon-[mingcute--check-line] size-3.5"></span>'
+              setTimeout(() => { copyBtn.innerHTML = '<span class="icon-[mingcute--copy-line] size-3.5"></span>' }, 1500)
+            })
+            holder.append(next, copyBtn)
+            pre.replaceWith(holder)
+          }
+        } catch { /* 不支援的語言略過 */ }
+      }
+    })()
+    return () => { cancelled = true }
+  }, [displayContent, settings.codeHighlightThemeLight, settings.codeHighlightThemeDark, settings.guessCodeLanguage])
+
   return (
     <div className="flex h-full min-w-0 flex-col overflow-hidden bg-background">
       {/* AIEntryHeader：h-top-header = 3.25rem */}
       <nav className="relative z-10 flex h-[3.25rem] w-full shrink-0 items-center justify-between gap-3 bg-background px-4">
-        <button
-          onClick={onClose}
-          title="關閉 (Esc)"
-          className="inline-flex shrink-0 items-center rounded-full bg-transparent p-2 text-text-secondary hover:bg-fill hover:text-text"
-        >
-          <CloseIcon className="size-5" />
-        </button>
+        {/* EntryHeaderBreadcrumb：預設顯示 feed 名，捲動後淡入文章標題 */}
+        <div className="flex min-w-0 flex-1 items-center gap-1 truncate leading-tight text-text-secondary">
+          <button
+            onClick={onClose}
+            title="關閉 (Esc)"
+            className="inline-flex shrink-0 items-center rounded-full bg-transparent p-2 text-text-secondary hover:bg-fill hover:text-text"
+          >
+            <CloseIcon className="size-5" />
+          </button>
+          {entry && (
+            isAtTop ? (
+              <span className="min-w-0 truncate px-1.5 py-0.5 text-sm">{entry.feedTitle}</span>
+            ) : (
+              <span className="min-w-0 truncate px-1.5 py-0.5 text-base font-bold text-text opacity-100 transition-opacity duration-200">
+                {entry.title}
+              </span>
+            )
+          )}
+        </div>
         <div className="relative flex shrink-0 items-center justify-end gap-2">
           {entry && (
             <>
-              <ActionButton
-                title={readabilityOn ? '關閉全文模式' : '抓取原文全文 (Readability)'}
-                onClick={() => setReadabilityOn((v) => !v)}
+              {/* 工具欄按鈕依 settings.toolbarMain 排序（A1 自訂工具欄） */}
+              {settings.toolbarMain.map((id) => {
+                if (id === 'readability') {
+                  return (
+                    <ActionButton
+                      key={id}
+                      title={t('entry_content.readability', { defaultValue: '易讀性檢視' })}
+                      onClick={() => setReadabilityOn((v) => !v)}
+                    >
+                      {readabilityOn
+                        ? <DocumentFillIcon className="size-4 text-accent" />
+                        : <DocumentIcon className="size-4" />}
+                    </ActionButton>
+                  )
+                }
+                const action = getAction(id)
+                if (!action || (action.available && !action.available(entry))) return null
+                const isStarred = id === 'star' && !!entry.starred
+                return (
+                  <ActionButton key={id} title={action.label} onClick={() => {
+                    action.run(entry)
+                    if (id === 'markUnread') onClose()
+                  }}>
+                    {isStarred
+                      ? <StarIcon className="size-4 text-orange-500" />
+                      : <span className={cn(action.icon, 'size-4')} />}
+                  </ActionButton>
+                )
+              })}
+              {/* ⋯ 更多選單（settings.toolbarMore） */}
+              <DropdownMenu
+                items={settings.toolbarMore
+                  .map((id) => getAction(id))
+                  .filter((a): a is NonNullable<typeof a> => !!a && (!a.available || a.available(entry)))
+                  .map((a): MenuItem => ({ label: a.label, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }))}
               >
-                {readabilityOn
-                  ? <DocumentFillIcon className="size-4 text-accent" />
-                  : <DocumentIcon className="size-4" />}
-              </ActionButton>
-              <ActionButton
-                title={entry.starred ? '取消星標' : '加上星標'}
-                onClick={() => stateMutation.mutate({ id: entry.id, state: { starred: !entry.starred } })}
-              >
-                {entry.starred
-                  ? <StarIcon className="size-4 text-orange-500" />
-                  : <StarOutlineIcon className="size-4" />}
-              </ActionButton>
-              <ActionButton
-                title="標為未讀"
-                onClick={() => { stateMutation.mutate({ id: entry.id, state: { read: false } }); onClose() }}
-              >
-                <RoundOutlineIcon className="size-4" />
-              </ActionButton>
-              {entry.url && (
-                <ActionButton title="在瀏覽器開啟" onClick={() => window.open(entry.url!, '_blank')}>
-                  <WorldIcon className="size-4" />
-                </ActionButton>
-              )}
+                <button className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text">
+                  <span className="icon-[mingcute--more-1-line] size-4" />
+                </button>
+              </DropdownMenu>
             </>
           )}
         </div>
       </nav>
 
-      <div ref={scrollElRef} className="flex h-0 flex-1 flex-col overflow-y-auto">
+      <ScrollArea
+        className="h-0 flex-1"
+        viewportRef={scrollElRef}
+        onViewportScroll={(e) => setIsAtTop(e.currentTarget.scrollTop < 80)}
+      >
+        <div
+          onClick={(e) => {
+            // 內文圖片點擊放大（對應 Folo 的 image zoom）
+            const img = (e.target as HTMLElement).closest('img')
+            if (img && contentElRef.current?.contains(img)) {
+              e.preventDefault()
+              setImageZoom(img.src)
+            }
+          }}
+        >
         {entryQuery.isLoading && <p className="p-8 text-sm text-text-tertiary">載入中…</p>}
         {entry && (
           <div className={clsx('mx-auto mt-1 w-full px-4', 'max-w-[clamp(45ch,60vw,65ch)]')}>
@@ -148,6 +243,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
               )}
               {displayContent ? (
                 <div
+                  ref={contentElRef}
                   className="prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg"
                   style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
                   dangerouslySetInnerHTML={{ __html: displayContent }}
@@ -165,7 +261,27 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
             </div>
           </div>
         )}
-      </div>
+        </div>
+      </ScrollArea>
+
+      {imageZoom && entry && (
+        <MediaLightbox
+          media={(() => {
+            const photos = entry.media.filter((m) => m.type === 'photo')
+            return photos.some((m) => m.url === imageZoom)
+              ? photos
+              : [{ url: imageZoom, type: 'photo' as const }, ...photos]
+          })()}
+          index={Math.max(0, entry.media.filter((m) => m.type === 'photo').findIndex((m) => m.url === imageZoom))}
+          title={entry.title}
+          entryUrl={entry.url}
+          onIndexChange={(i) => {
+            const photos = entry.media.filter((m) => m.type === 'photo')
+            if (photos[i]) setImageZoom(photos[i].url)
+          }}
+          onClose={() => setImageZoom(null)}
+        />
+      )}
     </div>
   )
 }
