@@ -21,22 +21,34 @@ export type MenuItem =
       children: MenuItem[]
     }
 
+/* 照抄 Folo ui/context-menu 的樣式：
+ * content 漸層底 + accent 陰影 + 內光暈；item h-[28px]，highlighted 文字轉 accent、
+ * 背景混 10% accent（bg-mix-background-accent-9-1 的對應物） */
 const menuContentStyle = cn(
-  'menu-content z-[60] min-w-44 rounded-lg border border-border bg-background/95 p-1 backdrop-blur-xl',
-  'shadow-[0px_0px_1px_rgba(0,0,0,0.4),0px_0px_1.5px_rgba(0,0,0,0.3),0px_7px_22px_rgba(0,0,0,0.25)]',
+  'menu-content menu-surface relative z-[60] min-w-32 overflow-hidden rounded-[6px] p-1 text-[13px] text-text',
+  'backdrop-blur-2xl',
+  'dark:border dark:border-border/50',
 )
 const menuItemStyle = (danger?: boolean) => cn(
-  'flex cursor-pointer items-center gap-6 rounded-md px-2.5 py-1.5 text-sm outline-none',
-  'data-[highlighted]:bg-accent/90 data-[highlighted]:text-white data-[highlighted]:[&_kbd]:text-white/70',
-  danger && 'text-red-500',
+  'relative flex cursor-default select-none items-center gap-6 rounded-[5px] px-2.5 py-1.5 outline-none',
+  'h-[28px]',
+  'data-[highlighted]:text-accent data-[highlighted]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent,#ff5c00))]',
+  'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+  danger && 'text-red-500 data-[highlighted]:text-red-500',
 )
 const menuSeparatorStyle = 'mx-1 my-1 h-px bg-border'
+const MenuInnerGlow = () => (
+  <div
+    className="pointer-events-none absolute inset-0 rounded-[6px]"
+    style={{ background: 'linear-gradient(to bottom right, color-mix(in srgb, var(--accent, #ff5c00) 1%, transparent), transparent, color-mix(in srgb, var(--accent, #ff5c00) 1%, transparent))' }}
+  />
+)
 
 function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => void }> }) {
   return (
     <>
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.shortcut && <kbd className="shrink-0 font-sans text-xs text-text-tertiary">{item.shortcut}</kbd>}
+      {item.shortcut && <kbd className="shrink-0 font-sans text-xs opacity-50">{item.shortcut}</kbd>}
     </>
   )
 }
@@ -44,7 +56,7 @@ function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => vo
 const subTriggerContent = (label: string) => (
   <>
     <span className="min-w-0 flex-1 truncate">{label}</span>
-    <span className="icon-[mingcute--right-line] size-3.5 shrink-0 text-text-tertiary" />
+    <span className="icon-[mingcute--right-line] -mr-1 ml-auto size-3.5 shrink-0" />
   </>
 )
 
@@ -56,12 +68,13 @@ function renderContextItems(items: MenuItem[]) {
     if ('children' in item) {
       return (
         <ContextMenuPrimitive.Sub key={item.label}>
-          <ContextMenuPrimitive.SubTrigger className={menuItemStyle()}>
+          <ContextMenuPrimitive.SubTrigger className={cn(menuItemStyle(), 'data-[state=open]:text-accent data-[state=open]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent,#ff5c00))]')}>
             {subTriggerContent(item.label)}
           </ContextMenuPrimitive.SubTrigger>
           <ContextMenuPrimitive.Portal>
-            <ContextMenuPrimitive.SubContent className={menuContentStyle} sideOffset={2}>
-              {renderContextItems(item.children)}
+            <ContextMenuPrimitive.SubContent className={cn(menuContentStyle, 'z-[61]')} sideOffset={2}>
+              <MenuInnerGlow />
+              <div className="relative">{renderContextItems(item.children)}</div>
             </ContextMenuPrimitive.SubContent>
           </ContextMenuPrimitive.Portal>
         </ContextMenuPrimitive.Sub>
@@ -81,7 +94,8 @@ export function ContextMenu({ items, children }: { items: MenuItem[]; children: 
       <ContextMenuPrimitive.Trigger asChild>{children}</ContextMenuPrimitive.Trigger>
       <ContextMenuPrimitive.Portal>
         <ContextMenuPrimitive.Content className={menuContentStyle}>
-          {renderContextItems(items)}
+          <MenuInnerGlow />
+          <div className="relative">{renderContextItems(items)}</div>
         </ContextMenuPrimitive.Content>
       </ContextMenuPrimitive.Portal>
     </ContextMenuPrimitive.Root>
@@ -96,12 +110,13 @@ function renderDropdownItems(items: MenuItem[]) {
     if ('children' in item) {
       return (
         <DropdownMenuPrimitive.Sub key={item.label}>
-          <DropdownMenuPrimitive.SubTrigger className={menuItemStyle()}>
+          <DropdownMenuPrimitive.SubTrigger className={cn(menuItemStyle(), 'data-[state=open]:text-accent data-[state=open]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent,#ff5c00))]')}>
             {subTriggerContent(item.label)}
           </DropdownMenuPrimitive.SubTrigger>
           <DropdownMenuPrimitive.Portal>
-            <DropdownMenuPrimitive.SubContent className={menuContentStyle} sideOffset={2}>
-              {renderDropdownItems(item.children)}
+            <DropdownMenuPrimitive.SubContent className={cn(menuContentStyle, 'z-[61]')} sideOffset={2}>
+              <MenuInnerGlow />
+              <div className="relative">{renderDropdownItems(item.children)}</div>
             </DropdownMenuPrimitive.SubContent>
           </DropdownMenuPrimitive.Portal>
         </DropdownMenuPrimitive.Sub>
@@ -122,7 +137,8 @@ export function DropdownMenu({ items, children }: { items: MenuItem[]; children:
       <DropdownMenuPrimitive.Trigger asChild>{children}</DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>
         <DropdownMenuPrimitive.Content sideOffset={4} align="end" className={menuContentStyle}>
-          {renderDropdownItems(items)}
+          <MenuInnerGlow />
+          <div className="relative">{renderDropdownItems(items)}</div>
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>
     </DropdownMenuPrimitive.Root>

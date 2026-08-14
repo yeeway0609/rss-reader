@@ -16,6 +16,9 @@ import { EditFeedModal } from './feed-management'
 import { useEntryActions } from '../command/entry-actions'
 import { toast } from 'sonner'
 import { ScrollArea } from '../../components/ui/scroll-area'
+import { Modal } from '../../components/ui/modal'
+import { Input } from '../../components/ui/input'
+import { Button } from '../../components/ui/button'
 
 /* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
  * 方向感知的視圖橫向滑動切換，Spring.presets.snappy（duration 0.4 / bounce 0.15） */
@@ -114,11 +117,17 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
 
   const { buildMoveToCategorySubmenu } = useEntryActions()
 
+  const which = t('words.browser', { ns: 'common', defaultValue: '瀏覽器' })
+  const copyText = (text: string, what: string) => {
+    navigator.clipboard.writeText(text)
+    toast.success(`${what}已複製到剪貼簿`)
+  }
+
+  /* 照 Folo useFeedActions 的 feed 選單順序 */
   const buildFeedMenu = (feed: Feed): MenuItem[] => [
       { label: t('sidebar.feed_actions.mark_all_as_read'), onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
       { label: t('sidebar.feed_actions.edit_feed'), onClick: () => setEditFeed({ feed, mode: 'rename' }) },
       buildMoveToCategorySubmenu(feed),
-      { label: t('sidebar.feed_actions.open_site_in_browser', { which: t('words.browser', { ns: 'common', defaultValue: '瀏覽器' }) }), onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
       {
         label: t('sidebar.feed_actions.unfollow_feed'),
         danger: true,
@@ -131,7 +140,61 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
           }
         },
       },
+      { type: 'separator' },
+      { label: t('sidebar.feed_actions.open_feed_in_browser', { which }), onClick: () => window.open(feed.url, '_blank') },
+      { label: t('sidebar.feed_actions.open_site_in_browser', { which }), onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
+      { type: 'separator' },
+      { label: t('sidebar.feed_actions.copy_feed_url'), onClick: () => copyText(feed.url, 'feed URL') },
+      { label: t('sidebar.feed_actions.copy_feed_id'), onClick: () => copyText(String(feed.id), 'feed ID') },
   ]
+
+  /* 資料夾選單（照 Folo FeedCategory 的 context menu：標已讀/改名/更改視圖/取消分組/全部退訂） */
+  const [renameFolder, setRenameFolder] = useState<{ name: string; feeds: Feed[] } | null>(null)
+
+  const buildFolderMenu = (folderName: string, folderFeeds: Feed[]): MenuItem[] => {
+    const isAutoGroup = !folderFeeds.some((f) => f.folder === folderName)
+    const batch = async (fn: (f: Feed) => Promise<unknown>, done: string) => {
+      await Promise.all(folderFeeds.map(fn))
+      queryClient.invalidateQueries()
+      toast.success(done)
+    }
+    return [
+      {
+        label: t('sidebar.feed_actions.mark_all_as_read'),
+        onClick: () => api.markAllRead({ view: folderFeeds[0]?.group ?? selection.view, feedIds: folderFeeds.map((f) => f.id) })
+          .then(() => queryClient.invalidateQueries()),
+      },
+      ...(!isAutoGroup ? [{
+        label: t('sidebar.feed_column.context_menu.rename_category', { defaultValue: '重新命名分類' }),
+        onClick: () => setRenameFolder({ name: folderName, feeds: folderFeeds }),
+      } as MenuItem] : []),
+      {
+        label: t('sidebar.feed_column.context_menu.change_to_other_view', { defaultValue: '更改視圖' }),
+        children: views.map((v) => ({
+          label: t(v.i18nKey, { ns: 'common', defaultValue: v.label }),
+          onClick: () => batch((f) => api.updateFeed(f.id, { group: v.view }), `已將 ${folderFeeds.length} 個 feed 移到「${t(v.i18nKey, { ns: 'common', defaultValue: v.label })}」`),
+        })),
+      },
+      ...(!isAutoGroup ? [{
+        label: t('sidebar.category_remove_dialog.title'),
+        onClick: () => {
+          if (confirm(t('sidebar.category_remove_dialog.description'))) {
+            batch((f) => api.updateFeed(f.id, { folder: null }), t('sidebar.category_remove_dialog.success'))
+          }
+        },
+      } as MenuItem] : []),
+      { type: 'separator' },
+      {
+        label: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消跟隨 ${folderFeeds.length} 個來源` }),
+        danger: true,
+        onClick: () => {
+          if (confirm(t('sidebar.category_unsubscribe_dialog.description', { category: folderName, count: folderFeeds.length, defaultValue: `此操作將取消跟隨「${folderName}」中的 ${folderFeeds.length} 個來源，且無法復原。` }))) {
+            batch((f) => api.deleteFeed(f.id), `已取消跟隨 ${folderFeeds.length} 個來源`)
+          }
+        },
+      },
+    ]
+  }
 
   return (
     <aside
@@ -221,6 +284,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
                   selection={selection}
                   onSelect={onSelect}
                   buildFeedMenu={buildFeedMenu}
+                  buildFolderMenu={buildFolderMenu}
                 />
               </ScrollArea>
             </section>
@@ -230,6 +294,12 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {editFeed && <EditFeedModal feed={editFeed.feed} mode={editFeed.mode} feeds={feeds} onClose={() => setEditFeed(null)} />}
+      {renameFolder && (
+        <RenameFolderModal
+          folder={renameFolder}
+          onClose={() => setRenameFolder(null)}
+        />
+      )}
     </aside>
   )
 }
@@ -272,11 +342,12 @@ function domainOf(feed: Feed): string | null {
   }
 }
 
-function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu }: {
+function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFolderMenu }: {
   feeds: Feed[]
   selection: Selection
   onSelect: (sel: Selection) => void
   buildFeedMenu: (feed: Feed) => MenuItem[]
+  buildFolderMenu: (folderName: string, folderFeeds: Feed[]) => MenuItem[]
 }) {
   const { settings } = useSettings()
   const { folders, noFolder } = useMemo(() => {
@@ -336,6 +407,7 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu }: {
             selection={selection}
             onSelect={onSelect}
             buildFeedMenu={buildFeedMenu}
+            buildFolderMenu={buildFolderMenu}
           />
         ))}
         {noFolder.map((feed) => (
@@ -348,12 +420,13 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu }: {
 }
 
 /* 對應 FeedCategory.tsx */
-function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu }: {
+function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, buildFolderMenu }: {
   folderName: string
   feeds: Feed[]
   selection: Selection
   onSelect: (sel: Selection) => void
   buildFeedMenu: (feed: Feed) => MenuItem[]
+  buildFolderMenu: (folderName: string, folderFeeds: Feed[]) => MenuItem[]
 }) {
   const [open, setOpen] = useState(false)
   const unread = feeds.reduce((s, f) => s + f.unread, 0)
@@ -361,6 +434,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu }:
 
   return (
     <div>
+      <ContextMenu items={buildFolderMenu(folderName, feeds)}>
       <div
         data-active={isActive}
         className={clsx('my-px px-2.5', itemStyle)}
@@ -388,6 +462,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu }:
           <UnreadNumber unread={unread} className="ml-2" />
         </div>
       </div>
+      </ContextMenu>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -437,6 +512,35 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
 function FeedsLabel() {
   const { t } = useTranslation()
   return <>{t('words.feeds', { ns: 'common' })}</>
+}
+
+/* 重新命名分類（批次更新該資料夾所有 feed 的 folder 欄位） */
+function RenameFolderModal({ folder, onClose }: {
+  folder: { name: string; feeds: Feed[] }
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [value, setValue] = useState(folder.name)
+  const save = useMutation({
+    mutationFn: async () => {
+      await Promise.all(folder.feeds.map((f) => api.updateFeed(f.id, { folder: value.trim() })))
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries()
+      toast.success('分類已重新命名')
+      onClose()
+    },
+  })
+  return (
+    <Modal title="重新命名分類" onClose={onClose}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (value.trim()) save.mutate() }}>
+        <Input autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
+        <Button type="submit" isLoading={save.isPending} disabled={!value.trim()} className="w-full">
+          儲存
+        </Button>
+      </form>
+    </Modal>
+  )
 }
 
 /* 對應 UnreadNumber.tsx：設定關閉數字時顯示小圓點 */
