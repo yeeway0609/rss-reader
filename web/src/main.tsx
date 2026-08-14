@@ -1,8 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Toaster } from 'sonner'
 import App from './App'
 import { SettingsProvider, initTheme } from './settings'
+import './i18n'
 import './index.css'
 
 initTheme()
@@ -16,6 +18,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <SettingsProvider>
         <App />
+        <Toaster position="bottom-right" theme="system" richColors closeButton />
       </SettingsProvider>
     </QueryClientProvider>
   </StrictMode>,
