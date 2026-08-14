@@ -1,13 +1,16 @@
-// 對應 Folo Items/picture-masonry.tsx + picture-item.tsx（masonic 的簡化重寫）+ 圖片 lightbox
+// 對應 Folo Items/picture-masonry.tsx + picture-item.tsx
+// 佈局引擎用 Folo 同款 masonic（虛擬化，數千項不掉幀）；捲動容器綁自家的 div
+// （Folo 在 packages/internal/components 也是 vendor 了 masonic 來綁自訂 ScrollArea）
+// 媒體用 SwipeMedia（embla 滾輪切換、影片 hover 播放）；支援網格模式（pictureViewMasonry off）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import clsx from 'clsx'
-import type { EntrySummary } from '../../api'
+import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
+import type { EntrySummary, MediaItem } from '../../api'
+import { cn } from '../../lib/cn'
 import { FeedIcon } from '../../components/ui/FeedIcon'
 import { RelativeTime } from '../../components/ui/RelativeTime'
-import {
-  CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon, SadIcon,
-} from '../../components/icons'
-import { nav } from '../../nav'
+import { SwipeMedia } from '../../components/ui/media/SwipeMedia'
+import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
+import { SadIcon } from '../../components/icons'
 import { useSettings } from '../../settings'
 
 /* packages/internal/components/src/ui/masonry/utils.ts 的欄數斷點 */
@@ -16,23 +19,23 @@ const breakpoints: [number, number][] = [
 ]
 const getCurrentColumn = (w: number) => breakpoints.find(([bp]) => w >= bp)?.[1] ?? 2
 const GUTTER = 24
-const FOOTER_HEIGHT = 60
 
 interface Props {
   entries: EntrySummary[]
   onOpen: (id: number) => void
   scrollRef?: React.RefObject<HTMLDivElement | null>
   onScrolledPast?: (ids: number[]) => void
+  onRendered?: (ids: number[]) => void
 }
 
-export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast }: Props) {
+export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast, onRendered }: Props) {
   const { settings } = useSettings()
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [ratios, setRatios] = useState<Map<string, number>>(new Map())
   const [lightbox, setLightbox] = useState<{ entry: EntrySummary; index: number } | null>(null)
   const imageOnly = settings.pictureViewImageOnly
-  const footerHeight = imageOnly ? 0 : FOOTER_HEIGHT
+  const masonry = settings.pictureViewMasonry
 
   useEffect(() => {
     const el = containerRef.current
@@ -51,71 +54,145 @@ export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast }: P
     })
   }, [])
 
-  const columnCount = getCurrentColumn(width || window.innerWidth)
+  const columnCount = settings.pictureViewColumns !== 'auto'
+    ? Number(settings.pictureViewColumns)
+    : getCurrentColumn(width || window.innerWidth)
   const itemWidth = width ? Math.trunc(width - GUTTER * (columnCount - 1)) / columnCount : 0
 
-  /* 最短欄優先分配（masonic 的 positioner 行為） */
-  const columns = useMemo(() => {
-    const cols: EntrySummary[][] = Array.from({ length: columnCount }, () => [])
-    const heights = new Array(columnCount).fill(0)
-    for (const entry of entries) {
-      const img = entry.media.find((m) => m.type === 'photo')?.url ?? entry.image
-      const ratio = (img && ratios.get(img)) || 1
-      const h = itemWidth / ratio + footerHeight + GUTTER
-      const shortest = heights.indexOf(Math.min(...heights))
-      cols[shortest].push(entry)
-      heights[shortest] += h
-    }
-    return cols
-  }, [entries, columnCount, itemWidth, ratios, footerHeight])
-
-  /* 滾動即標已讀（IntersectionObserver：項目離開視野頂端） */
-  const itemRefs = useRef(new Map<number, HTMLElement>())
+  /* 追蹤自家捲動容器的 scrollTop / 高度 / isScrolling，餵給 masonic */
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(0)
+  const [isScrolling, setIsScrolling] = useState(false)
   useEffect(() => {
-    if (!onScrolledPast || !scrollRef?.current) return
-    const root = scrollRef.current
-    const observer = new IntersectionObserver(
+    const el = scrollRef?.current
+    if (!el) return
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const container = containerRef.current
+    const offset = container ? container.offsetTop : 0
+    const onScroll = () => {
+      setScrollTop(el.scrollTop - offset)
+      setIsScrolling(true)
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => setIsScrolling(false), 150)
+    }
+    const ro = new ResizeObserver(() => setViewportHeight(el.clientHeight))
+    ro.observe(el)
+    setViewportHeight(el.clientHeight)
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      ro.disconnect()
+      if (timer) clearTimeout(timer)
+    }
+  }, [scrollRef])
+
+  /* 渲染即標已讀 / 滾動即標已讀共用的批次器 refs（虛擬化下項目隨捲動掛載/卸載） */
+  const entriesRef = useRef(entries)
+  entriesRef.current = entries
+  const onRenderedRef = useRef(onRendered)
+  onRenderedRef.current = onRendered
+  const onScrolledPastRef = useRef(onScrolledPast)
+  onScrolledPastRef.current = onScrolledPast
+  const renderedIds = useRef(new Set<number>())
+
+  const intersectionObserver = useMemo(() => {
+    const root = scrollRef?.current
+    if (!root) return null
+    return new IntersectionObserver(
       (obsEntries) => {
         const ids: number[] = []
         for (const oe of obsEntries) {
           if (!oe.isIntersecting && oe.boundingClientRect.bottom < root.getBoundingClientRect().top) {
             const id = Number((oe.target as HTMLElement).dataset.entryId)
-            const entry = entries.find((e) => e.id === id)
+            const entry = entriesRef.current.find((e) => e.id === id)
             if (entry && !entry.read) ids.push(id)
           }
         }
-        if (ids.length) onScrolledPast(ids)
+        if (ids.length) onScrolledPastRef.current?.(ids)
       },
       { root, threshold: 0 },
     )
-    for (const el of itemRefs.current.values()) observer.observe(el)
-    return () => observer.disconnect()
-  }, [onScrolledPast, scrollRef, entries, columns])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollRef, viewportHeight > 0])
+  useEffect(() => () => intersectionObserver?.disconnect(), [intersectionObserver])
 
-  const openLightbox = (entry: EntrySummary) => {
-    setLightbox({ entry, index: 0 })
-    onScrolledPast?.([entry.id])
-  }
+  const registerRef = useCallback((entryId: number) => (el: HTMLElement | null) => {
+    if (el) {
+      intersectionObserver?.observe(el)
+      // 渲染即標已讀：項目實際掛載（虛擬化下＝進入視野附近）才標
+      if (onRenderedRef.current && !renderedIds.current.has(entryId)) {
+        const entry = entriesRef.current.find((e) => e.id === entryId)
+        if (entry && !entry.read) {
+          renderedIds.current.add(entryId)
+          onRenderedRef.current([entryId])
+        }
+      }
+    }
+  }, [intersectionObserver])
+
+  const openLightbox = useCallback((entry: EntrySummary, index = 0) => {
+    setLightbox({ entry, index })
+    onScrolledPastRef.current?.([entry.id])
+  }, [])
+
+  /* masonic：positioner 依寬度/欄數重建，resizeObserver 追蹤項目高度變化（圖片載入撐開） */
+  const positioner = usePositioner(
+    { width: width || 1, columnWidth: itemWidth || 1, columnGutter: GUTTER, columnCount },
+    [entries.length === 0 ? 0 : 1],
+  )
+  const masonicResizeObserver = useResizeObserver(positioner)
+
+  const renderCard = useCallback(({ data: entry, width: cardWidth }: { index: number; data: EntrySummary; width: number }) => (
+    <PictureWaterFallItem
+      entry={entry}
+      itemWidth={cardWidth}
+      masonry
+      ratio={ratios.get(entry.media.find((m) => m.type === 'photo')?.url ?? entry.image ?? '')}
+      onReportRatio={reportRatio}
+      onPreview={(_media, index) => openLightbox(entry, index ?? 0)}
+      imageOnly={imageOnly}
+      registerRef={registerRef(entry.id)}
+    />
+  ), [ratios, reportRatio, openLightbox, imageOnly, registerRef])
+
+  const masonryElement = useMasonry<EntrySummary>({
+    positioner,
+    resizeObserver: masonicResizeObserver,
+    items: entries,
+    itemKey: (item) => item?.id,
+    height: viewportHeight,
+    scrollTop: Math.max(0, scrollTop),
+    isScrolling,
+    overscanBy: 2,
+    render: renderCard,
+  })
+
+  /* 網格模式（pictureViewMasonry off）：固定方形、無虛擬化 */
+  const gridColumns = useMemo(() => {
+    if (masonry) return []
+    const cols: EntrySummary[][] = Array.from({ length: columnCount }, () => [])
+    entries.forEach((e, i) => cols[i % columnCount].push(e))
+    return cols
+  }, [entries, columnCount, masonry])
 
   return (
     <div ref={containerRef} className="mx-4 pt-4">
-      {width > 0 && (
+      {width > 0 && masonry && masonryElement}
+      {width > 0 && !masonry && (
         <div className="flex items-start" style={{ gap: GUTTER }}>
-          {columns.map((col, i) => (
+          {gridColumns.map((col, i) => (
             <div key={i} className="flex min-w-0 flex-1 flex-col" style={{ gap: GUTTER }}>
               {col.map((entry) => (
                 <PictureWaterFallItem
                   key={entry.id}
                   entry={entry}
                   itemWidth={itemWidth}
+                  masonry={false}
                   ratio={ratios.get(entry.media.find((m) => m.type === 'photo')?.url ?? entry.image ?? '')}
                   onReportRatio={reportRatio}
-                  onOpen={() => openLightbox(entry)}
+                  onPreview={(_media, index) => openLightbox(entry, index ?? 0)}
                   imageOnly={imageOnly}
-                  registerRef={(el) => {
-                    if (el) itemRefs.current.set(entry.id, el)
-                    else itemRefs.current.delete(entry.id)
-                  }}
+                  registerRef={registerRef(entry.id)}
                 />
               ))}
             </div>
@@ -123,9 +200,11 @@ export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast }: P
         </div>
       )}
       {lightbox && (
-        <Lightbox
-          entry={lightbox.entry}
+        <MediaLightbox
+          media={lightbox.entry.media.length ? lightbox.entry.media : (lightbox.entry.image ? [{ url: lightbox.entry.image, type: 'photo' }] : [])}
           index={lightbox.index}
+          title={lightbox.entry.title}
+          entryUrl={lightbox.entry.url}
           onIndexChange={(index) => setLightbox({ ...lightbox, index })}
           onOpenEntry={() => { setLightbox(null); onOpen(lightbox.entry.id) }}
           onClose={() => setLightbox(null)}
@@ -135,51 +214,57 @@ export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast }: P
   )
 }
 
-function PictureWaterFallItem({ entry, itemWidth, ratio, onReportRatio, onOpen, imageOnly, registerRef }: {
+/* 對應 picture-item.tsx 的 PictureWaterFallItem：SwipeMedia + GridItemFooter */
+function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onPreview, imageOnly, registerRef }: {
   entry: EntrySummary
   itemWidth: number
+  masonry: boolean
   ratio: number | undefined
   onReportRatio: (url: string, ratio: number) => void
-  onOpen: () => void
+  onPreview: (media: MediaItem[], index?: number) => void
   imageOnly: boolean
   registerRef: (el: HTMLElement | null) => void
 }) {
-  const photo = entry.media.find((m) => m.type === 'photo')?.url ?? entry.image
-  const imgHeight = photo ? itemWidth / (ratio ?? 1) : undefined
+  const media = entry.media.length ? entry.media : (entry.image ? [{ url: entry.image, type: 'photo' as const }] : [])
+  const firstPhoto = media.find((m) => m.type === 'photo')?.url
+  const [slide, setSlide] = useState(0)
+  const mediaHeight = masonry
+    ? (firstPhoto || media.length ? itemWidth / (ratio ?? 1) : undefined)
+    : itemWidth // 網格模式固定方形
 
   return (
-    <div ref={registerRef} data-entry-id={entry.id} className="group cursor-pointer rounded-md" onClick={onOpen}>
-      {photo ? (
-        <div className="relative overflow-hidden">
-          <img
-            src={photo}
-            alt=""
-            loading="lazy"
-            style={{ height: imgHeight }}
-            onLoad={(e) => {
-              const img = e.currentTarget
-              if (img.naturalWidth && img.naturalHeight) onReportRatio(photo, img.naturalWidth / img.naturalHeight)
-            }}
-            className="w-full rounded-md object-cover"
+    <div ref={registerRef} data-entry-id={entry.id} className="group rounded-md">
+      {media.length > 0 ? (
+        <div className="relative" style={{ height: mediaHeight }}>
+          <SwipeMedia
+            media={media}
+            className={cn(
+              'size-full rounded-md [&_img]:rounded-md',
+              'after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:rounded-md after:bg-transparent after:transition-colors after:duration-300 group-hover:after:bg-black/20',
+            )}
+            imgClassName="object-cover"
+            fitContainer
+            onPreview={onPreview}
+            onMediaLoad={onReportRatio}
+            onSlideChange={setSlide}
           />
-          <div className="pointer-events-none absolute inset-0 rounded-md bg-transparent transition-colors duration-300 group-hover:bg-black/20" />
-          {entry.media.filter((m) => m.type === 'photo').length > 1 && (
-            <div className="absolute right-2 top-2 rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium text-white">
-              {entry.media.filter((m) => m.type === 'photo').length} 張
+          {media.length > 1 && (
+            <div className="absolute right-2 top-2 z-[2] rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
+              {slide + 1}/{media.length}
             </div>
           )}
         </div>
       ) : (
-        <div className="flex aspect-video flex-col items-center justify-center gap-1 rounded-md bg-material-medium text-xs text-text-secondary">
+        <div className="center aspect-video flex-col gap-1 rounded-md bg-material-medium text-xs text-text-secondary">
           <SadIcon className="size-6" />
           沒有可顯示的媒體
         </div>
       )}
       {/* GridItemFooter（pictureViewImageOnly 時隱藏） */}
       {!imageOnly && (
-        <div className="relative px-2 text-sm">
+        <div className="relative cursor-pointer px-2 text-sm" onClick={() => onPreview(media, 0)}>
           <div className="flex items-center">
-            <div className={clsx('mr-1 size-1.5 shrink-0 self-center rounded-full bg-accent duration-200', !!entry.read && 'mr-0 w-0')} />
+            <div className={cn('mr-1 size-1.5 shrink-0 self-center rounded-full bg-accent duration-200', !!entry.read && 'mr-0 w-0')} />
             <div className="relative mb-1 mt-1.5 flex w-full items-center gap-1 truncate font-medium">
               <span className="min-w-0 grow truncate">{entry.title}</span>
             </div>
@@ -193,103 +278,5 @@ function PictureWaterFallItem({ entry, itemWidth, ratio, onReportRatio, onOpen, 
         </div>
       )}
     </div>
-  )
-}
-
-/* 圖片 lightbox：←/→ 切換多圖、Esc 關閉 */
-function Lightbox({ entry, index, onIndexChange, onOpenEntry, onClose }: {
-  entry: EntrySummary
-  index: number
-  onIndexChange: (i: number) => void
-  onOpenEntry: () => void
-  onClose: () => void
-}) {
-  const photos = entry.media.filter((m) => m.type === 'photo')
-  const current = photos[index] ?? photos[0]
-
-  useEffect(() => {
-    nav.overlayOpen = true
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose() }
-      if (e.key === 'ArrowLeft' && index > 0) onIndexChange(index - 1)
-      if (e.key === 'ArrowRight' && index < photos.length - 1) onIndexChange(index + 1)
-    }
-    window.addEventListener('keydown', onKey, { capture: true })
-    return () => {
-      nav.overlayOpen = false
-      window.removeEventListener('keydown', onKey, { capture: true })
-    }
-  }, [index, photos.length, onClose, onIndexChange])
-
-  if (!current) return null
-
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/85" onClick={onClose}>
-      <div className="flex h-12 shrink-0 items-center justify-between px-4 text-white/80">
-        <span className="min-w-0 truncate text-sm">{entry.title}</span>
-        <div className="flex items-center gap-1">
-          <button
-            title="查看內文"
-            onClick={(e) => { e.stopPropagation(); onOpenEntry() }}
-            className="rounded-md px-2 py-1 text-xs hover:bg-white/10"
-          >
-            查看內文
-          </button>
-          {entry.url && (
-            <button
-              title="開啟原文"
-              onClick={(e) => { e.stopPropagation(); window.open(entry.url!, '_blank') }}
-              className="flex size-8 items-center justify-center rounded-md hover:bg-white/10"
-            >
-              <ExternalLinkIcon className="size-4" />
-            </button>
-          )}
-          <button onClick={onClose} className="flex size-8 items-center justify-center rounded-md hover:bg-white/10">
-            <CloseIcon className="size-4" />
-          </button>
-        </div>
-      </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center p-4">
-        <img
-          src={current.url}
-          alt=""
-          className="max-h-full max-w-full rounded object-contain"
-          onClick={(e) => e.stopPropagation()}
-        />
-        {index > 0 && (
-          <NavArrow side="left" onClick={(e) => { e.stopPropagation(); onIndexChange(index - 1) }}>
-            <LeftIcon className="size-5" />
-          </NavArrow>
-        )}
-        {index < photos.length - 1 && (
-          <NavArrow side="right" onClick={(e) => { e.stopPropagation(); onIndexChange(index + 1) }}>
-            <RightArrowIcon className="size-5" />
-          </NavArrow>
-        )}
-      </div>
-      {photos.length > 1 && (
-        <div className="flex h-10 shrink-0 items-center justify-center text-xs text-white/60">
-          {index + 1} / {photos.length}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function NavArrow({ side, onClick, children }: {
-  side: 'left' | 'right'
-  onClick: (e: React.MouseEvent) => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={clsx(
-        'absolute top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20',
-        side === 'left' ? 'left-4' : 'right-4',
-      )}
-    >
-      {children}
-    </button>
   )
 }

@@ -51,11 +51,20 @@ function textOf(html) {
     .trim()
 }
 
+// 從 sanitize 過的 HTML 抽出的網址帶有 HTML entity（&amp; 等），需解碼回原始網址
+// （Twitter 圖片網址帶 query string，不解碼會 404）
+const decodeEntities = (s) =>
+  s.replace(/&amp;/g, '&').replace(/&#38;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+
 function collectMedia(item, content) {
   const media = []
   const seen = new Set()
-  const push = (url, type = 'photo') => {
-    if (url && !seen.has(url)) { seen.add(url); media.push({ url, type }) }
+  const push = (rawUrl, type = 'photo', previewImageUrl) => {
+    const url = rawUrl && decodeEntities(rawUrl)
+    if (url && !seen.has(url)) {
+      seen.add(url)
+      media.push({ url, type, ...(previewImageUrl ? { previewImageUrl: decodeEntities(previewImageUrl) } : {}) })
+    }
   }
   for (const c of item.mediaContent ?? []) {
     const url = c?.$?.url
@@ -65,6 +74,14 @@ function collectMedia(item, content) {
   }
   if (item.mediaThumbnail?.$?.url) push(item.mediaThumbnail.$.url)
   if (item.enclosure?.url && /image/.test(item.enclosure.type ?? '')) push(item.enclosure.url)
+  if (item.enclosure?.url && /video/.test(item.enclosure.type ?? '')) push(item.enclosure.url, 'video')
+  // 內文中的 <video>：src 可能在 video 或內層 <source>，poster 作為預覽圖
+  for (const v of (content ?? '').matchAll(/<video[^>]*>[\s\S]*?<\/video>|<video[^>]*\/?>/gi)) {
+    const tag = v[0]
+    const src = /src="(https?:\/\/[^"]+?)"/i.exec(tag)?.[1]
+    const poster = /poster="(https?:\/\/[^"]+?)"/i.exec(tag)?.[1]
+    if (src) push(src, 'video', poster)
+  }
   for (const m of (content ?? '').matchAll(/<img[^>]+src="(https?:\/\/[^"]+?)"/gi)) push(m[1])
   return media
 }
