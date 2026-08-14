@@ -50,6 +50,14 @@ export default function App() {
   const selectEntry = useCallback((id: number) => {
     navigate(selectionToPath(paramsToSelection(params, feedsQuery.data ?? []), id))
     api.setState(id, { read: true }).then(() => {
+      // 就地更新列表快取的已讀狀態（不重抓、不跳動），側欄計數重新抓
+      queryClient.setQueriesData<{ pages: EntrySummary[][]; pageParams: unknown[] }>(
+        { queryKey: ['entries'] },
+        (data) => data && {
+          ...data,
+          pages: data.pages.map((page) => page.map((e) => (e.id === id ? { ...e, read: 1 as const } : e))),
+        },
+      )
       queryClient.invalidateQueries({ queryKey: ['feeds'] })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
