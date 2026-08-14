@@ -19,6 +19,7 @@ import { ScrollArea } from '../../components/ui/scroll-area'
 import { Modal } from '../../components/ui/modal'
 import { Input } from '../../components/ui/input'
 import { Button } from '../../components/ui/button'
+import { confirmDialog } from '../../components/ui/modal/confirm'
 
 /* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
  * 方向感知的視圖橫向滑動切換，Spring.presets.snappy（duration 0.4 / bounce 0.15） */
@@ -131,8 +132,13 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       {
         label: t('sidebar.feed_actions.unfollow_feed'),
         danger: true,
-        onClick: () => {
-          if (confirm(`確定要取消跟隨「${feed.title}」？已抓取的文章會一併刪除。`)) {
+        onClick: async () => {
+          if (await confirmDialog({
+            title: t('sidebar.feed_actions.unfollow_feed'),
+            description: `確定要取消跟隨「${feed.title}」？已抓取的文章會一併刪除。`,
+            confirmText: t('sidebar.feed_actions.unfollow'),
+            danger: true,
+          })) {
             api.deleteFeed(feed.id).then(() => {
               queryClient.invalidateQueries()
               toast.success(`已取消跟隨「${feed.title}」`)
@@ -177,8 +183,13 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       },
       ...(!isAutoGroup ? [{
         label: t('sidebar.category_remove_dialog.title'),
-        onClick: () => {
-          if (confirm(t('sidebar.category_remove_dialog.description'))) {
+        onClick: async () => {
+          if (await confirmDialog({
+            title: t('sidebar.category_remove_dialog.title'),
+            description: t('sidebar.category_remove_dialog.description'),
+            confirmText: t('sidebar.category_remove_dialog.continue'),
+            cancelText: t('sidebar.category_remove_dialog.cancel'),
+          })) {
             batch((f) => api.updateFeed(f.id, { folder: null }), t('sidebar.category_remove_dialog.success'))
           }
         },
@@ -187,8 +198,14 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       {
         label: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消跟隨 ${folderFeeds.length} 個來源` }),
         danger: true,
-        onClick: () => {
-          if (confirm(t('sidebar.category_unsubscribe_dialog.description', { category: folderName, count: folderFeeds.length, defaultValue: `此操作將取消跟隨「${folderName}」中的 ${folderFeeds.length} 個來源，且無法復原。` }))) {
+        onClick: async () => {
+          if (await confirmDialog({
+            title: t('sidebar.category_unsubscribe_dialog.title', { defaultValue: '取消跟隨分類' }),
+            description: t('sidebar.category_unsubscribe_dialog.description', { category: folderName, count: folderFeeds.length, defaultValue: `此操作將取消跟隨「${folderName}」中的 ${folderFeeds.length} 個來源，且無法復原。` }),
+            confirmText: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消跟隨 ${folderFeeds.length} 個來源` }),
+            cancelText: t('sidebar.category_unsubscribe_dialog.cancel'),
+            danger: true,
+          })) {
             batch((f) => api.deleteFeed(f.id), `已取消跟隨 ${folderFeeds.length} 個來源`)
           }
         },

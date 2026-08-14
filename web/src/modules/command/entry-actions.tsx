@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { api, type EntrySummary, type Feed } from '../../api'
 import { nav } from '../../lib/nav'
 import { MenuItem } from '../../components/ui/context-menu'
+import { confirmDialog } from '../../components/ui/modal/confirm'
 
 export interface EntryActionsCtx {
   feeds: Feed[]
@@ -166,9 +167,15 @@ export function useEntryActions() {
       label: t('sidebar.feed_actions.unfollow_feed'),
       icon: 'icon-[mingcute--unlink-line]',
       danger: true,
-      run: (entry) => {
+      run: async (entry) => {
         const feed = findFeed(entry)
-        if (feed && confirm(`確定要取消跟隨「${feed.title}」？已抓取的文章會一併刪除。`)) {
+        if (!feed) return
+        if (await confirmDialog({
+          title: t('sidebar.feed_actions.unfollow_feed'),
+          description: `確定要取消跟隨「${feed.title}」？已抓取的文章會一併刪除。`,
+          confirmText: t('sidebar.feed_actions.unfollow'),
+          danger: true,
+        })) {
           api.deleteFeed(feed.id).then(() => {
             invalidate()
             toast.success(`已取消跟隨「${feed.title}」`)

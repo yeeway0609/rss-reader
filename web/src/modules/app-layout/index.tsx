@@ -16,6 +16,7 @@ import { EntryActionsContext } from '../command/entry-actions'
 import { EditFeedModal } from '../subscription-column/feed-management'
 import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
 import { ShortcutsModal } from '../shortcuts/ShortcutsModal'
+import { ConfirmDialogHost } from '../../components/ui/modal/confirm'
 import type { EntrySummary, Feed } from '../../api'
 
 /* Folo defaults.ts：feedColWidth 256（256–300）、entryColWidth 450 */
@@ -256,6 +257,7 @@ export default function App() {
         />
       )}
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
+      <ConfirmDialogHost />
     </div>
     </EntryActionsContext.Provider>
   )
