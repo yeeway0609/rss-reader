@@ -216,7 +216,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
                   <div className="flex flex-wrap items-center gap-4 text-text-secondary">
                     <div className="flex items-center text-xs font-medium">
-                      <FeedIcon title={entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} size={16} />
+                      <FeedIcon title={entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} image={entry.feedImage} size={16} />
                       {entry.feedTitle}
                     </div>
                     {entry.author && (

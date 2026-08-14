@@ -271,7 +271,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
             </div>
           </div>
           <div className="flex items-center gap-1 truncate text-[13px]">
-            <FeedIcon title={entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} size={18} noMargin className="flex" />
+            <FeedIcon title={entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} image={entry.feedImage} size={18} noMargin className="flex" />
             <span className="min-w-0 truncate pl-1">{entry.feedTitle}</span>
             <span className="text-zinc-500">·</span>
             <span className="shrink-0 text-zinc-500"><RelativeTime date={entry.publishedAt} /></span>

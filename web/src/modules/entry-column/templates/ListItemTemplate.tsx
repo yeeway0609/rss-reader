@@ -28,7 +28,7 @@ export function ListItem({ entry, simple }: Props) {
           'before:absolute before:-left-3 before:top-5 before:block before:size-2 before:rounded-full before:bg-accent',
       )}
     >
-      <FeedIcon title={entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} size={24} />
+      <FeedIcon title={entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} image={entry.feedImage} size={24} />
       <div
         className={cn(
           '-mt-0.5 ml-1 min-w-0 flex-1 text-sm leading-tight',
