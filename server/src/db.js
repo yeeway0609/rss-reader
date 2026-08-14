@@ -128,10 +128,11 @@ export function insertEntry(e) {
     e.media?.length ? JSON.stringify(e.media) : null)
 }
 
-export function queryEntries({ group, folder, feedId, unread, starred, before, beforeId, limit, withContent }) {
+export function queryEntries({ group, folder, feedId, feedIds, unread, starred, before, beforeId, limit, withContent }) {
   const where = []
   const params = []
   if (feedId) { where.push('e.feed_id = ?'); params.push(feedId) }
+  else if (feedIds?.length) { where.push(`e.feed_id IN (${feedIds.map(() => '?').join(',')})`); params.push(...feedIds) }
   else if (folder) { where.push('f.folder = ?'); params.push(folder) }
   else if (group) { where.push('f.group_name = ?'); params.push(group) }
   if (unread) where.push('e.read = 0')
@@ -167,8 +168,11 @@ export function setEntryState(id, { read, starred }) {
   if (starred !== undefined) db.prepare('UPDATE entries SET starred = ? WHERE id = ?').run(starred ? 1 : 0, id)
 }
 
-export function markAllRead({ group, folder, feedId }) {
+export function markAllRead({ group, folder, feedId, feedIds }) {
   if (feedId) return db.prepare('UPDATE entries SET read = 1 WHERE feed_id = ? AND read = 0').run(feedId)
+  if (feedIds?.length) return db.prepare(
+    `UPDATE entries SET read = 1 WHERE read = 0 AND feed_id IN (${feedIds.map(() => '?').join(',')})`,
+  ).run(...feedIds)
   if (folder) return db.prepare(`
     UPDATE entries SET read = 1 WHERE read = 0 AND feed_id IN (SELECT id FROM feeds WHERE folder = ?)
   `).run(folder)

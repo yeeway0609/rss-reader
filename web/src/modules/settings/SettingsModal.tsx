@@ -1,29 +1,77 @@
-// 對應 Folo 的設定 modal（General / Appearance 兩個 tab 的精簡版）
+// 對應 Folo modules/settings/modal/layout.tsx：內部 sidebar 導航的設定彈窗
+// （預設尺寸 950×800、左側 bg-sidebar 導航欄、右側內容區）
 import { useState } from 'react'
 import clsx from 'clsx'
-import { Modal, SectionTitle, SettingRow, Select, Switch } from '../../components/ui/primitives'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { useTranslation } from 'react-i18next'
+import { SectionTitle, SettingRow, Select, Switch } from '../../components/ui/primitives'
+import { CloseIcon, PaletteIcon, SettingsGearIcon } from '../../components/icons'
 import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '../../settings'
+import { useEntryActions } from '../entry-actions/entry-actions'
+
+/* label 為 settings ns 的 titles.* key（一般 / 外觀） */
+const TABS = [
+  { key: 'general', labelKey: 'titles.general', icon: <SettingsGearIcon className="size-4" /> },
+  { key: 'appearance', labelKey: 'titles.appearance', icon: <PaletteIcon className="size-4" /> },
+] as const
+
+type TabKey = (typeof TABS)[number]['key']
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<'general' | 'appearance'>('general')
+  const { t } = useTranslation('settings')
+  const [tab, setTab] = useState<TabKey>('general')
+  const activeTab = TABS.find((x) => x.key === tab)!
+
   return (
-    <Modal title="設定" onClose={onClose} wide>
-      <div className="mb-3 flex gap-1 border-b border-border pb-2">
-        {([['general', '通用'], ['appearance', '外觀']] as const).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={clsx(
-              'rounded-md px-3 py-1 text-sm',
-              tab === key ? 'bg-item-active font-medium' : 'text-text-secondary hover:bg-item-hover',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === 'general' ? <GeneralTab /> : <AppearanceTab />}
-    </Modal>
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-black/40" />
+        <DialogPrimitive.Content
+          className={clsx(
+            'dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
+            'flex h-[800px] max-h-[90vh] w-[950px] max-w-[90vw] overflow-hidden rounded-xl border border-border shadow-2xl',
+          )}
+        >
+          <DialogPrimitive.Title className="sr-only">設定</DialogPrimitive.Title>
+          {/* 左側導航欄（layout.tsx 的 sidebar） */}
+          <div className="flex min-h-0 min-w-44 max-w-[20ch] flex-col rounded-l-xl border-r border-r-border bg-sidebar px-2 py-6">
+            <div className="mb-4 flex h-8 items-center gap-2 px-2 font-bold">
+              <span className="mr-1 text-xl leading-none">🧡</span>
+              <span>設定</span>
+            </div>
+            <nav className="flex grow flex-col">
+              {TABS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  className={clsx(
+                    'my-0.5 flex w-full items-center gap-2 rounded-lg px-2.5 py-0.5 leading-loose text-text',
+                    'duration-200 hover:bg-item-hover',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30',
+                    tab === item.key && '!bg-item-active',
+                  )}
+                >
+                  {item.icon}
+                  <span className="text-[0.94rem] font-medium">{t(item.labelKey)}</span>
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          {/* 右側內容區 */}
+          <div className="relative flex h-full min-w-0 flex-1 flex-col bg-background pt-1">
+            <DialogPrimitive.Close className="absolute right-4 top-4 z-10 flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover">
+              <CloseIcon className="size-4" />
+            </DialogPrimitive.Close>
+            <div className="shrink-0 px-8 pb-2 pt-6 text-xl font-bold">{t(activeTab.labelKey)}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
+              {tab === 'general' ? <GeneralTab /> : <AppearanceTab />}
+            </div>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   )
 }
 
@@ -31,6 +79,18 @@ function GeneralTab() {
   const { settings, set } = useSettings()
   return (
     <div>
+      <SectionTitle>語言</SectionTitle>
+      <SettingRow label="介面語言">
+        <Select
+          value={settings.language}
+          options={[
+            { value: 'zh-TW', label: '正體中文' },
+            { value: 'en', label: 'English' },
+          ]}
+          onChange={(v) => set('language', v as 'zh-TW' | 'en')}
+        />
+      </SettingRow>
+
       <SectionTitle>時間軸</SectionTitle>
       <SettingRow label="只顯示未讀" description="開啟後列表預設過濾已讀文章">
         <Switch checked={settings.unreadOnly} onChange={(v) => set('unreadOnly', v)} />
@@ -52,8 +112,14 @@ function GeneralTab() {
       <SettingRow label="滑鼠停留標已讀" description="游標停在項目上 0.2 秒即標為已讀">
         <Switch checked={settings.hoverMarkUnread} onChange={(v) => set('hoverMarkUnread', v)} />
       </SettingRow>
+      <SettingRow label="渲染即標已讀" description="圖片牆等寬模式視圖中，項目顯示後即標為已讀">
+        <Switch checked={settings.renderMarkUnread} onChange={(v) => set('renderMarkUnread', v)} />
+      </SettingRow>
 
       <SectionTitle>訂閱列表</SectionTitle>
+      <SettingRow label="自動分組" description="沒有資料夾的訂閱源依網站自動聚合（同網域 2 個以上成組）">
+        <Switch checked={settings.autoGroup} onChange={(v) => set('autoGroup', v)} />
+      </SettingRow>
       <SettingRow label="隱藏全部已讀的訂閱源" description="僅在「只顯示未讀」開啟時生效（同 Folo 行為）">
         <Switch checked={settings.hideAllReadSubscriptions} onChange={(v) => set('hideAllReadSubscriptions', v)} />
       </SettingRow>
@@ -111,6 +177,16 @@ function AppearanceTab() {
       <SettingRow label="顯示未讀數字" description="關閉時以小圓點表示有未讀">
         <Switch checked={settings.sidebarShowUnreadCount} onChange={(v) => set('sidebarShowUnreadCount', v)} />
       </SettingRow>
+      <SettingRow label="排序方式">
+        <Select
+          value={settings.sidebarSort}
+          options={[
+            { value: 'alphabet', label: '按字母' },
+            { value: 'unread', label: '按未讀數' },
+          ]}
+          onChange={(v) => set('sidebarSort', v)}
+        />
+      </SettingRow>
 
       <SectionTitle>時間軸</SectionTitle>
       <SettingRow label="縮圖比例">
@@ -123,11 +199,47 @@ function AppearanceTab() {
           onChange={(v) => set('thumbnailRatio', v)}
         />
       </SettingRow>
+      <SettingRow label="瀑布式佈局" description="關閉時圖片牆改用固定方形網格">
+        <Switch checked={settings.pictureViewMasonry} onChange={(v) => set('pictureViewMasonry', v)} />
+      </SettingRow>
+      <SettingRow label="佈局列數">
+        <Select
+          value={settings.pictureViewColumns}
+          options={[
+            { value: 'auto', label: '自動' },
+            { value: '2', label: '2 欄' },
+            { value: '3', label: '3 欄' },
+            { value: '4', label: '4 欄' },
+            { value: '5', label: '5 欄' },
+          ]}
+          onChange={(v) => set('pictureViewColumns', v)}
+        />
+      </SettingRow>
       <SettingRow label="圖片牆只顯示圖片" description="隱藏瀑布牆下方的標題與來源列">
         <Switch checked={settings.pictureViewImageOnly} onChange={(v) => set('pictureViewImageOnly', v)} />
       </SettingRow>
 
       <SectionTitle>字體排印</SectionTitle>
+      <SettingRow label="介面字體">
+        <Select
+          value={settings.uiFontFamily}
+          options={[
+            { value: 'SN Pro', label: 'SN Pro（Folo 同款）' },
+            { value: 'system-ui', label: '系統字體' },
+          ]}
+          onChange={(v) => set('uiFontFamily', v)}
+        />
+      </SettingRow>
+      <SettingRow label="日期格式">
+        <Select
+          value={settings.dateFormat}
+          options={[
+            { value: 'relative', label: '相對時間（3 小時前）' },
+            { value: 'absolute', label: '絕對時間（8月15日 14:30）' },
+          ]}
+          onChange={(v) => set('dateFormat', v)}
+        />
+      </SettingRow>
       <SettingRow label="介面文字大小">
         <Select
           value={String(settings.uiTextSize)}
@@ -161,6 +273,28 @@ function AppearanceTab() {
         />
       </SettingRow>
 
+      <SectionTitle>程式碼高亮</SectionTitle>
+      <SettingRow label="淺色主題">
+        <Select
+          value={settings.codeHighlightThemeLight}
+          options={['github-light', 'vitesse-light', 'one-light', 'catppuccin-latte'].map((v) => ({ value: v, label: v }))}
+          onChange={(v) => set('codeHighlightThemeLight', v)}
+        />
+      </SettingRow>
+      <SettingRow label="深色主題">
+        <Select
+          value={settings.codeHighlightThemeDark}
+          options={['github-dark', 'vitesse-dark', 'one-dark-pro', 'nord', 'dracula'].map((v) => ({ value: v, label: v }))}
+          onChange={(v) => set('codeHighlightThemeDark', v)}
+        />
+      </SettingRow>
+      <SettingRow label="自動判斷程式語言" description="程式碼區塊未標明語言時自動猜測">
+        <Switch checked={settings.guessCodeLanguage} onChange={(v) => set('guessCodeLanguage', v)} />
+      </SettingRow>
+
+      <SectionTitle>自訂工具欄</SectionTitle>
+      <ToolbarCustomizer />
+
       <SectionTitle>自訂</SectionTitle>
       <div className="py-2">
         <div className="mb-1 text-sm">自訂 CSS</div>
@@ -173,5 +307,73 @@ function AppearanceTab() {
         />
       </div>
     </div>
+  )
+}
+
+/* A1 自訂工具欄：主工具欄與「⋯」選單之間搬移、上下排序 */
+function ToolbarCustomizer() {
+  const { settings, set } = useSettings()
+  const { getAction } = useEntryActions()
+
+  const labelOf = (id: string) =>
+    id === 'readability' ? '易讀性檢視' : getAction(id)?.label ?? id
+
+  const move = (list: 'toolbarMain' | 'toolbarMore', index: number, delta: number) => {
+    const arr = [...settings[list]]
+    const target = index + delta
+    if (target < 0 || target >= arr.length) return
+    ;[arr[index], arr[target]] = [arr[target], arr[index]]
+    set(list, arr)
+  }
+
+  const transfer = (from: 'toolbarMain' | 'toolbarMore', index: number) => {
+    const to = from === 'toolbarMain' ? 'toolbarMore' : 'toolbarMain'
+    const fromArr = [...settings[from]]
+    const [id] = fromArr.splice(index, 1)
+    set(from, fromArr)
+    set(to, [...settings[to], id])
+  }
+
+  const List = ({ listKey, title }: { listKey: 'toolbarMain' | 'toolbarMore'; title: string }) => (
+    <div className="min-w-0 flex-1">
+      <div className="mb-1.5 text-xs text-text-secondary">{title}</div>
+      <div className="space-y-1 rounded-lg border border-border p-1.5">
+        {settings[listKey].map((id, i) => (
+          <div key={id} className="flex items-center gap-1 rounded-md bg-material-medium px-2 py-1 text-xs">
+            <span className="min-w-0 flex-1 truncate">{labelOf(id)}</span>
+            <MiniBtn title="上移" onClick={() => move(listKey, i, -1)}>↑</MiniBtn>
+            <MiniBtn title="下移" onClick={() => move(listKey, i, 1)}>↓</MiniBtn>
+            <MiniBtn
+              title={listKey === 'toolbarMain' ? '移到「⋯」選單' : '移到主工具欄'}
+              onClick={() => transfer(listKey, i)}
+            >
+              {listKey === 'toolbarMain' ? '→' : '←'}
+            </MiniBtn>
+          </div>
+        ))}
+        {settings[listKey].length === 0 && (
+          <div className="px-2 py-1 text-xs text-text-tertiary">（空）</div>
+        )}
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex gap-3 py-2">
+      <List listKey="toolbarMain" title="主工具欄" />
+      <List listKey="toolbarMore" title="「⋯」選單" />
+    </div>
+  )
+}
+
+function MiniBtn({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      title={title}
+      onClick={onClick}
+      className="flex size-5 shrink-0 items-center justify-center rounded text-text-tertiary hover:bg-item-hover hover:text-text"
+    >
+      {children}
+    </button>
   )
 }

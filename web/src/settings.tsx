@@ -7,41 +7,68 @@ export interface Settings {
   unreadOnly: boolean
   scrollMarkUnread: boolean
   hoverMarkUnread: boolean
+  renderMarkUnread: boolean
   dimRead: boolean
   groupByDate: boolean
   autoExpandLongSocialMedia: boolean
   hideAllReadSubscriptions: boolean
+  autoGroup: boolean
+  language: 'zh-TW' | 'en'
   // 外觀（對應 Folo ui）
   accentColor: string
   customAccentColor: string
   sidebarShowUnreadCount: boolean
+  sidebarSort: 'alphabet' | 'unread'
   thumbnailRatio: 'square' | 'original'
+  pictureViewMasonry: boolean
+  pictureViewColumns: 'auto' | '2' | '3' | '4' | '5'
   pictureViewImageOnly: boolean
   uiTextSize: number
+  uiFontFamily: string
   contentFontSize: number
   contentLineHeight: number
   readerFontFamily: string
+  dateFormat: 'relative' | 'absolute'
+  codeHighlightThemeLight: string
+  codeHighlightThemeDark: string
+  guessCodeLanguage: boolean
   customCSS: string
+  /** 閱讀面板工具欄順序（A1 自訂工具欄；id 見 entry-actions.tsx） */
+  toolbarMain: string[]
+  toolbarMore: string[]
 }
 
 export const defaultSettings: Settings = {
   unreadOnly: false,
   scrollMarkUnread: true,
   hoverMarkUnread: false,
+  renderMarkUnread: false,
   dimRead: false,
   groupByDate: false,
   autoExpandLongSocialMedia: false,
   hideAllReadSubscriptions: false,
+  autoGroup: true,
+  language: 'zh-TW',
   accentColor: 'orange',
   customAccentColor: '',
   sidebarShowUnreadCount: true,
+  sidebarSort: 'alphabet',
   thumbnailRatio: 'square',
+  pictureViewMasonry: true,
+  pictureViewColumns: 'auto',
   pictureViewImageOnly: false,
   uiTextSize: 16,
+  uiFontFamily: 'SN Pro',
   contentFontSize: 16,
   contentLineHeight: 1.75,
   readerFontFamily: 'inherit',
+  dateFormat: 'relative',
+  codeHighlightThemeLight: 'github-light',
+  codeHighlightThemeDark: 'github-dark',
+  guessCodeLanguage: true,
   customCSS: '',
+  toolbarMain: ['readability', 'star', 'markUnread', 'openInBrowser'],
+  toolbarMore: ['openInNewTab', 'markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink', 'copyTitle', 'copyEntryId', 'editFeed', 'moveToCategory', 'unfollow'],
 }
 
 /* Folo constants.ts 的 accent 色票 */
@@ -119,6 +146,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', resolveAccent(settings))
     document.documentElement.style.fontSize = `${settings.uiTextSize}px`
+    document.body.style.fontFamily = settings.uiFontFamily === 'system-ui'
+      ? 'system-ui, sans-serif'
+      : `"${settings.uiFontFamily}", "PingFang TC", system-ui, sans-serif`
     let styleEl = document.getElementById('folo-custom-css')
     if (!styleEl) {
       styleEl = document.createElement('style')
@@ -126,7 +156,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       document.head.append(styleEl)
     }
     styleEl.textContent = settings.customCSS
-  }, [settings.accentColor, settings.customAccentColor, settings.uiTextSize, settings.customCSS])
+  }, [settings.accentColor, settings.customAccentColor, settings.uiTextSize, settings.uiFontFamily, settings.customCSS])
+
+  /* 介面語言 */
+  useEffect(() => {
+    import('./i18n').then(({ default: i18next }) => {
+      if (i18next.language !== settings.language) i18next.changeLanguage(settings.language)
+    })
+  }, [settings.language])
 
   return <SettingsContext.Provider value={{ settings, set }}>{children}</SettingsContext.Provider>
 }

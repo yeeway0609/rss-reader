@@ -8,9 +8,13 @@ import { FeedIcon } from '../../components/ui/FeedIcon'
 import { AddIcon, RefreshIcon, RightIcon, SettingsIcon, StarIcon, WarningIcon } from '../../components/icons'
 import { ContextMenu, Tooltip, type MenuItem } from '../../components/ui/primitives'
 import { AnimatePresence, motion } from 'motion/react'
+import { useTranslation } from 'react-i18next'
 import { useSettings } from '../../settings'
 import { SettingsModal } from '../settings/SettingsModal'
 import { EditFeedModal } from './feed-management'
+import { useEntryActions } from '../entry-actions/entry-actions'
+import { toast } from 'sonner'
+import { ScrollArea } from '../../components/ui/ScrollArea'
 
 /* Folo modules/subscription-column/styles.ts 的 feedColumnStyles.item */
 const itemStyle = clsx(
@@ -28,6 +32,7 @@ interface Props {
 }
 
 export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width }: Props) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { settings } = useSettings()
   const [showSettings, setShowSettings] = useState(false)
@@ -41,6 +46,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         if (!status.running) {
           clearInterval(poll)
           queryClient.invalidateQueries()
+          toast.success(`已完成更新（${status.done} 個 feed）`)
         }
       }, 2000)
     },
@@ -59,17 +65,22 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     return list
   }, [feeds, selection.view, settings.hideAllReadSubscriptions, settings.unreadOnly])
 
+  const { buildMoveToCategorySubmenu } = useEntryActions()
+
   const buildFeedMenu = (feed: Feed): MenuItem[] => [
-      { label: '標為全部已讀', onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
-      { label: '重新命名', onClick: () => setEditFeed({ feed, mode: 'rename' }) },
-      { label: '移動到資料夾…', onClick: () => setEditFeed({ feed, mode: 'move' }) },
-      { label: '開啟網站', onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
+      { label: t('sidebar.feed_actions.mark_all_as_read'), onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
+      { label: t('sidebar.feed_actions.edit_feed'), onClick: () => setEditFeed({ feed, mode: 'rename' }) },
+      buildMoveToCategorySubmenu(feed),
+      { label: t('sidebar.feed_actions.open_site_in_browser', { which: t('words.browser', { ns: 'common', defaultValue: '瀏覽器' }) }), onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
       {
-        label: '取消訂閱',
+        label: t('sidebar.feed_actions.unfollow_feed'),
         danger: true,
         onClick: () => {
-          if (confirm(`確定要取消訂閱「${feed.title}」？已抓取的文章會一併刪除。`)) {
-            api.deleteFeed(feed.id).then(() => queryClient.invalidateQueries())
+          if (confirm(`確定要取消跟隨「${feed.title}」？已抓取的文章會一併刪除。`)) {
+            api.deleteFeed(feed.id).then(() => {
+              queryClient.invalidateQueries()
+              toast.success(`已取消跟隨「${feed.title}」`)
+            })
           }
         },
       },
@@ -87,13 +98,13 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
           <span>Folo <span className="font-normal text-text-secondary">Lite</span></span>
         </div>
         <div className="relative flex items-center gap-1">
-          <HeaderIconButton title="發現 / 新增訂閱" onClick={onOpenDiscover}>
+          <HeaderIconButton title={t('words.discover', { ns: 'common', defaultValue: '發現' })} onClick={onOpenDiscover}>
             <AddIcon className="size-5" />
           </HeaderIconButton>
-          <HeaderIconButton title="重新整理所有訂閱" onClick={() => refreshMutation.mutate()}>
+          <HeaderIconButton title={t('entry_list_header.refetch')} onClick={() => refreshMutation.mutate()}>
             <RefreshIcon className={clsx('size-[18px]', refreshMutation.isPending && 'animate-spin')} />
           </HeaderIconButton>
-          <HeaderIconButton title="設定" onClick={() => setShowSettings(true)}>
+          <HeaderIconButton title={t('words.settings', { ns: 'common', defaultValue: '設定' })} onClick={() => setShowSettings(true)}>
             <SettingsIcon className="size-[18px]" />
           </HeaderIconButton>
         </div>
@@ -109,7 +120,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
               <button
                 key={v.view}
                 aria-pressed={isActive}
-                title={v.label}
+                title={t(v.i18nKey, { ns: 'common', defaultValue: v.label })}
                 onClick={() => onSelect({ view: v.view })}
                 className={clsx(
                   'flex h-11 w-8 shrink-0 grow flex-col items-center justify-center gap-1 rounded-md text-[1.375rem]',
@@ -138,7 +149,9 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
 
       {/* ListHeader */}
       <div className="mx-3 flex items-center justify-between p-1">
-        <div className="text-base font-bold">{getView(selection.view).label}</div>
+        <div className="text-base font-bold">
+          {t(getView(selection.view).i18nKey, { ns: 'common', defaultValue: getView(selection.view).label })}
+        </div>
         <div className="ml-2 flex items-center gap-3 text-sm text-text-secondary">
           {settings.sidebarShowUnreadCount && (
             <span className="text-xs tabular-nums">{unreadByView.get(selection.view) || ''}</span>
@@ -147,7 +160,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       </div>
 
       {/* SubscriptionList */}
-      <div className="relative mt-1 flex-1 overflow-y-auto px-1 font-medium">
+      <ScrollArea className="relative mt-1 flex-1 font-medium" viewportClassName="px-1">
         <StarredItem
           active={!!selection.starred}
           onClick={() => onSelect({ view: selection.view, starred: true })}
@@ -158,7 +171,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
           onSelect={onSelect}
           buildFeedMenu={buildFeedMenu}
         />
-      </div>
+      </ScrollArea>
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {editFeed && <EditFeedModal feed={editFeed.feed} mode={editFeed.mode} feeds={feeds} onClose={() => setEditFeed(null)} />}
@@ -180,6 +193,7 @@ function HeaderIconButton({ title, onClick, children }: { title: string; onClick
 }
 
 function StarredItem({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const { t } = useTranslation()
   return (
     <button
       data-active={active}
@@ -187,9 +201,20 @@ function StarredItem({ active, onClick }: { active: boolean; onClick: () => void
       className={clsx('mt-1 flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2.5', itemStyle)}
     >
       <StarIcon className="size-4 -translate-y-px text-amber-500" />
-      星標
+      {t('words.starred', { ns: 'common' })}
     </button>
   )
+}
+
+/** autoGroup：無資料夾的訂閱源依網域自動聚合（≥2 個同網域才成組），對應 Folo general.autoGroup */
+function domainOf(feed: Feed): string | null {
+  try {
+    const host = new URL(feed.htmlUrl ?? feed.url).host.replace(/^www\./, '')
+    const parts = host.split('.')
+    return parts.length > 2 ? parts.slice(-2)[0] : parts[0]
+  } catch {
+    return null
+  }
 }
 
 function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu }: {
@@ -198,17 +223,45 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu }: {
   onSelect: (sel: Selection) => void
   buildFeedMenu: (feed: Feed) => MenuItem[]
 }) {
+  const { settings } = useSettings()
   const { folders, noFolder } = useMemo(() => {
     const folders = new Map<string, Feed[]>()
-    const noFolder: Feed[] = []
+    let noFolder: Feed[] = []
     for (const f of feeds) {
       if (f.folder) {
         if (!folders.has(f.folder)) folders.set(f.folder, [])
         folders.get(f.folder)!.push(f)
       } else noFolder.push(f)
     }
-    return { folders, noFolder }
-  }, [feeds])
+    if (settings.autoGroup) {
+      const byDomain = new Map<string, Feed[]>()
+      for (const f of noFolder) {
+        const d = domainOf(f)
+        if (d) {
+          if (!byDomain.has(d)) byDomain.set(d, [])
+          byDomain.get(d)!.push(f)
+        }
+      }
+      for (const [domain, group] of byDomain) {
+        if (group.length >= 2 && !folders.has(domain)) {
+          folders.set(domain, group)
+          noFolder = noFolder.filter((f) => !group.includes(f))
+        }
+      }
+    }
+    // 排序（C3）：資料夾與訂閱源按字母或未讀數
+    const sortFeeds = (list: Feed[]) =>
+      [...list].sort((a, b) =>
+        settings.sidebarSort === 'unread' ? b.unread - a.unread : a.title.localeCompare(b.title))
+    const sortedFolders = new Map(
+      [...folders.entries()]
+        .map(([name, list]) => [name, sortFeeds(list)] as const)
+        .sort((a, b) => settings.sidebarSort === 'unread'
+          ? b[1].reduce((s, f) => s + f.unread, 0) - a[1].reduce((s, f) => s + f.unread, 0)
+          : a[0].localeCompare(b[0])),
+    )
+    return { folders: sortedFolders, noFolder: sortFeeds(noFolder) }
+  }, [feeds, settings.autoGroup, settings.sidebarSort])
 
   if (feeds.length === 0) {
     return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">這個視圖還沒有訂閱源</div>
@@ -217,7 +270,7 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu }: {
   return (
     <>
       <div className="mb-1 mt-1 flex h-6 w-full shrink-0 items-center rounded-md px-2.5 text-xs font-semibold text-text-secondary">
-        訂閱源
+        <FeedsLabel />
       </div>
       <div className="space-y-px">
         {[...folders.entries()].map(([folderName, folderFeeds]) => (
@@ -256,7 +309,12 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu }:
       <div
         data-active={isActive}
         className={clsx('my-px px-2.5', itemStyle)}
-        onClick={() => onSelect({ view: selection.view, folder: folderName })}
+        onClick={() => onSelect({
+          view: selection.view,
+          folder: folderName,
+          // autoGroup 的組在 DB 沒有 folder 欄位，帶 feed id 清單查詢
+          feedIds: feeds.some((f) => f.folder === folderName) ? undefined : feeds.map((f) => f.id),
+        })}
       >
         <div className="flex w-full min-w-0 items-center" onDoubleClick={() => setOpen((v) => !v)}>
           <button
@@ -319,6 +377,11 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
       </div>
     </ContextMenu>
   )
+}
+
+function FeedsLabel() {
+  const { t } = useTranslation()
+  return <>{t('words.feeds', { ns: 'common' })}</>
 }
 
 /* 對應 UnreadNumber.tsx：設定關閉數字時顯示小圓點 */

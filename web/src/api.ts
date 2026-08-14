@@ -15,6 +15,7 @@ export interface Feed {
 export interface MediaItem {
   url: string
   type: 'photo' | 'video'
+  previewImageUrl?: string
 }
 
 export interface EntrySummary {
@@ -42,6 +43,8 @@ export interface Selection {
   view: ViewName
   folder?: string
   feedId?: number
+  /** autoGroup 自動分組的資料夾沒有 folder 欄位，用 feed id 清單查詢 */
+  feedIds?: number[]
   starred?: boolean
 }
 
@@ -67,6 +70,7 @@ export const api = {
   ) => {
     const params = new URLSearchParams()
     if (sel.feedId) params.set('feedId', String(sel.feedId))
+    else if (sel.feedIds?.length) params.set('feedIds', sel.feedIds.join(','))
     else if (sel.folder) params.set('folder', sel.folder)
     else params.set('group', sel.view)
     if (sel.starred) params.set('starred', '1')
@@ -102,6 +106,7 @@ export const api = {
         group: sel.view,
         folder: sel.folder,
         feedId: sel.feedId,
+        feedIds: sel.feedIds,
       }),
     }).then((r) => json<{ ok: boolean; changed: number }>(r)),
 

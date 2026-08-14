@@ -1,12 +1,14 @@
 // 對應 Folo pages/(main)/(layer)/(subview)/discover：hero 搜尋卡 + 分類面板（趨勢已按需求移除）
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { api, type Feed } from '../../api'
 import { cn } from '../../lib/cn'
 import { CloseIcon } from '../../components/icons'
 import { FeedIcon } from '../../components/ui/FeedIcon'
 import { RelativeTime } from '../../components/ui/RelativeTime'
 import { Modal } from '../../components/ui/primitives'
+import { Button } from '../../components/ui/button'
 import { AddFeedModal } from '../subscription-column/feed-management'
 import { buildRouteUrl, platforms, type PlatformDef, type RouteDef } from './rsshub-data'
 
@@ -24,6 +26,7 @@ interface Props {
 }
 
 export function DiscoverPage({ feeds, onClose }: Props) {
+  const { t } = useTranslation()
   const [keyword, setKeyword] = useState('')
   const [subscribeUrl, setSubscribeUrl] = useState<string | null>(null)
   const [activeRoute, setActiveRoute] = useState<{ platform: PlatformDef; route: RouteDef } | null>(null)
@@ -53,13 +56,13 @@ export function DiscoverPage({ feeds, onClose }: Props) {
       <section className="mx-auto mb-8 w-full max-w-5xl">
         <div className="rounded-[28px] border border-border bg-material-medium px-6 py-8 shadow-sm">
           <div className="text-center">
-            <h1 className="mb-2 text-3xl font-bold text-text">發現</h1>
-            <p className="text-sm text-text-secondary">貼上網址或 RSSHub 路由來新增訂閱</p>
+            <h1 className="mb-2 text-3xl font-bold text-text">{t('words.discover', { ns: 'common', defaultValue: '發現' })}</h1>
+            <p className="text-sm text-text-secondary">{t('discover.tips.search_keyword')}</p>
           </div>
           <div className="mt-6 flex flex-col items-center">
             <form onSubmit={onSubmit} className="w-full max-w-2xl">
               <div className="rounded-2xl border border-border bg-background/70 p-4 shadow-sm">
-                <label className="mb-2 block text-[13px] font-bold text-text">任意網址或 RSSHub 路由</label>
+                <label className="mb-2 block text-[13px] font-bold text-text">{t('discover.any_url_or_keyword')}</label>
                 <input
                   autoFocus
                   value={keyword}
@@ -68,7 +71,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
                   className="h-12 w-full rounded-lg border border-border bg-background px-3 text-base outline-none focus:ring-2 focus:ring-material-medium"
                 />
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
-                  <span>💡 會自動判斷輸入類型</span>
+                  <span>💡 {t('discover.tips.auto_detect')}</span>
                   <span>•</span>
                   {detectedType === 'search' && <span>單機版不支援關鍵字搜尋，請貼上網址（feed、網站或 rsshub:// 路由都可以）</span>}
                   {detectedType === 'rss' && <span>網站網址會自動探索頁面裡的 feed</span>}
@@ -84,15 +87,21 @@ export function DiscoverPage({ feeds, onClose }: Props) {
                   )}
                 </div>
                 <div className="mt-4 flex flex-col items-center gap-3">
-                  <button
+                  <Button
                     type="submit"
-                    disabled={!keyword.trim() || detectedType === 'search' || preview.isPending}
-                    className="rounded-lg bg-accent px-6 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                    disabled={!keyword.trim() || detectedType === 'search'}
+                    isLoading={preview.isPending}
+                    className="px-6 py-2"
                   >
-                    {preview.isPending ? '解析中…' : '預覽'}
-                  </button>
+                    {t('discover.preview')}
+                  </Button>
                   <div className="mt-2 flex items-center justify-center gap-3 text-xs">
-                    <ToolLink icon="icon-[mingcute--file-upload-line]" label="匯入 OPML" onClick={() => setShowImport(true)} />
+                    <ToolLink icon="icon-[mingcute--file-upload-line]" label={t('discover.tools.import')} onClick={() => setShowImport(true)} />
+                    <ToolLink
+                      icon="icon-[mingcute--file-download-line]"
+                      label={t('discover.tools.export', { defaultValue: '匯出 OPML' })}
+                      onClick={() => window.open('/api/export-opml', '_blank')}
+                    />
                   </div>
                 </div>
               </div>
@@ -104,7 +113,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
             {preview.data && (
               <div className="mt-8 w-full max-w-2xl">
                 <div className="mb-4 flex items-center gap-2 text-sm text-text-secondary">
-                  找到 1 個結果
+                  {t('discover.search.results', { count: 1 })}
                   <button className="hover:text-accent" onClick={() => preview.reset()}>
                     <CloseIcon className="size-3.5" />
                   </button>
@@ -126,7 +135,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
           <div className="relative mx-auto w-full max-w-[880px] space-y-5">
             <div className="flex items-center gap-1.5 text-sm font-medium text-text-secondary">
               <span className="icon-[mingcute--grid-line] size-4" />
-              <span>分類</span>
+              <span>{t('words.categories', { ns: 'common' })}</span>
               <span className="ml-2 text-xs font-normal text-text-tertiary">（只顯示你訂閱中使用的平台）</span>
             </div>
             <div className="min-h-[400px] space-y-4 rounded-2xl border border-border bg-background/70 p-4 shadow-sm">
@@ -336,13 +345,9 @@ function RouteFormModal({ platform, route, onClose, onPreview }: {
         <pre className="w-full whitespace-pre-line break-words rounded bg-material-medium p-2 text-xs text-text-secondary">
           {builtUrl}
         </pre>
-        <button
-          type="submit"
-          disabled={!valid}
-          className="w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-        >
+        <Button type="submit" disabled={!valid} className="w-full">
           預覽
-        </button>
+        </Button>
       </form>
     </Modal>
   )
@@ -350,6 +355,7 @@ function RouteFormModal({ platform, route, onClose, onPreview }: {
 
 /* 對應 DiscoverImport（簡化：直接上傳 → 匯入） */
 function ImportOpmlModal({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [fileName, setFileName] = useState<string | null>(null)
   const [xml, setXml] = useState<string | null>(null)
@@ -367,7 +373,7 @@ function ImportOpmlModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="匯入 OPML" onClose={onClose}>
+    <Modal title={t('discover.tools.import')} onClose={onClose}>
       <div className="space-y-4">
         <label
           className={cn(
@@ -376,7 +382,7 @@ function ImportOpmlModal({ onClose }: { onClose: () => void }) {
           )}
         >
           <span className="icon-[mingcute--file-upload-line] size-8" />
-          <span className="text-sm">{fileName ?? '點擊選擇 .opml / .xml 檔案'}</span>
+          <span className="text-sm">{fileName ?? t('discover.import.click_to_upload')}</span>
           <input
             type="file"
             accept=".opml,.xml"
@@ -390,13 +396,14 @@ function ImportOpmlModal({ onClose }: { onClose: () => void }) {
         {importMutation.isError && (
           <p className="text-sm text-red-500">{(importMutation.error as Error).message}</p>
         )}
-        <button
+        <Button
           onClick={() => xml && importMutation.mutate(xml)}
-          disabled={!xml || importMutation.isPending}
-          className="w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+          disabled={!xml}
+          isLoading={importMutation.isPending}
+          className="w-full"
         >
-          {importMutation.isPending ? '匯入中…' : '匯入'}
-        </button>
+          匯入
+        </Button>
       </div>
     </Modal>
   )

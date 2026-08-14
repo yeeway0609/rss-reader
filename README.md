@@ -65,9 +65,28 @@ docker compose up -d     # 起在 127.0.0.1:1200，開機自動重啟
 ```
 
 `.env` 設 `RSSHUB_BASE=http://localhost:1200` 即可。實測：Twitter / Threads
-路由**不需要憑證**就能動（自架版走訪客 API）；只有 Pixiv 需要在 `.env` 填
-`PIXIV_REFRESHTOKEN`（用 gppt 取得）後 `docker compose up -d` 重建生效。
+路由**不需要憑證**就能動（自架版走訪客 API）；只有 Pixiv 需要 refresh token。
 若 Twitter 之後被限流，再填 `TWITTER_AUTH_TOKEN`（x.com cookie 的 auth_token）。
+
+### 取得 / 重新產生 Pixiv refresh token
+
+Token 長期有效，只在**改 Pixiv 密碼或登出所有裝置**後才需要重新產生。專案內建
+互動式腳本，會自動處理 PKCE、換 token、寫入 `.env`：
+
+```bash
+node scripts/pixiv-token.mjs
+```
+
+照著提示做三件事：打開它印出的登入網址 → 開 DevTools Network（勾 Preserve log）
+登入 Pixiv → 在 Network 篩選 `callback` 找到帶 `code=` 的請求，把 code 貼回終端機
+（code 只有約 60 秒壽命，過期重跑一次即可）。完成後：
+
+```bash
+docker compose up -d   # 重建容器讓新 token 生效
+```
+
+背景知識：RSSHub 的 Pixiv 路由走手機 App 的 OAuth API，網頁版 cookie 沒有用，
+所以才需要這個流程。腳本裡的 client_id/secret 是 Pixiv 官方 App 的公開常數。
 
 ## RSSHub 注意事項
 

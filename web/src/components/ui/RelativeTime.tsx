@@ -1,3 +1,5 @@
+import { useSettings } from '../../settings'
+
 export function formatRelativeTime(ts: number): string {
   const diff = Date.now() - ts
   const m = Math.floor(diff / 60000)
@@ -10,6 +12,17 @@ export function formatRelativeTime(ts: number): string {
   return new Date(ts).toLocaleDateString('zh-TW', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+export function formatAbsoluteTime(ts: number): string {
+  return new Date(ts).toLocaleString('zh-TW', {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
+}
+
 export function RelativeTime({ date }: { date: number }) {
-  return <time dateTime={new Date(date).toISOString()}>{formatRelativeTime(date)}</time>
+  const { settings } = useSettings()
+  return (
+    <time dateTime={new Date(date).toISOString()} title={formatAbsoluteTime(date)}>
+      {settings.dateFormat === 'absolute' ? formatAbsoluteTime(date) : formatRelativeTime(date)}
+    </time>
+  )
 }

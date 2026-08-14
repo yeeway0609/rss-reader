@@ -22,6 +22,7 @@ app.get('/api/entries', (req) => {
     group: q.group,
     folder: q.folder,
     feedId: q.feedId ? Number(q.feedId) : undefined,
+    feedIds: q.feedIds ? q.feedIds.split(',').map(Number).filter(Number.isFinite) : undefined,
     unread: q.unread === '1',
     starred: q.starred === '1',
     before: q.before ? Number(q.before) : undefined,
@@ -43,9 +44,38 @@ app.post('/api/entries/:id/state', (req) => {
 })
 
 app.post('/api/mark-all-read', (req) => {
-  const { group, folder, feedId } = req.body ?? {}
-  const result = markAllRead({ group, folder, feedId })
+  const { group, folder, feedId, feedIds } = req.body ?? {}
+  const result = markAllRead({ group, folder, feedId, feedIds })
   return { ok: true, changed: result.changes }
+})
+
+/* ---- OPML 匯出 ---- */
+app.get('/api/export-opml', (_req, reply) => {
+  const feeds = listFeeds()
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+  const groups = new Map()
+  for (const f of feeds) {
+    if (!groups.has(f.group)) groups.set(f.group, new Map())
+    const folders = groups.get(f.group)
+    const key = f.folder ?? ''
+    if (!folders.has(key)) folders.set(key, [])
+    folders.get(key).push(f)
+  }
+  const feedXml = (f) =>
+    `<outline text="${esc(f.title)}" title="${esc(f.title)}" xmlUrl="${esc(f.url)}"${f.htmlUrl ? ` htmlUrl="${esc(f.htmlUrl)}"` : ''} type="rss"></outline>`
+  let body = ''
+  for (const [group, folders] of groups) {
+    body += `<outline text="${esc(group)}">`
+    for (const [folder, list] of folders) {
+      if (folder) body += `<outline text="${esc(folder)}">${list.map(feedXml).join('')}</outline>`
+      else body += list.map(feedXml).join('')
+    }
+    body += '</outline>'
+  }
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><dateCreated>${new Date().toISOString()}</dateCreated><title>Folo Lite</title></head><body>${body}</body></opml>`
+  reply.header('Content-Type', 'text/x-opml; charset=utf-8')
+  reply.header('Content-Disposition', 'attachment; filename="folo-lite.opml"')
+  return xml
 })
 
 app.post('/api/refresh', (req) => {
