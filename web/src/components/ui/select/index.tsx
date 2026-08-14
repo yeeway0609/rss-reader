@@ -30,7 +30,7 @@ export function Select<T extends string>({ value, options, onChange }: {
           position="popper"
           sideOffset={4}
           className={cn(
-            'z-[70] max-h-96 min-w-32 overflow-hidden rounded-md border border-border bg-background/95 p-1 text-text backdrop-blur-xl',
+            'menu-content z-[70] max-h-96 min-w-32 overflow-hidden rounded-md border border-border bg-background/95 p-1 text-text backdrop-blur-xl',
             'shadow-[0px_0px_1px_rgba(0,0,0,0.4),0px_0px_1.5px_rgba(0,0,0,0.3),0px_7px_22px_rgba(0,0,0,0.25)]',
           )}
         >

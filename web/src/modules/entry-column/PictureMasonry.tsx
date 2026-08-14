@@ -23,12 +23,12 @@ const GUTTER = 24
 interface Props {
   entries: EntrySummary[]
   onOpen: (id: number) => void
-  scrollRef?: React.RefObject<HTMLDivElement | null>
+  scrollElement?: HTMLDivElement | null
   onScrolledPast?: (ids: number[]) => void
   onRendered?: (ids: number[]) => void
 }
 
-export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast, onRendered }: Props) {
+export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast, onRendered }: Props) {
   const { settings } = useSettings()
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -64,7 +64,7 @@ export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast, onR
   const [viewportHeight, setViewportHeight] = useState(0)
   const [isScrolling, setIsScrolling] = useState(false)
   useEffect(() => {
-    const el = scrollRef?.current
+    const el = scrollElement
     if (!el) return
     let timer: ReturnType<typeof setTimeout> | null = null
     const container = containerRef.current
@@ -84,7 +84,7 @@ export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast, onR
       ro.disconnect()
       if (timer) clearTimeout(timer)
     }
-  }, [scrollRef])
+  }, [scrollElement])
 
   /* 渲染即標已讀 / 滾動即標已讀共用的批次器 refs（虛擬化下項目隨捲動掛載/卸載） */
   const entriesRef = useRef(entries)
@@ -96,7 +96,7 @@ export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast, onR
   const renderedIds = useRef(new Set<number>())
 
   const intersectionObserver = useMemo(() => {
-    const root = scrollRef?.current
+    const root = scrollElement
     if (!root) return null
     return new IntersectionObserver(
       (obsEntries) => {
@@ -113,7 +113,7 @@ export function PictureMasonry({ entries, onOpen, scrollRef, onScrolledPast, onR
       { root, threshold: 0 },
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollRef, viewportHeight > 0])
+  }, [scrollElement, viewportHeight > 0])
   useEffect(() => () => intersectionObserver?.disconnect(), [intersectionObserver])
 
   const registerRef = useCallback((entryId: number) => (el: HTMLElement | null) => {

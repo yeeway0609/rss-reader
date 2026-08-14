@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MediaItem } from '../../../api'
 import { cn } from '../../../lib/cn'
 import { nav } from '../../../lib/nav'
+import { motion } from 'motion/react'
 import { CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon } from '../../icons'
 
 export function MediaLightbox({ media, index, title, entryUrl, onIndexChange, onOpenEntry, onClose }: {
@@ -69,7 +70,13 @@ export function MediaLightbox({ media, index, title, entryUrl, onIndexChange, on
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/85" onClick={onClose}>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.15 }}
+      className="fixed inset-0 z-50 flex flex-col bg-black/85"
+      onClick={onClose}
+    >
       <div className="flex h-12 shrink-0 items-center justify-between px-4 text-white/80">
         <span className="min-w-0 truncate text-sm">{title}</span>
         <div className="flex items-center gap-1">
@@ -168,7 +175,7 @@ export function MediaLightbox({ media, index, title, entryUrl, onIndexChange, on
           ))}
         </div>
       )}
-    </div>
+    </motion.div>
   )
 }
 

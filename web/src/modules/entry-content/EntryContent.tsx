@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { useEntryActions } from '../command/entry-actions'
 import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
 import { ScrollArea } from '../../components/ui/scroll-area'
+import { motion } from 'motion/react'
 import { cn } from '../../lib/cn'
 
 export function EntryContent({ entryId, onClose }: { entryId: number; onClose: () => void }) {
@@ -194,7 +195,12 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
         >
         {entryQuery.isLoading && <p className="p-8 text-sm text-text-tertiary">載入中…</p>}
         {entry && (
-          <div className={clsx('mx-auto mt-1 w-full px-4', 'max-w-[clamp(45ch,60vw,65ch)]')}>
+          <motion.div
+            key={entryId}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 35 }}
+            className={clsx('mx-auto mt-1 w-full px-4', 'max-w-[clamp(45ch,60vw,65ch)]')}>
             {/* EntryTitle */}
             <div className="group relative mt-10 block min-w-0">
               <div className="flex flex-col gap-3">
@@ -261,7 +267,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 </p>
               )}
             </div>
-          </div>
+          </motion.div>
         )}
         </div>
       </ScrollArea>

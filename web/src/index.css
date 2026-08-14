@@ -122,6 +122,19 @@ body {
   background-color: var(--shiki-dark-bg) !important;
 }
 
+/* Radix 浮層（選單/下拉/select/tooltip）進出場動畫（對應 Folo 的 animate-in fade-in zoom-in-95） */
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.95) }
+}
+@keyframes menu-out {
+  to { opacity: 0; transform: scale(0.97) }
+}
+.menu-content { transform-origin: var(--radix-popper-transform-origin, center) }
+.menu-content[data-state="open"] { animation: menu-in 150ms cubic-bezier(0.16, 1, 0.3, 1) }
+.menu-content[data-state="closed"] { animation: menu-out 100ms ease }
+.tooltip-surface[data-state="delayed-open"],
+.tooltip-surface[data-state="instant-open"] { animation: menu-in 150ms cubic-bezier(0.16, 1, 0.3, 1) }
+
 /* Folo tooltip 的 accent 光暈容器（tooltipStyles.container） */
 .tooltip-surface {
   background: var(--c-background);

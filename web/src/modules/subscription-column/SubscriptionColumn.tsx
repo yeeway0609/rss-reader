@@ -1,5 +1,5 @@
 // 對應 Folo modules/subscription-column/*：sidebar 本體
-import { useMemo, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type FC } from 'react'
 import clsx from 'clsx'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type Feed, type Selection } from '../../api'
@@ -16,6 +16,52 @@ import { EditFeedModal } from './feed-management'
 import { useEntryActions } from '../command/entry-actions'
 import { toast } from 'sonner'
 import { ScrollArea } from '../../components/ui/scroll-area'
+
+/* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
+ * 方向感知的視圖橫向滑動切換，Spring.presets.snappy（duration 0.4 / bounce 0.15） */
+const springSnappy = { type: 'spring' as const, duration: 0.4, bounce: 0.15 }
+
+const SwipeWrapper: FC<{ active: ViewName; width: number; children: React.JSX.Element[] }> = memo(
+  ({ children, active, width }) => {
+    const viewIndex = views.findIndex((v) => v.view === active)
+    const orderIndex = viewIndex
+
+    const prevOrderIndexRef = useRef(-1)
+    const [isReady, setIsReady] = useState(false)
+    const [direction, setDirection] = useState<'left' | 'right'>('right')
+    const [currentAnimatedActive, setCurrentAnimatedActive] = useState(viewIndex)
+
+    useLayoutEffect(() => {
+      const prevOrderIndex = prevOrderIndexRef.current
+      if (prevOrderIndex !== orderIndex) {
+        if (prevOrderIndex < orderIndex) setDirection('right')
+        else setDirection('left')
+      }
+      setTimeout(() => {
+        setCurrentAnimatedActive(viewIndex)
+      }, 0)
+      if (prevOrderIndexRef.current !== -1) {
+        setIsReady(true)
+      }
+      prevOrderIndexRef.current = orderIndex
+    }, [orderIndex, viewIndex])
+
+    return (
+      <AnimatePresence mode="popLayout">
+        <motion.div
+          className="grow"
+          key={currentAnimatedActive}
+          initial={isReady ? { x: direction === 'right' ? width : -width } : undefined}
+          animate={{ x: 0 }}
+          exit={{ x: direction === 'right' ? -width : width }}
+          transition={springSnappy}
+        >
+          {children[currentAnimatedActive]}
+        </motion.div>
+      </AnimatePresence>
+    )
+  },
+)
 
 /* Folo modules/subscription-column/styles.ts 的 feedColumnStyles.item */
 const itemStyle = clsx(
@@ -59,12 +105,12 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     return map
   }, [feeds])
 
-  const activeViewFeeds = useMemo(() => {
-    let list = feeds.filter((f) => f.group === selection.view)
+  const feedsOfView = useCallback((view: ViewName) => {
+    let list = feeds.filter((f) => f.group === view)
     // Folo useHideAllReadSubscriptions：hideAllReadSubscriptions && unreadOnly
     if (settings.hideAllReadSubscriptions && settings.unreadOnly) list = list.filter((f) => f.unread > 0)
     return list
-  }, [feeds, selection.view, settings.hideAllReadSubscriptions, settings.unreadOnly])
+  }, [feeds, settings.hideAllReadSubscriptions, settings.unreadOnly])
 
   const { buildMoveToCategorySubmenu } = useEntryActions()
 
@@ -160,19 +206,27 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         </div>
       </div>
 
-      {/* SubscriptionList */}
-      <ScrollArea className="relative mt-1 flex-1 font-medium" viewportClassName="px-1">
-        <StarredItem
-          active={!!selection.starred}
-          onClick={() => onSelect({ view: selection.view, starred: true })}
-        />
-        <SubscriptionList
-          feeds={activeViewFeeds}
-          selection={selection}
-          onSelect={onSelect}
-          buildFeedMenu={buildFeedMenu}
-        />
-      </ScrollArea>
+      {/* SubscriptionList：每個 view 一個 section，SwipeWrapper 依方向滑動切換（照 Folo index.tsx） */}
+      <div className="relative mt-1 flex min-h-0 flex-1 overflow-hidden">
+        <SwipeWrapper active={selection.view} width={width}>
+          {views.map((v) => (
+            <section key={v.view} className="h-full shrink-0" style={{ width }}>
+              <ScrollArea className="h-full font-medium" viewportClassName="px-1">
+                <StarredItem
+                  active={!!selection.starred && selection.view === v.view}
+                  onClick={() => onSelect({ view: v.view, starred: true })}
+                />
+                <SubscriptionList
+                  feeds={feedsOfView(v.view)}
+                  selection={selection}
+                  onSelect={onSelect}
+                  buildFeedMenu={buildFeedMenu}
+                />
+              </ScrollArea>
+            </section>
+          ))}
+        </SwipeWrapper>
+      </div>
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {editFeed && <EditFeedModal feed={editFeed.feed} mode={editFeed.mode} feeds={feeds} onClose={() => setEditFeed(null)} />}

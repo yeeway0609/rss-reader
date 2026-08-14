@@ -14,6 +14,7 @@ import { ContextMenu } from '../../components/ui/context-menu'
 import { Tooltip } from '../../components/ui/tooltip'
 import { ScrollArea } from '../../components/ui/scroll-area'
 import { useTranslation } from 'react-i18next'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEntryActions } from '../command/entry-actions'
 import { ListItem } from './templates/ListItemTemplate'
 import { SocialMediaItem } from './items/SocialMediaItem'
@@ -56,7 +57,15 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
   const queryClient = useQueryClient()
   const { settings, set } = useSettings()
   const view = getView(selection.view)
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  // 捲動容器改用 state：ScrollArea viewport 的 ref 掛在祖先節點，
+  // 子元件（虛擬列表/瀑布牆）的掛載 effect 會比祖先 ref 先跑，
+  // 用 callback ref 觸發重渲染才能保證拿得到元素
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
+  const setScrollRef = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el
+    setScrollEl(el)
+  }, [])
   const unreadOnly = settings.unreadOnly
 
   const entriesQuery = useInfiniteQuery({
@@ -101,7 +110,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     const el = scrollRef.current
     if (el) el.scrollTop = scrollMemory.get(scrollKey) ?? 0
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollKey, entriesQuery.isLoading])
+  }, [scrollKey, entriesQuery.isLoading, scrollEl])
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
@@ -111,7 +120,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  }, [scrollKey])
+  }, [scrollKey, scrollEl])
 
   /* 滾動即標已讀：只更新快取內的 read 標記，不觸發列表重排 */
   const readBatcher = useMemo(() => createReadBatcher(() => {
@@ -149,7 +158,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     }
     el.addEventListener('scroll', onScroll)
     return () => el.removeEventListener('scroll', onScroll)
-  }, [view.gridMode, entriesQuery])
+  }, [view.gridMode, entriesQuery, scrollEl])
 
   /* 「N 篇新內容」提示（對應 Folo 的 new entries pill）：使用者捲在下方時有新文章抵達 */
   const [newCount, setNewCount] = useState(0)
@@ -202,19 +211,31 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
         </div>
       </div>
 
-      {newCount > 0 && (
-        <button
-          onClick={() => {
-            scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
-            newestIdRef.current = entries[0]?.id ?? null
-            setNewCount(0)
-          }}
-          className="absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white shadow-lg hover:opacity-90"
+      <AnimatePresence>
+        {newCount > 0 && (
+          <motion.button
+            initial={{ y: -16, opacity: 0, x: '-50%' }}
+            animate={{ y: 0, opacity: 1, x: '-50%' }}
+            exit={{ y: -16, opacity: 0, x: '-50%' }}
+            transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+            onClick={() => {
+              scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+              newestIdRef.current = entries[0]?.id ?? null
+              setNewCount(0)
+            }}
+            className="absolute left-1/2 top-16 z-10 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white shadow-lg hover:opacity-90"
+          >
+            ↑ {t('entry_list_header.new_entries_available', { defaultValue: `${newCount} 篇新內容` })}
+          </motion.button>
+        )}
+      </AnimatePresence>
+      <ScrollArea className="flex-1" viewportRef={setScrollRef}>
+        <motion.div
+          key={scrollKey}
+          initial={{ opacity: 0.01 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.15 }}
         >
-          ↑ {t('entry_list_header.new_entries_available', { defaultValue: `${newCount} 篇新內容` })}
-        </button>
-      )}
-      <ScrollArea className="flex-1" viewportRef={scrollRef}>
         {entriesQuery.isLoading ? (
           <p className="p-6 text-sm text-text-tertiary">載入中…</p>
         ) : entries.length === 0 ? (
@@ -226,7 +247,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           <PictureMasonry
             entries={entries}
             onOpen={onSelectEntry}
-            scrollRef={scrollRef}
+            scrollElement={scrollEl}
             onScrolledPast={settings.scrollMarkUnread ? markScrolledPast : undefined}
             onRendered={settings.renderMarkUnread ? markScrolledPast : undefined}
           />
@@ -234,7 +255,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           <EntryList
             entries={entries}
             view={selection.view}
-            scrollRef={scrollRef}
+            scrollElement={scrollEl}
             selectedEntryId={selectedEntryId}
             onSelectEntry={onSelectEntry}
             hasNextPage={!!entriesQuery.hasNextPage}
@@ -245,6 +266,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             hoverMarkUnread={settings.hoverMarkUnread}
           />
         )}
+        </motion.div>
       </ScrollArea>
     </div>
   )
@@ -279,12 +301,12 @@ function dateLabel(ts: number): string {
 
 /* 對應 list.tsx：@tanstack/react-virtual 動態高度虛擬列表 */
 function EntryList({
-  entries, view, scrollRef, selectedEntryId, onSelectEntry,
+  entries, view, scrollElement, selectedEntryId, onSelectEntry,
   hasNextPage, fetchNextPage, isFetchingNextPage, onScrolledPast, groupByDate, hoverMarkUnread,
 }: {
   entries: EntrySummary[]
   view: string
-  scrollRef: React.RefObject<HTMLDivElement | null>
+  scrollElement: HTMLDivElement | null
   selectedEntryId: number | null
   onSelectEntry: (id: number) => void
   hasNextPage: boolean
@@ -320,7 +342,7 @@ function EntryList({
 
   const virtualizer = useVirtualizer({
     count: rows.length,
-    getScrollElement: () => scrollRef.current,
+    getScrollElement: () => scrollElement,
     estimateSize: (i) => (rows[i]?.type === 'date' ? 36 : 112),
     overscan: 5,
     gap: view === 'SocialMedia' ? 10 : 0,
@@ -345,7 +367,7 @@ function EntryList({
   /* 滾動即標已讀：捲出視野頂端的未讀項目 */
   useEffect(() => {
     if (!onScrolledPast) return
-    const el = scrollRef.current
+    const el = scrollElement
     if (!el) return
     const onScroll = () => {
       const ids: number[] = []
@@ -357,7 +379,7 @@ function EntryList({
     }
     el.addEventListener('scroll', onScroll)
     return () => el.removeEventListener('scroll', onScroll)
-  }, [onScrolledPast, rows, virtualizer, scrollRef])
+  }, [onScrolledPast, rows, virtualizer, scrollElement])
 
   const toggleState = (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
     api.setState(entry.id, state).then(() => queryClient.invalidateQueries())
@@ -424,7 +446,7 @@ function EntryHoverActions({ entry, toggleState }: {
 }) {
   const { t } = useTranslation()
   return (
-    <div className="absolute right-2 top-2 z-[2] hidden items-center gap-0.5 rounded-lg border border-border bg-background p-0.5 shadow-sm group-hover/wrapper:flex">
+    <div className="pointer-events-none absolute right-2 top-2 z-[2] flex translate-y-1 items-center gap-0.5 rounded-lg border border-border bg-background p-0.5 opacity-0 shadow-sm transition-all duration-200 group-hover/wrapper:pointer-events-auto group-hover/wrapper:translate-y-0 group-hover/wrapper:opacity-100">
       <MiniAction
         title={entry.starred ? t('entry_actions.unstar', { defaultValue: '取消收藏' }) : t('entry_actions.star')}
         onClick={(e) => { e.stopPropagation(); toggleState(entry, { starred: !entry.starred }) }}

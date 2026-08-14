@@ -22,7 +22,7 @@ export type MenuItem =
     }
 
 const menuContentStyle = cn(
-  'z-[60] min-w-44 rounded-lg border border-border bg-background/95 p-1 backdrop-blur-xl',
+  'menu-content z-[60] min-w-44 rounded-lg border border-border bg-background/95 p-1 backdrop-blur-xl',
   'shadow-[0px_0px_1px_rgba(0,0,0,0.4),0px_0px_1.5px_rgba(0,0,0,0.3),0px_7px_22px_rgba(0,0,0,0.25)]',
 )
 const menuItemStyle = (danger?: boolean) => cn(
