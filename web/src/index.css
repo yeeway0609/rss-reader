@@ -144,3 +144,20 @@ body {
     0 2px 8px color-mix(in srgb, var(--accent, #ff5c00) 6%, transparent),
     0 1px 4px rgb(0 0 0 / 0.1);
 }
+
+/* Folo tailwind-extend.css 的 .kbd */
+@utility kbd {
+  background: var(--c-background);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  padding-inline: 0.25rem;
+  font-size: 0.5em;
+  border: 1px solid var(--c-border);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.06),
+    0 1px 4px rgba(0, 0, 0, 0.04),
+    0 1px 6px color-mix(in srgb, var(--accent, #ff5c00) 4%, transparent),
+    0 0 2px rgba(0, 0, 0, 0.02);
+}

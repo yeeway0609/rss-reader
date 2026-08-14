@@ -12,6 +12,7 @@ import { SwipeMedia } from '../../components/ui/media/SwipeMedia'
 import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
 import { SadIcon } from '../../components/icons'
 import { useSettings } from '../../atoms/settings'
+import { TitleMarquee } from '../../components/ui/marquee'
 
 /* packages/internal/components/src/ui/masonry/utils.ts 的欄數斷點 */
 const breakpoints: [number, number][] = [
@@ -266,7 +267,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
           <div className="flex items-center">
             <div className={cn('mr-1 size-1.5 shrink-0 self-center rounded-full bg-accent duration-200', !!entry.read && 'mr-0 w-0')} />
             <div className="relative mb-1 mt-1.5 flex w-full items-center gap-1 truncate font-medium">
-              <span className="min-w-0 grow truncate">{entry.title}</span>
+              <TitleMarquee className="min-w-0 grow">{entry.title}</TitleMarquee>
             </div>
           </div>
           <div className="flex items-center gap-1 truncate text-[13px]">

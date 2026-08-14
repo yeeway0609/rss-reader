@@ -36,16 +36,3 @@ export function Button({ variant = 'primary', isLoading, disabled, className, ch
   )
 }
 
-export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      {...props}
-      className={cn(
-        'w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm',
-        'outline-none transition-all duration-200 placeholder:text-text-tertiary',
-        'focus:ring-2 focus:ring-material-medium hover:border-fill',
-        className,
-      )}
-    />
-  )
-}

@@ -1,6 +1,7 @@
 // 快捷鍵總覽（? 呼出），文案取自 Folo shortcuts ns（缺的用 defaultValue）
 import { useTranslation } from 'react-i18next'
 import { Modal } from '../../components/ui/modal'
+import { Kbd } from '../../components/ui/kbd'
 
 const GROUPS: { title: string; items: { keys: string[]; labelKey: string; fallback: string }[] }[] = [
   {
@@ -43,14 +44,9 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
               {group.items.map((item) => (
                 <div key={item.fallback} className="flex items-center justify-between text-sm">
                   <span>{t(item.labelKey, { defaultValue: item.fallback })}</span>
-                  <span className="flex gap-1">
+                  <span className="flex gap-1 text-2xl">
                     {item.keys.map((k) => (
-                      <kbd
-                        key={k}
-                        className="rounded border border-border bg-material-medium px-1.5 py-0.5 font-sans text-xs text-text-secondary"
-                      >
-                        {k}
-                      </kbd>
+                      <Kbd key={k} className="font-sans text-text-secondary">{k}</Kbd>
                     ))}
                   </span>
                 </div>

@@ -9,6 +9,7 @@ import { FeedIcon } from '../feed/feed-icon'
 import { RelativeTime } from '../../components/ui/datetime'
 import { Modal } from '../../components/ui/modal'
 import { Button } from '../../components/ui/button'
+import { Input } from '../../components/ui/input'
 import { AddFeedModal } from '../subscription-column/feed-management'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -67,12 +68,12 @@ export function DiscoverPage({ feeds, onClose }: Props) {
             <form onSubmit={onSubmit} className="w-full max-w-2xl">
               <div className="rounded-2xl border border-border bg-background/70 p-4 shadow-sm">
                 <label className="mb-2 block text-[13px] font-bold text-text">{t('discover.any_url_or_keyword')}</label>
-                <input
+                <Input
                   autoFocus
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                   placeholder="輸入網址或 rsshub:// 路由…"
-                  className="h-12 w-full rounded-lg border border-border bg-background px-3 text-base outline-none focus:ring-2 focus:ring-material-medium"
+                  className="h-12 text-base"
                 />
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
                   <span>💡 {t('discover.tips.auto_detect')}</span>
@@ -380,12 +381,11 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
                 ))}
               </select>
             ) : (
-              <input
+              <Input
                 value={values[p.key] ?? ''}
                 onChange={(e) => setValues((v) => ({ ...v, [p.key]: e.target.value }))}
                 placeholder={p.placeholder ? `e.g. ${p.placeholder}` : undefined}
                 autoFocus={i === 0}
-                className={inputStyle}
               />
             )}
             {p.description && (

@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { useEntryActions } from '../command/entry-actions'
 import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
 import { ScrollArea } from '../../components/ui/scroll-area'
+import { Kbd } from '../../components/ui/kbd'
 import { motion } from 'motion/react'
 import { cn } from '../../lib/cn'
 
@@ -314,10 +315,10 @@ export function EntryContentPlaceholder() {
       <div className="text-center text-text-tertiary">
         <div className="text-5xl">🧡</div>
         <p className="mt-4 text-sm">選一篇文章開始閱讀</p>
-        <p className="mt-2 flex items-center justify-center gap-1 text-xs">
-          <kbd className="rounded border border-border bg-material-medium px-1.5 py-0.5 font-sans">←</kbd>
-          <kbd className="rounded border border-border bg-material-medium px-1.5 py-0.5 font-sans">→</kbd>
-          <span className="ml-1">切換文章</span>
+        <p className="mt-2 flex items-center justify-center gap-1 text-2xl">
+          <Kbd className="font-sans">arrowleft</Kbd>
+          <Kbd className="font-sans">arrowright</Kbd>
+          <span className="ml-1 text-xs">切換文章</span>
         </p>
       </div>
     </div>
