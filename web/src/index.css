@@ -81,24 +81,46 @@ body {
   scrollbar-color: rgba(128, 128, 128, 0.35) transparent;
 }
 
+/* Folo tailwind-extend.css 的 .center */
+@utility center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Folo 底部漸淡遮罩（tailwindcss-multi 的 mask-b-2xl 對應物） */
 .mask-b {
   mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent 100%);
 }
 
-/* Radix Dialog 進出場動畫（Radix 會等 CSS 動畫跑完才卸載） */
+/* Radix Dialog 進出場動畫（Radix 會等 CSS 動畫跑完才卸載）
+ * 注意：置中靠 Tailwind 的 translate 屬性，動畫只碰 opacity/scale，
+ * 否則 transform 與 translate 疊加會從左上角飛進來 */
 @keyframes dialog-overlay-show { from { opacity: 0 } }
 @keyframes dialog-overlay-hide { to { opacity: 0 } }
 @keyframes dialog-content-show {
-  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96) }
+  from { opacity: 0; scale: 0.96 }
 }
 @keyframes dialog-content-hide {
-  to { opacity: 0; transform: translate(-50%, -48%) scale(0.96) }
+  to { opacity: 0; scale: 0.96 }
 }
 .dialog-overlay[data-state="open"] { animation: dialog-overlay-show 200ms ease }
 .dialog-overlay[data-state="closed"] { animation: dialog-overlay-hide 150ms ease }
 .dialog-content[data-state="open"] { animation: dialog-content-show 200ms cubic-bezier(0.16, 1, 0.3, 1) }
 .dialog-content[data-state="closed"] { animation: dialog-content-hide 150ms ease }
+
+/* shiki 雙主題：深色時切到 --shiki-dark 變數 */
+.shiki {
+  border-radius: 0.5rem;
+  padding: 1rem;
+  overflow-x: auto;
+  font-size: 0.85em;
+}
+[data-theme="dark"] .shiki,
+[data-theme="dark"] .shiki span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}
 
 /* Folo tooltip 的 accent 光暈容器（tooltipStyles.container） */
 .tooltip-surface {
