@@ -1,0 +1,174 @@
+import Parser from 'rss-parser'
+import sanitizeHtml from 'sanitize-html'
+import { allFeedRows, insertEntry, setFeedFetchResult } from './db.js'
+
+const parser = new Parser({
+  timeout: 20000,
+  headers: { 'User-Agent': 'folo-lite/1.0 (+self-hosted RSS reader)' },
+  customFields: {
+    item: [
+      ['media:content', 'mediaContent', { keepArray: true }],
+      ['media:thumbnail', 'mediaThumbnail'],
+    ],
+  },
+})
+
+const CONCURRENCY = 8
+
+// rsshub.app 本體擋伺服器端抓取（Cloudflare 驗證），可用環境變數改指到自架或公共實例
+const RSSHUB_BASE = (process.env.RSSHUB_BASE ?? '').replace(/\/$/, '')
+// 自架實例設定 ACCESS_KEY 時，這裡填同一把 key，抓取時自動帶上 ?key=
+const RSSHUB_ACCESS_KEY = process.env.RSSHUB_ACCESS_KEY ?? ''
+
+function resolveUrl(url) {
+  if (RSSHUB_BASE && url.startsWith('https://rsshub.app/')) {
+    let resolved = RSSHUB_BASE + url.slice('https://rsshub.app'.length)
+    if (RSSHUB_ACCESS_KEY) {
+      resolved += (resolved.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(RSSHUB_ACCESS_KEY)
+    }
+    return resolved
+  }
+  return url
+}
+
+const sanitizeOptions = {
+  allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'figure', 'figcaption', 'video', 'source', 'h1', 'h2']),
+  allowedAttributes: {
+    a: ['href', 'title'],
+    img: ['src', 'alt', 'title', 'width', 'height'],
+    video: ['src', 'controls', 'poster'],
+    source: ['src', 'type'],
+  },
+  allowedSchemes: ['http', 'https', 'mailto'],
+  transformTags: {
+    a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }),
+  },
+}
+
+function textOf(html) {
+  return sanitizeHtml(html ?? '', { allowedTags: [], allowedAttributes: {} })
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function collectMedia(item, content) {
+  const media = []
+  const seen = new Set()
+  const push = (url, type = 'photo') => {
+    if (url && !seen.has(url)) { seen.add(url); media.push({ url, type }) }
+  }
+  for (const c of item.mediaContent ?? []) {
+    const url = c?.$?.url
+    if (!url) continue
+    if (c.$.medium === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(url)) push(url, 'video')
+    else if (c.$.medium === 'image' || /\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(url) || !c.$.medium) push(url)
+  }
+  if (item.mediaThumbnail?.$?.url) push(item.mediaThumbnail.$.url)
+  if (item.enclosure?.url && /image/.test(item.enclosure.type ?? '')) push(item.enclosure.url)
+  for (const m of (content ?? '').matchAll(/<img[^>]+src="(https?:\/\/[^"]+?)"/gi)) push(m[1])
+  return media
+}
+
+function toEntry(feedId, item) {
+  const rawContent = item['content:encoded'] ?? item.content ?? item.summary ?? ''
+  const content = sanitizeHtml(rawContent, sanitizeOptions)
+  const snippet = textOf(rawContent).slice(0, 240)
+  const published = item.isoDate ? Date.parse(item.isoDate) : Date.now()
+  const media = collectMedia(item, rawContent)
+  return {
+    feedId,
+    guid: item.guid ?? item.id ?? item.link ?? `${item.title}-${item.isoDate ?? ''}`,
+    title: textOf(item.title) || '(無標題)',
+    url: item.link ?? null,
+    author: item.creator ?? item.author ?? null,
+    content,
+    snippet,
+    image: media.find((m) => m.type === 'photo')?.url ?? null,
+    media,
+    publishedAt: Number.isFinite(published) ? published : Date.now(),
+  }
+}
+
+export async function fetchFeed(feed) {
+  try {
+    const parsed = await parser.parseURL(resolveUrl(feed.url))
+    let added = 0
+    for (const item of parsed.items ?? []) {
+      const result = insertEntry(toEntry(feed.id, item))
+      if (result.changes > 0) added++
+    }
+    setFeedFetchResult(feed.id)
+    return { ok: true, added }
+  } catch (err) {
+    setFeedFetchResult(feed.id, { error: String(err.message ?? err).slice(0, 300) })
+    return { ok: false, error: err }
+  }
+}
+
+/** 訂閱前預覽：解析 feed URL；若給的是網頁則嘗試從 <link> 探索 feed */
+export async function previewFeed(url) {
+  try {
+    const parsed = await parser.parseURL(resolveUrl(url))
+    return {
+      feedUrl: url,
+      title: parsed.title ?? url,
+      description: parsed.description ?? '',
+      siteUrl: parsed.link ?? null,
+      itemCount: parsed.items?.length ?? 0,
+      latest: parsed.items?.[0]?.title ?? null,
+    }
+  } catch (err) {
+    // 可能給的是網頁網址：抓 HTML 找 <link rel="alternate">
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(15000),
+      headers: { 'User-Agent': 'Mozilla/5.0 (folo-lite feed discovery)' },
+    })
+    const html = await res.text()
+    const match = /<link[^>]+rel=["']alternate["'][^>]+type=["']application\/(?:rss|atom)\+xml["'][^>]*>/i.exec(html)
+      ?? /<link[^>]+type=["']application\/(?:rss|atom)\+xml["'][^>]+rel=["']alternate["'][^>]*>/i.exec(html)
+    const href = match && /href=["']([^"']+)["']/i.exec(match[0])?.[1]
+    if (!href) throw new Error(`不是有效的 feed，頁面裡也找不到 feed 連結（${String(err.message ?? err).slice(0, 80)}）`)
+    const feedUrl = new URL(href, res.url ?? url).href
+    const parsed = await parser.parseURL(feedUrl)
+    return {
+      feedUrl,
+      title: parsed.title ?? feedUrl,
+      description: parsed.description ?? '',
+      siteUrl: parsed.link ?? null,
+      itemCount: parsed.items?.length ?? 0,
+      latest: parsed.items?.[0]?.title ?? null,
+      discovered: true,
+    }
+  }
+}
+
+export const refreshStatus = { running: false, total: 0, done: 0, startedAt: null }
+
+export async function refreshFeeds({ feedId, staleMinutes } = {}) {
+  if (refreshStatus.running) return refreshStatus
+  let feeds = allFeedRows()
+  if (feedId) feeds = feeds.filter((f) => f.id === feedId)
+  else if (staleMinutes) {
+    const cutoff = Date.now() - staleMinutes * 60 * 1000
+    feeds = feeds.filter((f) => !f.lastFetchedAt || f.lastFetchedAt < cutoff)
+  }
+  refreshStatus.running = true
+  refreshStatus.total = feeds.length
+  refreshStatus.done = 0
+  refreshStatus.startedAt = Date.now()
+
+  const queue = [...feeds]
+  const workers = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
+    while (queue.length) {
+      const feed = queue.shift()
+      await fetchFeed(feed)
+      refreshStatus.done++
+    }
+  })
+  try {
+    await Promise.all(workers)
+  } finally {
+    refreshStatus.running = false
+  }
+  return refreshStatus
+}

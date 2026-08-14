@@ -1,0 +1,188 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const dataDir = join(__dirname, '..', '..', 'data')
+mkdirSync(dataDir, { recursive: true })
+
+export const db = new DatabaseSync(join(dataDir, 'folo.db'))
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+
+  CREATE TABLE IF NOT EXISTS feeds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    html_url TEXT,
+    group_name TEXT NOT NULL,
+    folder TEXT,
+    last_fetched_at INTEGER,
+    last_error TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed_id INTEGER NOT NULL REFERENCES feeds(id) ON DELETE CASCADE,
+    guid TEXT NOT NULL,
+    title TEXT,
+    url TEXT,
+    author TEXT,
+    content TEXT,
+    snippet TEXT,
+    image TEXT,
+    published_at INTEGER NOT NULL,
+    read INTEGER NOT NULL DEFAULT 0,
+    starred INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(feed_id, guid)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_entries_published ON entries(published_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_entries_feed ON entries(feed_id, published_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_entries_read ON entries(read);
+`)
+
+// media：JSON 陣列 [{url, type}]，供 Pictures 瀑布牆與 SocialMedia 圖片網格使用
+const entryCols = db.prepare("SELECT name FROM pragma_table_info('entries')").all().map((c) => c.name)
+if (!entryCols.includes('media')) db.exec('ALTER TABLE entries ADD COLUMN media TEXT')
+// readability_content：Readability 抓取的原文全文快取（對應 Folo entries.source_content）
+if (!entryCols.includes('readability_content')) db.exec('ALTER TABLE entries ADD COLUMN readability_content TEXT')
+
+// settings：單列 JSON（自架單人版不需要 Folo 的同步佇列）
+db.exec('CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)')
+
+export function getSettings() {
+  const row = db.prepare('SELECT json FROM settings WHERE id = 1').get()
+  return row ? JSON.parse(row.json) : {}
+}
+
+export function saveSettings(json) {
+  db.prepare(`
+    INSERT INTO settings (id, json) VALUES (1, ?)
+    ON CONFLICT(id) DO UPDATE SET json = excluded.json
+  `).run(JSON.stringify(json))
+}
+
+export function getFeed(id) {
+  return db.prepare('SELECT id, url, title, html_url AS htmlUrl, group_name AS "group", folder FROM feeds WHERE id = ?').get(id)
+}
+
+export function getFeedByUrl(url) {
+  return db.prepare('SELECT id, url, title FROM feeds WHERE url = ?').get(url)
+}
+
+export function updateFeed(id, { title, folder, group }) {
+  if (title !== undefined) db.prepare('UPDATE feeds SET title = ? WHERE id = ?').run(title, id)
+  if (folder !== undefined) db.prepare('UPDATE feeds SET folder = ? WHERE id = ?').run(folder || null, id)
+  if (group !== undefined) db.prepare('UPDATE feeds SET group_name = ? WHERE id = ?').run(group, id)
+}
+
+export function deleteFeed(id) {
+  return db.prepare('DELETE FROM feeds WHERE id = ?').run(id)
+}
+
+export function markReadBatch(ids) {
+  if (!ids.length) return { changes: 0 }
+  const placeholders = ids.map(() => '?').join(',')
+  return db.prepare(`UPDATE entries SET read = 1 WHERE id IN (${placeholders}) AND read = 0`).run(...ids)
+}
+
+export function setReadabilityContent(id, content) {
+  db.prepare('UPDATE entries SET readability_content = ? WHERE id = ?').run(content, id)
+}
+
+export function getReadabilityContent(id) {
+  return db.prepare('SELECT readability_content AS content, url FROM entries WHERE id = ?').get(id)
+}
+
+export function upsertFeed({ url, title, htmlUrl, group, folder }) {
+  db.prepare(`
+    INSERT INTO feeds (url, title, html_url, group_name, folder)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(url) DO UPDATE SET title = excluded.title, html_url = excluded.html_url,
+      group_name = excluded.group_name, folder = excluded.folder
+  `).run(url, title, htmlUrl ?? null, group, folder ?? null)
+}
+
+export function listFeeds() {
+  return db.prepare(`
+    SELECT f.id, f.url, f.title, f.html_url AS htmlUrl, f.group_name AS "group", f.folder,
+           f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError,
+           COALESCE(u.unread, 0) AS unread
+    FROM feeds f
+    LEFT JOIN (SELECT feed_id, COUNT(*) AS unread FROM entries WHERE read = 0 GROUP BY feed_id) u
+      ON u.feed_id = f.id
+    ORDER BY f.group_name, f.folder, f.title COLLATE NOCASE
+  `).all()
+}
+
+export function insertEntry(e) {
+  return db.prepare(`
+    INSERT INTO entries (feed_id, guid, title, url, author, content, snippet, image, published_at, media)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(feed_id, guid) DO NOTHING
+  `).run(e.feedId, e.guid, e.title, e.url, e.author, e.content, e.snippet, e.image, e.publishedAt,
+    e.media?.length ? JSON.stringify(e.media) : null)
+}
+
+export function queryEntries({ group, folder, feedId, unread, starred, before, beforeId, limit, withContent }) {
+  const where = []
+  const params = []
+  if (feedId) { where.push('e.feed_id = ?'); params.push(feedId) }
+  else if (folder) { where.push('f.folder = ?'); params.push(folder) }
+  else if (group) { where.push('f.group_name = ?'); params.push(group) }
+  if (unread) where.push('e.read = 0')
+  if (starred) where.push('e.starred = 1')
+  if (before && beforeId) {
+    where.push('(e.published_at < ? OR (e.published_at = ? AND e.id < ?))')
+    params.push(before, before, beforeId)
+  }
+  const sql = `
+    SELECT e.id, e.feed_id AS feedId, e.title, e.url, e.author, e.snippet, e.image, e.media,
+           ${withContent ? 'e.content,' : ''}
+           e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl
+    FROM entries e JOIN feeds f ON f.id = e.feed_id
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ORDER BY e.published_at DESC, e.id DESC
+    LIMIT ?
+  `
+  params.push(limit)
+  return db.prepare(sql).all(...params)
+}
+
+export function getEntry(id) {
+  return db.prepare(`
+    SELECT e.id, e.feed_id AS feedId, e.guid, e.title, e.url, e.author, e.content, e.image, e.media,
+           e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl
+    FROM entries e JOIN feeds f ON f.id = e.feed_id
+    WHERE e.id = ?
+  `).get(id)
+}
+
+export function setEntryState(id, { read, starred }) {
+  if (read !== undefined) db.prepare('UPDATE entries SET read = ? WHERE id = ?').run(read ? 1 : 0, id)
+  if (starred !== undefined) db.prepare('UPDATE entries SET starred = ? WHERE id = ?').run(starred ? 1 : 0, id)
+}
+
+export function markAllRead({ group, folder, feedId }) {
+  if (feedId) return db.prepare('UPDATE entries SET read = 1 WHERE feed_id = ? AND read = 0').run(feedId)
+  if (folder) return db.prepare(`
+    UPDATE entries SET read = 1 WHERE read = 0 AND feed_id IN (SELECT id FROM feeds WHERE folder = ?)
+  `).run(folder)
+  if (group) return db.prepare(`
+    UPDATE entries SET read = 1 WHERE read = 0 AND feed_id IN (SELECT id FROM feeds WHERE group_name = ?)
+  `).run(group)
+  return db.prepare('UPDATE entries SET read = 1 WHERE read = 0').run()
+}
+
+export function setFeedFetchResult(feedId, { error } = {}) {
+  db.prepare('UPDATE feeds SET last_fetched_at = ?, last_error = ? WHERE id = ?')
+    .run(Date.now(), error ?? null, feedId)
+}
+
+export function allFeedRows() {
+  return db.prepare('SELECT id, url, title, last_fetched_at AS lastFetchedAt FROM feeds').all()
+}

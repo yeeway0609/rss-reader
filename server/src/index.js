@@ -1,0 +1,133 @@
+import Fastify from 'fastify'
+import fastifyStatic from '@fastify/static'
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  listFeeds, queryEntries, getEntry, setEntryState, markAllRead,
+  getSettings, saveSettings, getFeed, getFeedByUrl, upsertFeed, updateFeed, deleteFeed, markReadBatch,
+} from './db.js'
+import { refreshFeeds, refreshStatus, fetchFeed, previewFeed } from './fetcher.js'
+import { fetchReadability } from './readability.js'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const app = Fastify({ logger: { level: 'warn' } })
+
+app.get('/api/feeds', () => listFeeds())
+
+app.get('/api/entries', (req) => {
+  const q = req.query
+  return queryEntries({
+    group: q.group,
+    folder: q.folder,
+    feedId: q.feedId ? Number(q.feedId) : undefined,
+    unread: q.unread === '1',
+    starred: q.starred === '1',
+    before: q.before ? Number(q.before) : undefined,
+    beforeId: q.beforeId ? Number(q.beforeId) : undefined,
+    limit: Math.min(Number(q.limit) || 60, 200),
+    withContent: q.withContent === '1',
+  })
+})
+
+app.get('/api/entries/:id', (req, reply) => {
+  const entry = getEntry(Number(req.params.id))
+  if (!entry) return reply.code(404).send({ error: 'not found' })
+  return entry
+})
+
+app.post('/api/entries/:id/state', (req) => {
+  setEntryState(Number(req.params.id), req.body ?? {})
+  return { ok: true }
+})
+
+app.post('/api/mark-all-read', (req) => {
+  const { group, folder, feedId } = req.body ?? {}
+  const result = markAllRead({ group, folder, feedId })
+  return { ok: true, changed: result.changes }
+})
+
+app.post('/api/refresh', (req) => {
+  const { feedId } = req.body ?? {}
+  // 背景執行，前端輪詢 /api/refresh/status 看進度
+  refreshFeeds({ feedId }).catch((err) => app.log.error(err))
+  return { ok: true }
+})
+
+app.get('/api/refresh/status', () => refreshStatus)
+
+/* ---- 設定（單列 JSON） ---- */
+app.get('/api/settings', () => getSettings())
+app.put('/api/settings', (req) => {
+  saveSettings(req.body ?? {})
+  return { ok: true }
+})
+
+/* ---- 批次標已讀（滾動即標已讀用） ---- */
+app.post('/api/entries/read-batch', (req) => {
+  const ids = (req.body?.ids ?? []).map(Number).filter(Number.isFinite)
+  const result = markReadBatch(ids)
+  return { ok: true, changed: result.changes }
+})
+
+/* ---- Readability 全文 ---- */
+app.get('/api/entries/:id/readability', async (req, reply) => {
+  try {
+    const result = await fetchReadability(Number(req.params.id))
+    if (result.error) return reply.code(result.status ?? 500).send({ error: result.error })
+    return result
+  } catch (err) {
+    return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
+  }
+})
+
+/* ---- 訂閱管理 ---- */
+app.post('/api/feeds/preview', async (req, reply) => {
+  const { url } = req.body ?? {}
+  if (!url) return reply.code(400).send({ error: 'url 必填' })
+  try {
+    return await previewFeed(url)
+  } catch (err) {
+    return reply.code(422).send({ error: String(err.message ?? err).slice(0, 200) })
+  }
+})
+
+app.post('/api/feeds', async (req, reply) => {
+  const { url, title, group, folder } = req.body ?? {}
+  if (!url || !title || !group) return reply.code(400).send({ error: 'url / title / group 必填' })
+  upsertFeed({ url, title, htmlUrl: req.body.htmlUrl, group, folder })
+  const feed = getFeedByUrl(url)
+  fetchFeed(feed).catch(() => {})
+  return { ok: true, id: feed.id }
+})
+
+app.patch('/api/feeds/:id', (req, reply) => {
+  const feed = getFeed(Number(req.params.id))
+  if (!feed) return reply.code(404).send({ error: 'not found' })
+  updateFeed(feed.id, req.body ?? {})
+  return { ok: true }
+})
+
+app.delete('/api/feeds/:id', (req, reply) => {
+  const feed = getFeed(Number(req.params.id))
+  if (!feed) return reply.code(404).send({ error: 'not found' })
+  deleteFeed(feed.id)
+  return { ok: true }
+})
+
+const webDist = join(__dirname, '..', '..', 'web', 'dist')
+if (existsSync(webDist)) {
+  app.register(fastifyStatic, { root: webDist })
+  app.setNotFoundHandler((req, reply) => {
+    if (req.method === 'GET' && !req.url.startsWith('/api/')) return reply.sendFile('index.html')
+    return reply.code(404).send({ error: 'not found' })
+  })
+}
+
+const port = Number(process.env.PORT) || 3456
+await app.listen({ port, host: '0.0.0.0' })
+console.log(`folo-lite server: http://localhost:${port}`)
+
+// 啟動時補抓超過 30 分鐘沒更新的 feed，之後每 30 分鐘輪詢一次
+refreshFeeds({ staleMinutes: 30 }).catch(() => {})
+setInterval(() => refreshFeeds({ staleMinutes: 30 }).catch(() => {}), 30 * 60 * 1000)
