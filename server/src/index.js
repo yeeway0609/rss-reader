@@ -7,7 +7,7 @@ import {
   listFeeds, queryEntries, getEntry, setEntryState, markAllRead,
   getSettings, saveSettings, getFeed, getFeedByUrl, upsertFeed, updateFeed, deleteFeed, markReadBatch,
 } from './db.js'
-import { refreshFeeds, refreshStatus, fetchFeed, previewFeed } from './fetcher.js'
+import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
 import { importOpml } from './opml.js'
 
@@ -107,6 +107,15 @@ app.get('/api/entries/:id/readability', async (req, reply) => {
     const result = await fetchReadability(Number(req.params.id))
     if (result.error) return reply.code(result.status ?? 500).send({ error: result.error })
     return result
+  } catch (err) {
+    return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
+  }
+})
+
+/* ---- RSSHub 路由目錄（Discover 分類頁用） ---- */
+app.get('/api/rsshub/namespace/:ns', async (req, reply) => {
+  try {
+    return await rsshubNamespace(req.params.ns)
   } catch (err) {
     return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
   }

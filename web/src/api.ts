@@ -178,4 +178,11 @@ export const api = {
 
   deleteFeed: (id: number) =>
     fetch(`/api/feeds/${id}`, { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
+
+  rsshubNamespace: (ns: string) =>
+    fetch(`/api/rsshub/namespace/${ns}`).then(async (r) => {
+      const body = await r.json()
+      if (!r.ok) throw new Error(body.error ?? `${r.status}`)
+      return body
+    }),
 }

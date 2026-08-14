@@ -1,103 +1,92 @@
-// 分類頁的平台資料：只保留目前訂閱有在用的平台（Twitter / Threads / Pixiv）
-// 結構仿 Folo 的 RSSHubRouteDeclaration（packages/internal/models/src/rsshub.ts）
-export interface RouteParam {
-  key: string
-  optional?: boolean
-  placeholder: string
-  description?: string
-}
+// 分類頁的平台清單與路由工具。
+// 路由定義改為執行期從自架 RSSHub 的 /api/namespace/:ns 取得（完整、免手工維護），
+// 這裡只留平台清單與 Folo 的 path 解析邏輯（packages/internal/utils/src/path-parser.ts 對應物）。
 
-export interface RouteDef {
-  path: string
+/** 顯示哪些平台（只保留訂閱中使用的網站） */
+export const NAMESPACES = [
+  { namespace: 'twitter', name: 'X (Twitter)', url: 'x.com', categories: ['社群媒體'] },
+  { namespace: 'threads', name: 'Threads', url: 'threads.net', categories: ['社群媒體'] },
+  { namespace: 'pixiv', name: 'Pixiv', url: 'pixiv.net', categories: ['圖片'] },
+] as const
+
+/** RSSHub /api/namespace/:ns 的回應形狀（對應 Folo RSSHubRouteDeclaration） */
+export interface RSSHubParameterObject {
+  description: string
+  default?: string | null
+  options?: { label: string; value: string }[]
+}
+export type RSSHubParameter = string | RSSHubParameterObject
+export interface RSSHubRoute {
+  path: string | string[]
   name: string
   example: string
-  params: RouteParam[]
+  description?: string
+  parameters?: Record<string, RSSHubParameter>
+  features?: { requireConfig?: boolean | { name: string }[] }
 }
-
-export interface PlatformDef {
-  namespace: string
+export interface RSSHubNamespace {
   name: string
-  url: string
-  categories: string[]
-  routes: RouteDef[]
+  url?: string
+  description?: string
+  routes: Record<string, RSSHubRoute>
 }
 
-export const platforms: PlatformDef[] = [
-  {
-    namespace: 'twitter',
-    name: 'X (Twitter)',
-    url: 'x.com',
-    categories: ['社群媒體'],
-    routes: [
-      {
-        path: '/user/:id',
-        name: '用戶時間線',
-        example: 'rsshub://twitter/user/DIYgod',
-        params: [{ key: 'id', placeholder: 'DIYgod', description: '用戶名（@ 後面的 handle）' }],
-      },
-      {
-        path: '/keyword/:keyword',
-        name: '關鍵字搜尋',
-        example: 'rsshub://twitter/keyword/rsshub',
-        params: [{ key: 'keyword', placeholder: 'rsshub' }],
-      },
-      {
-        path: '/likes/:id',
-        name: '用戶喜歡',
-        example: 'rsshub://twitter/likes/DIYgod',
-        params: [{ key: 'id', placeholder: 'DIYgod', description: '需要實例設定 auth token 才可用' }],
-      },
-    ],
-  },
-  {
-    namespace: 'threads',
-    name: 'Threads',
-    url: 'threads.net',
-    categories: ['社群媒體'],
-    routes: [
-      {
-        path: '/:user',
-        name: '用戶貼文',
-        example: 'rsshub://threads/zuck',
-        params: [{ key: 'user', placeholder: 'zuck', description: '用戶名（不含 @）' }],
-      },
-    ],
-  },
-  {
-    namespace: 'pixiv',
-    name: 'Pixiv',
-    url: 'pixiv.net',
-    categories: ['圖片'],
-    routes: [
-      {
-        path: '/user/:id',
-        name: '用戶作品',
-        example: 'rsshub://pixiv/user/11',
-        params: [{ key: 'id', placeholder: '11', description: '用戶 id（個人頁網址 users/ 後的數字）；需實例設定 PIXIV_REFRESHTOKEN' }],
-      },
-      {
-        path: '/user/bookmarks/:id',
-        name: '用戶收藏',
-        example: 'rsshub://pixiv/user/bookmarks/11',
-        params: [{ key: 'id', placeholder: '11' }],
-      },
-      {
-        path: '/ranking/:mode?',
-        name: '排行榜',
-        example: 'rsshub://pixiv/ranking/day',
-        params: [{ key: 'mode', optional: true, placeholder: 'day', description: 'day / week / month，可留空（預設 day）' }],
-      },
-    ],
-  },
-]
+/** Folo parseRegexpPathParams 排除的功能型參數 */
+const EXCLUDED_PARAMS = new Set([
+  'routeParams', 'functionalFlag', 'fulltext', 'disableEmbed', 'embed', 'date', 'language', 'lang', 'sort',
+])
 
-/** 把路由參數帶入 path，回傳 rsshub:// 完整位址 */
-export function buildRouteUrl(platform: PlatformDef, route: RouteDef, values: Record<string, string>): string {
-  let path = route.path
-  for (const p of route.params) {
-    const v = (values[p.key] ?? '').trim()
-    path = path.replace(`:${p.key}?`, v).replace(`:${p.key}`, v)
+export interface ParsedParam {
+  key: string
+  optional: boolean
+  placeholder: string
+  description?: string
+  defaultValue?: string | null
+  options?: { label: string; value: string }[]
+}
+
+export const routePath = (route: RSSHubRoute): string =>
+  Array.isArray(route.path) ? route.path[0] : route.path
+
+/** 從 path 抽參數（:key / :key?），placeholder 從 example 對位取得（對應 parseFullPathParams） */
+export function parseRouteParams(route: RSSHubRoute, namespace: string): ParsedParam[] {
+  const path = routePath(route)
+  const pathSegs = path.split('/').filter(Boolean)
+  const exampleSegs = (route.example ?? '')
+    .replace(new RegExp(`^/${namespace}`), '')
+    .split('/')
+    .filter(Boolean)
+
+  const params: ParsedParam[] = []
+  pathSegs.forEach((seg, i) => {
+    if (!seg.startsWith(':')) return
+    const optional = seg.endsWith('?')
+    const key = seg.slice(1, optional ? -1 : undefined)
+    if (EXCLUDED_PARAMS.has(key)) return
+    const meta = route.parameters?.[key]
+    const metaObj = typeof meta === 'object' && meta !== null ? meta : undefined
+    params.push({
+      key,
+      optional,
+      placeholder: exampleSegs[i] ?? metaObj?.default ?? '',
+      description: typeof meta === 'string' ? meta : metaObj?.description,
+      defaultValue: metaObj?.default ?? null,
+      options: metaObj?.options,
+    })
+  })
+  return params
+}
+
+/** 把參數帶入 path，回傳 rsshub:// 完整位址（對應 regexpPathToPath 的簡化版） */
+export function buildRouteUrl(namespace: string, route: RSSHubRoute, values: Record<string, string>): string {
+  let path = routePath(route)
+  // 未填的功能型 optional 參數直接移除
+  for (const seg of path.split('/').filter((s) => s.startsWith(':'))) {
+    const optional = seg.endsWith('?')
+    const key = seg.slice(1, optional ? -1 : undefined)
+    const v = (values[key] ?? '').trim()
+    path = path.replace(seg, v)
   }
-  path = path.replace(/\/+$/, '') // 移除留空 optional 參數殘留的尾斜線
-  return `rsshub://${platform.namespace}${path}`
+  path = path.replace(/\/{2,}/g, '/').replace(/\/+$/, '')
+  return `rsshub://${namespace}${path}`
 }

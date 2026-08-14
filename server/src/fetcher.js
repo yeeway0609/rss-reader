@@ -177,6 +177,21 @@ export async function previewFeed(rawUrl) {
   }
 }
 
+/** 從 RSSHub 實例取得 namespace 的完整路由定義（/api/namespace/:ns），記憶體快取 24h */
+const namespaceCache = new Map()
+export async function rsshubNamespace(ns) {
+  const cached = namespaceCache.get(ns)
+  if (cached && Date.now() - cached.at < 24 * 60 * 60 * 1000) return cached.data
+  const base = RSSHUB_BASE || 'https://rsshub.app'
+  const res = await fetch(`${base}/api/namespace/${encodeURIComponent(ns)}`, {
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!res.ok) throw new Error(`RSSHub namespace API 回應 ${res.status}`)
+  const data = await res.json()
+  namespaceCache.set(ns, { at: Date.now(), data })
+  return data
+}
+
 export const refreshStatus = { running: false, total: 0, done: 0, startedAt: null }
 
 export async function refreshFeeds({ feedId, staleMinutes } = {}) {

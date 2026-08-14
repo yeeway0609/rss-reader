@@ -10,7 +10,11 @@ import { RelativeTime } from '../../components/ui/RelativeTime'
 import { Modal } from '../../components/ui/primitives'
 import { Button } from '../../components/ui/button'
 import { AddFeedModal } from '../subscription-column/feed-management'
-import { buildRouteUrl, platforms, type PlatformDef, type RouteDef } from './rsshub-data'
+import { useQuery } from '@tanstack/react-query'
+import {
+  buildRouteUrl, parseRouteParams, routePath, NAMESPACES,
+  type RSSHubNamespace, type RSSHubRoute,
+} from './rsshub-data'
 
 /* UnifiedDiscoverForm 的輸入類型自動偵測 */
 function detectInputType(value: string): 'rss' | 'rsshub' | 'search' {
@@ -29,7 +33,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
   const { t } = useTranslation()
   const [keyword, setKeyword] = useState('')
   const [subscribeUrl, setSubscribeUrl] = useState<string | null>(null)
-  const [activeRoute, setActiveRoute] = useState<{ platform: PlatformDef; route: RouteDef } | null>(null)
+  const [activeRoute, setActiveRoute] = useState<{ namespace: string; nsName: string; route: RSSHubRoute } | null>(null)
   const [showImport, setShowImport] = useState(false)
   const detectedType = detectInputType(keyword)
 
@@ -139,11 +143,12 @@ export function DiscoverPage({ feeds, onClose }: Props) {
               <span className="ml-2 text-xs font-normal text-text-tertiary">（只顯示你訂閱中使用的平台）</span>
             </div>
             <div className="min-h-[400px] space-y-4 rounded-2xl border border-border bg-background/70 p-4 shadow-sm">
-              {platforms.map((platform) => (
+              {NAMESPACES.map((meta) => (
                 <PlatformCard
-                  key={platform.namespace}
-                  platform={platform}
-                  onRouteClick={(route) => setActiveRoute({ platform, route })}
+                  key={meta.namespace}
+                  meta={meta}
+                  onRouteClick={(route, nsName) =>
+                    setActiveRoute({ namespace: meta.namespace, nsName, route })}
                 />
               ))}
             </div>
@@ -153,7 +158,8 @@ export function DiscoverPage({ feeds, onClose }: Props) {
 
       {activeRoute && (
         <RouteFormModal
-          platform={activeRoute.platform}
+          namespace={activeRoute.namespace}
+          nsName={activeRoute.nsName}
           route={activeRoute.route}
           onClose={() => setActiveRoute(null)}
           onPreview={(url) => { setActiveRoute(null); setSubscribeUrl(url) }}
@@ -257,37 +263,55 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
   )
 }
 
-/* 對應 category/[category].tsx 的 RecommendationListItem */
-function PlatformCard({ platform, onRouteClick }: {
-  platform: PlatformDef
-  onRouteClick: (route: RouteDef) => void
+/* 對應 category/[category].tsx 的 RecommendationListItem：路由清單從 RSSHub API 動態取得 */
+function PlatformCard({ meta, onRouteClick }: {
+  meta: (typeof NAMESPACES)[number]
+  onRouteClick: (route: RSSHubRoute, nsName: string) => void
 }) {
+  const nsQuery = useQuery<RSSHubNamespace>({
+    queryKey: ['rsshub-ns', meta.namespace],
+    queryFn: () => api.rsshubNamespace(meta.namespace),
+    staleTime: 24 * 60 * 60 * 1000,
+    retry: 1,
+  })
+  const routes = Object.values(nsQuery.data?.routes ?? {})
+  const nsName = nsQuery.data?.name ?? meta.name
+
   return (
     <div className="overflow-hidden rounded-lg border border-border transition-shadow duration-200 hover:shadow-md">
       <div className="flex items-center gap-3 border-b border-border p-4">
         <div className="size-8 overflow-hidden rounded-full bg-background">
-          <FeedIcon title={platform.name} siteUrl={`https://${platform.url}`} size={32} noMargin />
+          <FeedIcon title={meta.name} siteUrl={`https://${meta.url}`} size={32} noMargin />
         </div>
         <div className="flex w-full flex-1 items-center justify-between">
           <h3 className="line-clamp-1 text-base font-medium">
-            <a href={`https://${platform.url}`} target="_blank" rel="noreferrer" className="hover:underline">
-              {platform.name}
+            <a href={`https://${meta.url}`} target="_blank" rel="noreferrer" className="hover:underline">
+              {meta.name}
             </a>
           </h3>
-          <div className="flex flex-wrap gap-1.5 text-xs">
-            {platform.categories.map((c) => (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {!nsQuery.isLoading && !nsQuery.isError && (
+              <span className="text-text-tertiary">{routes.length} 條路由</span>
+            )}
+            {meta.categories.map((c) => (
               <span key={c} className="rounded-full bg-accent/10 px-2 py-0.5 leading-5 text-accent">{c}</span>
             ))}
           </div>
         </div>
       </div>
       <div className="p-4 pt-2">
+        {nsQuery.isLoading && <p className="py-2 text-sm text-text-tertiary">正在從 RSSHub 讀取路由…</p>}
+        {nsQuery.isError && (
+          <p className="py-2 text-sm text-red-500">
+            無法取得路由清單：{(nsQuery.error as Error).message}（確認本地 RSSHub 有在運行）
+          </p>
+        )}
         <ul className="text-text">
-          {platform.routes.map((route) => (
+          {routes.map((route) => (
             <li
-              key={route.path}
+              key={routePath(route)}
               role="button"
-              onClick={() => onRouteClick(route)}
+              onClick={() => onRouteClick(route, nsName)}
               className="-mx-4 cursor-pointer rounded p-3 px-5 transition-colors hover:bg-material-medium"
             >
               <div className="flex w-full items-center gap-2">
@@ -295,9 +319,13 @@ function PlatformCard({ platform, onRouteClick }: {
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <span className="shrink-0 text-[15px] font-medium">{route.name}</span>
                   <span className="truncate text-xs text-text-secondary">
-                    {`rsshub://${platform.namespace}${route.path}`}
+                    {`rsshub://${meta.namespace}${routePath(route)}`}
                   </span>
                 </div>
+                {route.features && (route.features.requireConfig === true ||
+                  (Array.isArray(route.features.requireConfig) && route.features.requireConfig.length > 0)) && (
+                  <span title="此路由需要實例設定憑證" className="shrink-0 text-xs text-amber-500">需憑證</span>
+                )}
               </div>
             </li>
           ))}
@@ -307,36 +335,59 @@ function PlatformCard({ platform, onRouteClick }: {
   )
 }
 
-/* 對應 DiscoverFeedForm：路由參數表單 + 即時預覽 */
-function RouteFormModal({ platform, route, onClose, onPreview }: {
-  platform: PlatformDef
-  route: RouteDef
+/* 對應 DiscoverFeedForm：路由參數表單由 RSSHub metadata 自動生成 + 即時預覽 */
+function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
+  namespace: string
+  nsName: string
+  route: RSSHubRoute
   onClose: () => void
   onPreview: (url: string) => void
 }) {
-  const [values, setValues] = useState<Record<string, string>>({})
-  const builtUrl = useMemo(() => buildRouteUrl(platform, route, values), [platform, route, values])
-  const valid = route.params.every((p) => p.optional || (values[p.key] ?? '').trim())
+  const params = useMemo(() => parseRouteParams(route, namespace), [route, namespace])
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(params.filter((p) => p.defaultValue).map((p) => [p.key, p.defaultValue!])))
+  const builtUrl = useMemo(() => buildRouteUrl(namespace, route, values), [namespace, route, values])
+  const valid = params.every((p) => p.optional || (values[p.key] ?? '').trim())
+  const inputStyle = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-material-medium'
 
   return (
-    <Modal title={`${platform.name} - ${route.name}`} onClose={onClose}>
+    <Modal title={`${nsName} - ${route.name}`} onClose={onClose}>
       <form
         className="space-y-5"
         onSubmit={(e) => { e.preventDefault(); if (valid) onPreview(builtUrl) }}
       >
-        {route.params.map((p) => (
+        {route.description && (
+          <p className="whitespace-pre-line text-xs text-text-secondary">{route.description}</p>
+        )}
+        {params.length === 0 && (
+          <p className="text-sm text-text-tertiary">這條路由不需要參數，直接預覽即可。</p>
+        )}
+        {params.map((p, i) => (
           <div key={p.key} className="flex flex-col space-y-2">
             <label className="pl-3 text-[13px] font-bold capitalize text-text">
               {p.key}
               {!p.optional && <sup className="ml-1 align-sub text-red-500">*</sup>}
             </label>
-            <input
-              value={values[p.key] ?? ''}
-              onChange={(e) => setValues((v) => ({ ...v, [p.key]: e.target.value }))}
-              placeholder={`e.g. ${p.placeholder}`}
-              autoFocus={route.params[0] === p}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-material-medium"
-            />
+            {p.options?.length ? (
+              <select
+                value={values[p.key] ?? p.defaultValue ?? ''}
+                onChange={(e) => setValues((v) => ({ ...v, [p.key]: e.target.value }))}
+                className={inputStyle}
+              >
+                {p.optional && <option value="">（預設）</option>}
+                {p.options.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={values[p.key] ?? ''}
+                onChange={(e) => setValues((v) => ({ ...v, [p.key]: e.target.value }))}
+                placeholder={p.placeholder ? `e.g. ${p.placeholder}` : undefined}
+                autoFocus={i === 0}
+                className={inputStyle}
+              />
+            )}
             {p.description && (
               <p className="w-full break-all pl-3 text-xs text-text-secondary">{p.description}</p>
             )}
