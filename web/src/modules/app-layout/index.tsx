@@ -10,7 +10,7 @@ import { nav } from '../../lib/nav'
 import { useSettings } from '../../atoms/settings'
 import { SubscriptionColumn } from '../subscription-column/SubscriptionColumn'
 import { EntryColumn } from '../entry-column/EntryColumn'
-import { EntryContent, EntryModal } from '../entry-content/EntryContent'
+import { EntryContent, EntryContentPlaceholder, EntryModal } from '../entry-content/EntryContent'
 import { DiscoverPage } from '../discover/DiscoverPage'
 import { EntryActionsContext } from '../command/entry-actions'
 import { EditFeedModal } from '../subscription-column/feed-management'
@@ -158,7 +158,6 @@ export default function App() {
   }, [queryClient, set, settings.unreadOnly, showDiscover, closeDiscover, closeEntry])
 
   const showRightColumn = !wideMode
-  const showEntryDetails = showRightColumn && selectedEntryId != null
 
   return (
     <EntryActionsContext.Provider
@@ -187,14 +186,14 @@ export default function App() {
           <DiscoverPage feeds={feedsQuery.data ?? []} onClose={closeDiscover} />
         ) : (
         <div className="flex h-full min-w-0 flex-1">
-          {/* 第二欄：entry list */}
+          {/* 第二欄：entry list（非寬模式時固定 450px，第三欄常駐） */}
           <div
             className={
-              showEntryDetails
+              showRightColumn
                 ? 'relative flex h-full flex-none flex-col overflow-hidden'
                 : 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden'
             }
-            style={showEntryDetails ? { flexBasis: entryColWidth, minWidth: 300 } : undefined}
+            style={showRightColumn ? { flexBasis: entryColWidth, minWidth: 300 } : undefined}
           >
             <EntryColumn
               selection={selection}
@@ -204,8 +203,8 @@ export default function App() {
             />
           </div>
 
-          {/* 第三欄：entry content（非寬模式） */}
-          {showEntryDetails && (
+          {/* 第三欄：entry content（非寬模式常駐；未選文章顯示 placeholder，同 Folo） */}
+          {showRightColumn && (
             <>
               <Splitter
                 onDrag={(dx, start) => setEntryColWidth(Math.min(Math.max(600, window.innerWidth / 2), Math.max(300, start + dx)))}
@@ -213,7 +212,11 @@ export default function App() {
                 onEnd={() => localStorage.setItem('folo-lite:entryColWidth', String(entryColWidth))}
               />
               <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l border-border bg-background">
-                <EntryContent entryId={selectedEntryId!} onClose={closeEntry} />
+                {selectedEntryId != null ? (
+                  <EntryContent entryId={selectedEntryId} onClose={closeEntry} />
+                ) : (
+                  <EntryContentPlaceholder />
+                )}
               </div>
             </>
           )}

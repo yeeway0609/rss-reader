@@ -13,6 +13,7 @@ import {
 import { ContextMenu } from '../../components/ui/context-menu'
 import { Tooltip } from '../../components/ui/tooltip'
 import { ScrollArea } from '../../components/ui/scroll-area'
+import { LoadingCircle } from '../../components/ui/loading'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEntryActions } from '../command/entry-actions'
@@ -237,7 +238,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           transition={{ duration: 0.15 }}
         >
         {entriesQuery.isLoading ? (
-          <p className="p-6 text-sm text-text-tertiary">載入中…</p>
+          <div className="center h-full min-h-64"><LoadingCircle size="large" className="text-text-tertiary" /></div>
         ) : entries.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-text-tertiary">
             <span className="text-4xl">🧡</span>

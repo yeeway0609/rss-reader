@@ -307,6 +307,23 @@ function ActionButton({ title, onClick, children }: { title: string; onClick: ()
   )
 }
 
+/* 對應 Folo 的 EntryContentPlaceholder（AI 面板換成快捷鍵提示） */
+export function EntryContentPlaceholder() {
+  return (
+    <div className="flex flex-1 select-none items-center justify-center px-8">
+      <div className="text-center text-text-tertiary">
+        <div className="text-5xl">🧡</div>
+        <p className="mt-4 text-sm">選一篇文章開始閱讀</p>
+        <p className="mt-2 flex items-center justify-center gap-1 text-xs">
+          <kbd className="rounded border border-border bg-material-medium px-1.5 py-0.5 font-sans">←</kbd>
+          <kbd className="rounded border border-border bg-material-medium px-1.5 py-0.5 font-sans">→</kbd>
+          <span className="ml-1">切換文章</span>
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /* 寬模式（SocialMedia / Pictures）用的覆蓋層閱讀器（Radix Dialog） */
 export function EntryModal({ entryId, onClose }: { entryId: number; onClose: () => void }) {
   return (

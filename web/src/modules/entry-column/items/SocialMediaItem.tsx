@@ -7,6 +7,7 @@ import { RelativeTime } from '../../../components/ui/datetime'
 import { Media } from '../../../components/ui/media/Media'
 import { ArrowDownIcon, StarIcon } from '../../../components/icons'
 import { useSettings } from '../../../atoms/settings'
+import { AutoResizeHeight } from '../../../components/ui/auto-resize-height'
 import { EntryActionsContext } from '../../command/entry-actions'
 
 const COLLAPSED_HEIGHT = 300
@@ -112,7 +113,7 @@ function CollapsedContent({ children }: { children: React.ReactNode }) {
   }, [children])
 
   return (
-    <div className="relative">
+    <AutoResizeHeight className="relative">
       <div
         ref={ref}
         className={cn('relative', !showMore && 'max-h-[300px] overflow-hidden', !showMore && isOverflow && 'mask-b')}
@@ -130,7 +131,7 @@ function CollapsedContent({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       )}
-    </div>
+    </AutoResizeHeight>
   )
 }
 
