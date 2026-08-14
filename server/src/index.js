@@ -9,6 +9,7 @@ import {
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed } from './fetcher.js'
 import { fetchReadability } from './readability.js'
+import { importOpml } from './opml.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = Fastify({ logger: { level: 'warn' } })
@@ -106,6 +107,21 @@ app.patch('/api/feeds/:id', (req, reply) => {
   if (!feed) return reply.code(404).send({ error: 'not found' })
   updateFeed(feed.id, req.body ?? {})
   return { ok: true }
+})
+
+/* ---- OPML 匯入（body 直接是 OPML/XML 內容） ---- */
+app.addContentTypeParser(['text/xml', 'application/xml'], { parseAs: 'string' }, (_req, body, done) => done(null, body))
+app.post('/api/import-opml', (req, reply) => {
+  if (typeof req.body !== 'string' || !req.body.includes('<opml')) {
+    return reply.code(400).send({ error: '請以 text/xml 傳送 OPML 內容' })
+  }
+  try {
+    const count = importOpml(req.body)
+    refreshFeeds({ staleMinutes: 30 }).catch(() => {})
+    return { ok: true, count }
+  } catch (err) {
+    return reply.code(422).send({ error: String(err.message ?? err).slice(0, 200) })
+  }
 })
 
 app.delete('/api/feeds/:id', (req, reply) => {

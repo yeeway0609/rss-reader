@@ -8,6 +8,7 @@ import { useSettings } from './settings'
 import { SubscriptionColumn } from './modules/subscription-column/SubscriptionColumn'
 import { EntryColumn } from './modules/entry-column/EntryColumn'
 import { EntryContent, EntryModal } from './modules/entry-content/EntryContent'
+import { DiscoverPage } from './modules/discover/DiscoverPage'
 
 /* Folo defaults.ts：feedColWidth 256（256–300）、entryColWidth 450 */
 const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
@@ -15,6 +16,7 @@ const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem
 export default function App() {
   const [selection, setSelection] = useState<Selection>({ view: 'Articles' })
   const [selectedEntryId, setSelectedEntryId] = useState<number | null>(null)
+  const [showDiscover, setShowDiscover] = useState(false)
   const [feedColWidth, setFeedColWidth] = useState(() => loadWidth('folo-lite:feedColWidth', 256))
   const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', 450))
   const queryClient = useQueryClient()
@@ -49,6 +51,7 @@ export default function App() {
 
       switch (e.key) {
         case 'Escape':
+          setShowDiscover(false)
           setSelectedEntryId(null)
           return
         case 'ArrowRight':
@@ -125,6 +128,7 @@ export default function App() {
         feeds={feedsQuery.data ?? []}
         selection={selection}
         onSelect={changeSelection}
+        onOpenDiscover={() => setShowDiscover(true)}
         width={feedColWidth}
       />
       <Splitter
@@ -134,6 +138,9 @@ export default function App() {
       />
 
       <main className="flex min-w-0 flex-1 bg-background">
+        {showDiscover ? (
+          <DiscoverPage feeds={feedsQuery.data ?? []} onClose={() => setShowDiscover(false)} />
+        ) : (
         <div className="flex h-full min-w-0 flex-1">
           {/* 第二欄：entry list */}
           <div
@@ -166,6 +173,7 @@ export default function App() {
             </>
           )}
         </div>
+        )}
       </main>
 
       {/* 寬模式：覆蓋層閱讀器 */}

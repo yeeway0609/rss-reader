@@ -1,5 +1,5 @@
 // 訂閱管理：新增訂閱（URL → 預覽 → 選分類）、改名、移動資料夾
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type Feed } from '../../api'
 import { views, type ViewName } from '../../constants/views'
@@ -8,13 +8,15 @@ import { Modal, Select } from '../../components/ui/primitives'
 const inputStyle = 'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm'
 const primaryBtn = 'rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50'
 
-export function AddFeedModal({ feeds, defaultView, onClose }: {
+export function AddFeedModal({ feeds, defaultView, onClose, initialUrl }: {
   feeds: Feed[]
   defaultView: ViewName
   onClose: () => void
+  /** 從 Discover 帶入時自動預覽（支援 rsshub://，後端會正規化） */
+  initialUrl?: string
 }) {
   const queryClient = useQueryClient()
-  const [url, setUrl] = useState('')
+  const [url, setUrl] = useState(initialUrl ?? '')
   const [group, setGroup] = useState<ViewName>(defaultView)
   const [folder, setFolder] = useState('')
   const [title, setTitle] = useState('')
@@ -28,6 +30,11 @@ export function AddFeedModal({ feeds, defaultView, onClose }: {
     mutationFn: () => api.previewFeed(url.trim()),
     onSuccess: (data) => setTitle(data.title),
   })
+
+  useEffect(() => {
+    if (initialUrl) preview.mutate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const subscribe = useMutation({
     mutationFn: () => api.addFeed({

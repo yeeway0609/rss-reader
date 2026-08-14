@@ -1,0 +1,403 @@
+// 對應 Folo pages/(main)/(layer)/(subview)/discover：hero 搜尋卡 + 分類面板（趨勢已按需求移除）
+import { useMemo, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api, type Feed } from '../../api'
+import { cn } from '../../lib/cn'
+import { CloseIcon } from '../../components/icons'
+import { FeedIcon } from '../../components/ui/FeedIcon'
+import { RelativeTime } from '../../components/ui/RelativeTime'
+import { Modal } from '../../components/ui/primitives'
+import { AddFeedModal } from '../subscription-column/feed-management'
+import { buildRouteUrl, platforms, type PlatformDef, type RouteDef } from './rsshub-data'
+
+/* UnifiedDiscoverForm 的輸入類型自動偵測 */
+function detectInputType(value: string): 'rss' | 'rsshub' | 'search' {
+  const trimmed = value.trim()
+  if (trimmed.startsWith('rsshub://')) return 'rsshub'
+  if (/^https?:\/\//.test(trimmed)) return 'rss'
+  return 'search'
+}
+
+interface Props {
+  feeds: Feed[]
+  onClose: () => void
+}
+
+export function DiscoverPage({ feeds, onClose }: Props) {
+  const [keyword, setKeyword] = useState('')
+  const [subscribeUrl, setSubscribeUrl] = useState<string | null>(null)
+  const [activeRoute, setActiveRoute] = useState<{ platform: PlatformDef; route: RouteDef } | null>(null)
+  const [showImport, setShowImport] = useState(false)
+  const detectedType = detectInputType(keyword)
+
+  const preview = useMutation({ mutationFn: (url: string) => api.previewFeed(url) })
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const value = keyword.trim()
+    if (!value || detectedType === 'search') return
+    preview.mutate(value)
+  }
+
+  return (
+    <div className="relative flex size-full flex-col overflow-y-auto p-6">
+      <button
+        onClick={onClose}
+        title="關閉 (Esc)"
+        className="absolute right-4 top-4 z-10 flex size-8 items-center justify-center rounded-full text-text-secondary hover:bg-fill hover:text-text"
+      >
+        <CloseIcon className="size-5" />
+      </button>
+
+      {/* Hero（rounded-[28px] 卡片 + 標題 + 統一輸入框） */}
+      <section className="mx-auto mb-8 w-full max-w-5xl">
+        <div className="rounded-[28px] border border-border bg-material-medium px-6 py-8 shadow-sm">
+          <div className="text-center">
+            <h1 className="mb-2 text-3xl font-bold text-text">發現</h1>
+            <p className="text-sm text-text-secondary">貼上網址或 RSSHub 路由來新增訂閱</p>
+          </div>
+          <div className="mt-6 flex flex-col items-center">
+            <form onSubmit={onSubmit} className="w-full max-w-2xl">
+              <div className="rounded-2xl border border-border bg-background/70 p-4 shadow-sm">
+                <label className="mb-2 block text-[13px] font-bold text-text">任意網址或 RSSHub 路由</label>
+                <input
+                  autoFocus
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder="輸入網址或 rsshub:// 路由…"
+                  className="h-12 w-full rounded-lg border border-border bg-background px-3 text-base outline-none focus:ring-2 focus:ring-material-medium"
+                />
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
+                  <span>💡 會自動判斷輸入類型</span>
+                  <span>•</span>
+                  {detectedType === 'search' && <span>單機版不支援關鍵字搜尋，請貼上網址（feed、網站或 rsshub:// 路由都可以）</span>}
+                  {detectedType === 'rss' && <span>網站網址會自動探索頁面裡的 feed</span>}
+                  {detectedType === 'rsshub' && (
+                    <a
+                      href="https://rsshub-doc.pages.dev/"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-accent px-2 py-px text-accent hover:bg-accent/10"
+                    >
+                      RSSHub Docs
+                    </a>
+                  )}
+                </div>
+                <div className="mt-4 flex flex-col items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={!keyword.trim() || detectedType === 'search' || preview.isPending}
+                    className="rounded-lg bg-accent px-6 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    {preview.isPending ? '解析中…' : '預覽'}
+                  </button>
+                  <div className="mt-2 flex items-center justify-center gap-3 text-xs">
+                    <ToolLink icon="icon-[mingcute--file-upload-line]" label="匯入 OPML" onClick={() => setShowImport(true)} />
+                  </div>
+                </div>
+              </div>
+            </form>
+
+            {preview.isError && (
+              <p className="mt-4 text-xs text-red-500">{(preview.error as Error).message}</p>
+            )}
+            {preview.data && (
+              <div className="mt-8 w-full max-w-2xl">
+                <div className="mb-4 flex items-center gap-2 text-sm text-text-secondary">
+                  找到 1 個結果
+                  <button className="hover:text-accent" onClick={() => preview.reset()}>
+                    <CloseIcon className="size-3.5" />
+                  </button>
+                </div>
+                <FeedResultCard
+                  data={preview.data}
+                  isSubscribed={feeds.some((f) => f.url === preview.data!.feedUrl)}
+                  onSubscribe={() => setSubscribeUrl(preview.data!.feedUrl)}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 分類面板（趨勢已移除；只保留訂閱中有在用的平台） */}
+      {!preview.data && (
+        <section className="mx-auto w-full max-w-5xl">
+          <div className="relative mx-auto w-full max-w-[880px] space-y-5">
+            <div className="flex items-center gap-1.5 text-sm font-medium text-text-secondary">
+              <span className="icon-[mingcute--grid-line] size-4" />
+              <span>分類</span>
+              <span className="ml-2 text-xs font-normal text-text-tertiary">（只顯示你訂閱中使用的平台）</span>
+            </div>
+            <div className="min-h-[400px] space-y-4 rounded-2xl border border-border bg-background/70 p-4 shadow-sm">
+              {platforms.map((platform) => (
+                <PlatformCard
+                  key={platform.namespace}
+                  platform={platform}
+                  onRouteClick={(route) => setActiveRoute({ platform, route })}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {activeRoute && (
+        <RouteFormModal
+          platform={activeRoute.platform}
+          route={activeRoute.route}
+          onClose={() => setActiveRoute(null)}
+          onPreview={(url) => { setActiveRoute(null); setSubscribeUrl(url) }}
+        />
+      )}
+      {subscribeUrl && (
+        <AddFeedModal feeds={feeds} defaultView="Articles" initialUrl={subscribeUrl} onClose={() => setSubscribeUrl(null)} />
+      )}
+      {showImport && <ImportOpmlModal onClose={() => setShowImport(false)} />}
+    </div>
+  )
+}
+
+function ToolLink({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-md px-2 py-1 transition-colors',
+        'text-text-secondary hover:bg-fill hover:text-text',
+      )}
+    >
+      <span className={cn(icon, 'size-3.5 shrink-0')} />
+      <span>{label}</span>
+    </button>
+  )
+}
+
+type PreviewData = Awaited<ReturnType<typeof api.previewFeed>>
+
+/* 對應 DiscoverFeedCard + FollowSummary + SearchResultContent */
+function FeedResultCard({ data, isSubscribed, onSubscribe }: {
+  data: PreviewData
+  isSubscribed: boolean
+  onSubscribe: () => void
+}) {
+  return (
+    <div className="select-text overflow-hidden rounded-lg border border-border bg-background/80 backdrop-blur-xl">
+      <div className="p-4 pb-2">
+        <div className="flex select-text flex-col gap-2 text-sm">
+          <div className="flex items-center">
+            <FeedIcon title={data.title} siteUrl={data.siteUrl ?? data.feedUrl} size={32} />
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="mb-0.5 text-[15px] font-semibold">{data.title}</div>
+              <div className="truncate text-xs font-normal text-text-secondary">{data.feedUrl}</div>
+            </div>
+          </div>
+          {data.description && (
+            <div className="truncate pl-10 text-[13px] font-normal text-text/80">{data.description}</div>
+          )}
+        </div>
+      </div>
+      <div className="px-4 pb-4">
+        {data.items.length > 0 && (
+          <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {data.items.map((entry, i) => (
+              <a
+                key={i}
+                href={entry.url ?? '#'}
+                target="_blank"
+                rel="noreferrer"
+                className="group relative flex flex-col overflow-hidden rounded-lg bg-material-medium transition-all duration-200 hover:-translate-y-px hover:shadow-md"
+              >
+                <div className="aspect-[3/2] w-full overflow-hidden">
+                  {entry.image ? (
+                    <img src={entry.image} alt="" loading="lazy" className="size-full object-cover" />
+                  ) : (
+                    <div className="flex size-full items-center justify-center bg-fill text-2xl text-text-tertiary">
+                      {entry.title?.[0] ?? '📄'}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col justify-between p-3">
+                  <div className="line-clamp-2 text-xs font-medium leading-4">{entry.title ?? entry.url}</div>
+                  {entry.publishedAt && (
+                    <div className="mt-1 text-xs text-text-tertiary"><RelativeTime date={entry.publishedAt} /></div>
+                  )}
+                </div>
+              </a>
+            ))}
+          </div>
+        )}
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <div className="text-sm text-text-secondary">{data.itemCount} 篇文章</div>
+          <button
+            onClick={onSubscribe}
+            disabled={isSubscribed}
+            className={cn(
+              'rounded-lg px-4 py-1.5 text-sm font-medium transition-all',
+              isSubscribed
+                ? 'cursor-default border border-border text-text-tertiary'
+                : 'bg-accent text-white hover:opacity-90',
+            )}
+          >
+            {isSubscribed ? '已訂閱' : '訂閱'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* 對應 category/[category].tsx 的 RecommendationListItem */
+function PlatformCard({ platform, onRouteClick }: {
+  platform: PlatformDef
+  onRouteClick: (route: RouteDef) => void
+}) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-border transition-shadow duration-200 hover:shadow-md">
+      <div className="flex items-center gap-3 border-b border-border p-4">
+        <div className="size-8 overflow-hidden rounded-full bg-background">
+          <FeedIcon title={platform.name} siteUrl={`https://${platform.url}`} size={32} noMargin />
+        </div>
+        <div className="flex w-full flex-1 items-center justify-between">
+          <h3 className="line-clamp-1 text-base font-medium">
+            <a href={`https://${platform.url}`} target="_blank" rel="noreferrer" className="hover:underline">
+              {platform.name}
+            </a>
+          </h3>
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            {platform.categories.map((c) => (
+              <span key={c} className="rounded-full bg-accent/10 px-2 py-0.5 leading-5 text-accent">{c}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="p-4 pt-2">
+        <ul className="text-text">
+          {platform.routes.map((route) => (
+            <li
+              key={route.path}
+              role="button"
+              onClick={() => onRouteClick(route)}
+              className="-mx-4 cursor-pointer rounded p-3 px-5 transition-colors hover:bg-material-medium"
+            >
+              <div className="flex w-full items-center gap-2">
+                <div className="mr-2 size-1.5 shrink-0 rounded-full bg-accent" />
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className="shrink-0 text-[15px] font-medium">{route.name}</span>
+                  <span className="truncate text-xs text-text-secondary">
+                    {`rsshub://${platform.namespace}${route.path}`}
+                  </span>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+/* 對應 DiscoverFeedForm：路由參數表單 + 即時預覽 */
+function RouteFormModal({ platform, route, onClose, onPreview }: {
+  platform: PlatformDef
+  route: RouteDef
+  onClose: () => void
+  onPreview: (url: string) => void
+}) {
+  const [values, setValues] = useState<Record<string, string>>({})
+  const builtUrl = useMemo(() => buildRouteUrl(platform, route, values), [platform, route, values])
+  const valid = route.params.every((p) => p.optional || (values[p.key] ?? '').trim())
+
+  return (
+    <Modal title={`${platform.name} - ${route.name}`} onClose={onClose}>
+      <form
+        className="space-y-5"
+        onSubmit={(e) => { e.preventDefault(); if (valid) onPreview(builtUrl) }}
+      >
+        {route.params.map((p) => (
+          <div key={p.key} className="flex flex-col space-y-2">
+            <label className="pl-3 text-[13px] font-bold capitalize text-text">
+              {p.key}
+              {!p.optional && <sup className="ml-1 align-sub text-red-500">*</sup>}
+            </label>
+            <input
+              value={values[p.key] ?? ''}
+              onChange={(e) => setValues((v) => ({ ...v, [p.key]: e.target.value }))}
+              placeholder={`e.g. ${p.placeholder}`}
+              autoFocus={route.params[0] === p}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-material-medium"
+            />
+            {p.description && (
+              <p className="w-full break-all pl-3 text-xs text-text-secondary">{p.description}</p>
+            )}
+          </div>
+        ))}
+        <pre className="w-full whitespace-pre-line break-words rounded bg-material-medium p-2 text-xs text-text-secondary">
+          {builtUrl}
+        </pre>
+        <button
+          type="submit"
+          disabled={!valid}
+          className="w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+        >
+          預覽
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
+/* 對應 DiscoverImport（簡化：直接上傳 → 匯入） */
+function ImportOpmlModal({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const [fileName, setFileName] = useState<string | null>(null)
+  const [xml, setXml] = useState<string | null>(null)
+
+  const importMutation = useMutation({
+    mutationFn: (content: string) => api.importOpml(content),
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return
+    setFileName(file.name)
+    setXml(await file.text())
+    importMutation.reset()
+  }
+
+  return (
+    <Modal title="匯入 OPML" onClose={onClose}>
+      <div className="space-y-4">
+        <label
+          className={cn(
+            'flex h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border',
+            'text-text-tertiary transition-colors hover:border-accent/50 hover:text-text-secondary',
+          )}
+        >
+          <span className="icon-[mingcute--file-upload-line] size-8" />
+          <span className="text-sm">{fileName ?? '點擊選擇 .opml / .xml 檔案'}</span>
+          <input
+            type="file"
+            accept=".opml,.xml"
+            className="hidden"
+            onChange={(e) => onFile(e.target.files?.[0])}
+          />
+        </label>
+        {importMutation.isSuccess && (
+          <p className="text-sm text-green-600">匯入完成：{importMutation.data.count} 個訂閱源，正在背景抓取內容。</p>
+        )}
+        {importMutation.isError && (
+          <p className="text-sm text-red-500">{(importMutation.error as Error).message}</p>
+        )}
+        <button
+          onClick={() => xml && importMutation.mutate(xml)}
+          disabled={!xml || importMutation.isPending}
+          className="w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+        >
+          {importMutation.isPending ? '匯入中…' : '匯入'}
+        </button>
+      </div>
+    </Modal>
+  )
+}

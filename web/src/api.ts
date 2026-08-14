@@ -135,7 +135,26 @@ export const api = {
     }).then(async (r) => {
       const body = await r.json()
       if (!r.ok) throw new Error(body.error ?? `${r.status}`)
-      return body as { feedUrl: string; title: string; description: string; siteUrl: string | null; itemCount: number; latest: string | null }
+      return body as {
+        feedUrl: string
+        title: string
+        description: string
+        siteUrl: string | null
+        itemCount: number
+        latest: string | null
+        items: { title: string | null; url: string | null; image: string | null; publishedAt: number | null }[]
+      }
+    }),
+
+  importOpml: (xml: string) =>
+    fetch('/api/import-opml', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/xml' },
+      body: xml,
+    }).then(async (r) => {
+      const body = await r.json()
+      if (!r.ok) throw new Error(body.error ?? `${r.status}`)
+      return body as { ok: boolean; count: number }
     }),
 
   addFeed: (data: { url: string; title: string; htmlUrl?: string | null; group: string; folder?: string | null }) =>

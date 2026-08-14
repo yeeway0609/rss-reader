@@ -105,8 +105,24 @@ export async function fetchFeed(feed) {
   }
 }
 
-/** 訂閱前預覽：解析 feed URL；若給的是網頁則嘗試從 <link> 探索 feed */
-export async function previewFeed(url) {
+function previewItems(items) {
+  return (items ?? []).slice(0, 4).map((item) => {
+    const content = item['content:encoded'] ?? item.content ?? ''
+    return {
+      title: item.title ?? null,
+      url: item.link ?? null,
+      image: collectMedia(item, content)[0]?.url ?? null,
+      publishedAt: item.isoDate ? Date.parse(item.isoDate) : null,
+    }
+  })
+}
+
+/** 訂閱前預覽：解析 feed URL；支援 rsshub:// 協議；若給的是網頁則嘗試從 <link> 探索 feed */
+export async function previewFeed(rawUrl) {
+  // rsshub://twitter/user/x → 正規化為 https://rsshub.app/...（資料庫統一存這個形式，抓取時再轉導）
+  const url = rawUrl.startsWith('rsshub://')
+    ? 'https://rsshub.app/' + rawUrl.slice('rsshub://'.length)
+    : rawUrl
   try {
     const parsed = await parser.parseURL(resolveUrl(url))
     return {
@@ -116,6 +132,7 @@ export async function previewFeed(url) {
       siteUrl: parsed.link ?? null,
       itemCount: parsed.items?.length ?? 0,
       latest: parsed.items?.[0]?.title ?? null,
+      items: previewItems(parsed.items),
     }
   } catch (err) {
     // 可能給的是網頁網址：抓 HTML 找 <link rel="alternate">
@@ -137,6 +154,7 @@ export async function previewFeed(url) {
       siteUrl: parsed.link ?? null,
       itemCount: parsed.items?.length ?? 0,
       latest: parsed.items?.[0]?.title ?? null,
+      items: previewItems(parsed.items),
       discovered: true,
     }
   }

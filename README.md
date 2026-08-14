@@ -1,19 +1,37 @@
 # Folo Lite
 
-自架的簡易版 RSS 閱讀器，介面仿 [Folo](https://github.com/RSSNext/Folo) 的三欄式設計（設計參考，程式碼全部自寫，無 AGPL 授權疑慮）。
+自架的簡易版 RSS 閱讀器，介面仿 [Folo](https://github.com/RSSNext/Folo) 的三欄式設計
 
 技術棧比照 Folo：**Fastify** 後端 + **React 19 / Vite / Tailwind CSS 4 / TanStack Query** 前端。資料庫用 Node 內建的 `node:sqlite`，零原生依賴。
 
-## 使用
+## 快速啟動
+
+日常開機後只要兩行：
 
 ```bash
-npm install
-node server/src/import-opml.js <你的.opml>   # 匯入訂閱（可重複執行，不會重複建立）
-npm run build                                # 建置前端
-npm start                                    # http://localhost:3456
+docker compose up -d   # RSSHub + Redis（127.0.0.1:1200）
+pnpm start             # 閱讀器 → http://localhost:3456
 ```
 
-開發模式（前端熱更新）：`npm run dev`，開 http://localhost:5173。
+關閉服務：
+
+```bash
+Ctrl+C（或 pkill -f server/src/index.js）   # 停掉閱讀器
+docker compose down                        # 停掉 RSSHub + Redis
+```
+
+首次安裝才需要：
+
+```bash
+pnpm install
+pnpm build                                   # 建置前端（前端有改動時重跑）
+node server/src/import-opml.js <你的.opml>   # 匯入訂閱（可重複執行，不會重複建立）
+```
+
+開發模式（前端熱更新）：`pnpm dev`，開 http://localhost:5173。
+
+改了 `.env` 裡的 RSSHub 憑證（`TWITTER_AUTH_TOKEN` / `PIXIV_REFRESHTOKEN`）後，
+跑 `docker compose up -d` 重建容器才會生效。
 
 ## 功能
 
@@ -38,6 +56,19 @@ npm start                                    # http://localhost:3456
 圖示部分：Folo 的 `icons/mgc`（MingCute Pro）有不可散布的著作權例外條款，
 因此以自繪 SVG 重畫相同語意的圖示。
 
+## 本地自架 RSSHub（docker compose）
+
+專案內附 `docker-compose.yml`（RSSHub chromium-bundled + Redis 快取）：
+
+```bash
+docker compose up -d     # 起在 127.0.0.1:1200，開機自動重啟
+```
+
+`.env` 設 `RSSHUB_BASE=http://localhost:1200` 即可。實測：Twitter / Threads
+路由**不需要憑證**就能動（自架版走訪客 API）；只有 Pixiv 需要在 `.env` 填
+`PIXIV_REFRESHTOKEN`（用 gppt 取得）後 `docker compose up -d` 重建生效。
+若 Twitter 之後被限流，再填 `TWITTER_AUTH_TOKEN`（x.com cookie 的 auth_token）。
+
 ## RSSHub 注意事項
 
 `rsshub.app` 官方站有 Cloudflare 驗證，伺服器端抓不到，所以 `.env` 裡的
@@ -58,8 +89,8 @@ npm start                                    # http://localhost:3456
 
 這是一個有 SQLite 檔案與常駐排程的傳統 Node 服務，**不適合 Vercel serverless**。
 
-- Build：`npm install && npm run build`
-- Start：`npm start`（讀 `PORT` 環境變數）
+- Build：`pnpm install && pnpm build`
+- Start：`pnpm start`（讀 `PORT` 環境變數）
 - 掛一個 volume 到 `data/` 目錄保存資料庫
 - 部署後跑一次 `node server/src/import-opml.js follow.opml` 匯入訂閱
 
