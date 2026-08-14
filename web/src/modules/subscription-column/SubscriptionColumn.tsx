@@ -424,7 +424,7 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
         onClick={() => onSelect({ view: selection.view, feedId: feed.id })}
       >
         <div className={clsx('flex min-w-0 items-center', feed.lastError && 'text-red-500')}>
-          <FeedIcon title={feed.title} siteUrl={feed.htmlUrl ?? feed.url} size={16} />
+          <FeedIcon title={feed.title} siteUrl={feed.htmlUrl ?? feed.url} image={feed.image} size={16} />
           <span className="truncate">{feed.title}</span>
           {feed.lastError && <WarningIcon className="ml-1 size-3.5 shrink-0" />}
         </div>

@@ -114,7 +114,9 @@ export async function fetchFeed(feed) {
       const result = insertEntry(toEntry(feed.id, item))
       if (result.changes > 0) added++
     }
-    setFeedFetchResult(feed.id)
+    // 頻道圖（社群 feed 的用戶頭貼）；fbcdn 網址會過期，每次抓取都更新
+    const channelImage = parsed.image?.url ? decodeEntities(parsed.image.url) : null
+    setFeedFetchResult(feed.id, { image: channelImage })
     return { ok: true, added }
   } catch (err) {
     setFeedFetchResult(feed.id, { error: String(err.message ?? err).slice(0, 300) })

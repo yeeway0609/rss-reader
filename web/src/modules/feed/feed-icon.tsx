@@ -32,13 +32,15 @@ const borderRadius = (size: number) => {
 interface Props {
   title: string
   siteUrl: string | null | undefined
+  /** feed 頻道圖（優先於 favicon，對應 Folo 的 target.image） */
+  image?: string | null
   size?: number
   className?: string
   noMargin?: boolean
 }
 
-export function FeedIcon({ title, siteUrl, size = 20, className, noMargin }: Props) {
-  const src = faviconSrc(siteUrl)
+export function FeedIcon({ title, siteUrl, image, size = 20, className, noMargin }: Props) {
+  const src = image || faviconSrc(siteUrl)
   const fallback = (
     <span
       style={{ backgroundImage: gradientFor(title || '?') }}

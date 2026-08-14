@@ -37,7 +37,7 @@ function getSocialMeta(entry: EntrySummary): SocialMeta | null {
       platform: 'threads',
       handle: threads[1],
       profileUrl: `https://www.threads.com/@${threads[1]}`,
-      avatarUrl: `https://unavatar.io/instagram/${threads[1]}?fallback=false`,
+      avatarUrl: '', // IG 擋 unavatar；Threads 頭貼由 feed 頻道圖（feedImage）提供
     }
   }
   return null
@@ -110,13 +110,14 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   )
 }
 
-/* 社群作者頭像（unavatar：X 走 twitter 來源、Threads 走 instagram 來源），失敗退回 feed favicon */
+/* 社群作者頭像：feed 頻道圖（Threads 的用戶頭貼）→ unavatar（X）→ feed favicon */
 function SocialAvatar({ entry, social }: { entry: EntrySummary; social: SocialMeta | null }) {
   const [failed, setFailed] = useState(false)
-  if (social && !failed) {
+  const src = entry.feedImage ?? (social?.avatarUrl || null)
+  if (src && !failed) {
     return (
       <img
-        src={social.avatarUrl}
+        src={src}
         alt=""
         loading="lazy"
         onError={() => setFailed(true)}

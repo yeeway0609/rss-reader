@@ -5,6 +5,7 @@ export interface Feed {
   url: string
   title: string
   htmlUrl: string | null
+  image: string | null
   group: ViewName
   folder: string | null
   lastFetchedAt: number | null
@@ -32,6 +33,7 @@ export interface EntrySummary {
   starred: 0 | 1
   feedTitle: string
   feedHtmlUrl: string | null
+  feedImage: string | null
   content?: string
 }
 

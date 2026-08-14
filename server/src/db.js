@@ -50,6 +50,9 @@ const entryCols = db.prepare("SELECT name FROM pragma_table_info('entries')").al
 if (!entryCols.includes('media')) db.exec('ALTER TABLE entries ADD COLUMN media TEXT')
 // readability_content：Readability 抓取的原文全文快取（對應 Folo entries.source_content）
 if (!entryCols.includes('readability_content')) db.exec('ALTER TABLE entries ADD COLUMN readability_content TEXT')
+// feeds.image：頻道圖（Threads/Twitter 等社群 feed 的用戶頭貼）
+const feedCols = db.prepare("SELECT name FROM pragma_table_info('feeds')").all().map((c) => c.name)
+if (!feedCols.includes('image')) db.exec('ALTER TABLE feeds ADD COLUMN image TEXT')
 
 // settings：單列 JSON（自架單人版不需要 Folo 的同步佇列）
 db.exec('CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)')
@@ -109,7 +112,7 @@ export function upsertFeed({ url, title, htmlUrl, group, folder }) {
 
 export function listFeeds() {
   return db.prepare(`
-    SELECT f.id, f.url, f.title, f.html_url AS htmlUrl, f.group_name AS "group", f.folder,
+    SELECT f.id, f.url, f.title, f.html_url AS htmlUrl, f.image, f.group_name AS "group", f.folder,
            f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError,
            COALESCE(u.unread, 0) AS unread
     FROM feeds f
@@ -144,7 +147,8 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
   const sql = `
     SELECT e.id, e.feed_id AS feedId, e.title, e.url, e.author, e.snippet, e.image, e.media,
            ${withContent ? 'e.content,' : ''}
-           e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl
+           e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl,
+           f.image AS feedImage
     FROM entries e JOIN feeds f ON f.id = e.feed_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY e.published_at DESC, e.id DESC
@@ -157,7 +161,8 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
 export function getEntry(id) {
   return db.prepare(`
     SELECT e.id, e.feed_id AS feedId, e.guid, e.title, e.url, e.author, e.content, e.image, e.media,
-           e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl
+           e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl,
+           f.image AS feedImage
     FROM entries e JOIN feeds f ON f.id = e.feed_id
     WHERE e.id = ?
   `).get(id)
@@ -182,9 +187,10 @@ export function markAllRead({ group, folder, feedId, feedIds }) {
   return db.prepare('UPDATE entries SET read = 1 WHERE read = 0').run()
 }
 
-export function setFeedFetchResult(feedId, { error } = {}) {
+export function setFeedFetchResult(feedId, { error, image } = {}) {
   db.prepare('UPDATE feeds SET last_fetched_at = ?, last_error = ? WHERE id = ?')
     .run(Date.now(), error ?? null, feedId)
+  if (image) db.prepare('UPDATE feeds SET image = ? WHERE id = ?').run(image, feedId)
 }
 
 export function allFeedRows() {
