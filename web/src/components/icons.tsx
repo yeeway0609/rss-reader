@@ -11,7 +11,7 @@ const make = (iconClass: string) =>
   }
 
 export const PaperIcon = make('icon-[mingcute--paper-fill]')            // i-mgc-paper-cute-fi
-export const ThoughtIcon = make('icon-[mingcute--chat-4-fill]')         // i-mgc-thought-cute-fi（開源集無 thought）
+export const ThoughtIcon = make('icon-[mingcute--message-4-fill]')      // 社群媒體 tab（使用者指定 message-4-fill）
 export const PicIcon = make('icon-[mingcute--pic-fill]')                // i-mgc-pic-cute-fi
 export const StarIcon = make('icon-[mingcute--star-fill]')              // i-mgc-star-cute-fi
 export const StarOutlineIcon = make('icon-[mingcute--star-line]')       // i-mgc-star-cute-re
@@ -30,6 +30,8 @@ export const SadIcon = make('icon-[mingcute--sad-line]')                // i-mgc
 export const WarningIcon = make('icon-[mingcute--warning-fill]')
 export const ExternalLinkIcon = make('icon-[mingcute--external-link-line]')
 export const SettingsIcon = make('icon-[mingcute--settings-3-line]')
+export const DownIcon = make('icon-[mingcute--down-line]')
+export const CheckIcon = make('icon-[mingcute--check-line]')
 export const DocumentIcon = make('icon-[mingcute--document-line]')
 export const DocumentFillIcon = make('icon-[mingcute--document-fill]')
 export const LeftIcon = make('icon-[mingcute--left-line]')

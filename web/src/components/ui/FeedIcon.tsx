@@ -1,6 +1,6 @@
-// 對應 Folo modules/feed/feed-icon.tsx：favicon → 字母漸層 fallback
-import { useState } from 'react'
-import clsx from 'clsx'
+// 對應 Folo modules/feed/feed-icon.tsx：Radix Avatar（favicon → 字母漸層 fallback，delayMs 200）
+import * as AvatarPrimitive from '@radix-ui/react-avatar'
+import { cn } from '../../lib/cn'
 
 // Folo 用自家 icons.folo.is 代理；這裡沿用同一服務（公開端點），失敗時退回字母頭像
 function faviconSrc(siteUrl: string | null | undefined): string | null {
@@ -21,6 +21,7 @@ function gradientFor(text: string): string {
   return `linear-gradient(to top, hsl(${hue} 70% 45%) 0%, hsl(${hue} 72% 62%) 99%, hsl(${hue} 75% 80%) 100%)`
 }
 
+/* Folo feed-icon.tsx 的 getBorderRadius */
 const borderRadius = (size: number) => {
   if (size <= 24) return 'rounded-sm'
   if (size <= 32) return 'rounded-md'
@@ -37,28 +38,31 @@ interface Props {
 }
 
 export function FeedIcon({ title, siteUrl, size = 20, className, noMargin }: Props) {
-  const [failed, setFailed] = useState(false)
   const src = faviconSrc(siteUrl)
-  const style = { width: size, height: size }
+  const fallback = (
+    <span
+      style={{ backgroundImage: gradientFor(title || '?') }}
+      className="flex size-full items-center justify-center rounded-sm text-white"
+    >
+      <span style={{ fontSize: size / 2 }}>{title?.[0] ?? '?'}</span>
+    </span>
+  )
 
-  if (!src || failed) {
-    return (
-      <span
-        style={{ ...style, backgroundImage: gradientFor(title || '?') }}
-        className={clsx('flex shrink-0 select-none items-center justify-center rounded-sm text-white', !noMargin && 'mr-2', className)}
-      >
-        <span style={{ fontSize: size / 2 }}>{title?.[0] ?? '?'}</span>
-      </span>
-    )
-  }
   return (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      style={style}
-      onError={() => setFailed(true)}
-      className={clsx('shrink-0 select-none object-cover', borderRadius(size), !noMargin && 'mr-2', className)}
-    />
+    <AvatarPrimitive.Root
+      style={{ width: size, height: size }}
+      className={cn('flex shrink-0 [&_*]:select-none', !noMargin && 'mr-2', className)}
+    >
+      {src && (
+        <AvatarPrimitive.Image
+          src={src}
+          loading="lazy"
+          className={cn('size-full object-cover', borderRadius(size))}
+        />
+      )}
+      <AvatarPrimitive.Fallback delayMs={src ? 200 : 0} asChild>
+        {fallback}
+      </AvatarPrimitive.Fallback>
+    </AvatarPrimitive.Root>
   )
 }

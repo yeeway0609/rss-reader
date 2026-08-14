@@ -10,6 +10,7 @@ import { useSettings } from '../../settings'
 import {
   CheckCircleIcon, RefreshIcon, RoundIcon, RoundOutlineIcon, StarIcon, StarOutlineIcon, WorldIcon,
 } from '../../components/icons'
+import { Tooltip } from '../../components/ui/primitives'
 import { ListItem } from './templates/ListItemTemplate'
 import { SocialMediaItem } from './items/SocialMediaItem'
 import { PictureMasonry } from './PictureMasonry'
@@ -183,13 +184,14 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
 
 function HeaderButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      title={title}
-      onClick={onClick}
-      className="flex size-8 items-center justify-center rounded-md hover:bg-item-hover hover:text-text"
-    >
-      {children}
-    </button>
+    <Tooltip label={title}>
+      <button
+        onClick={onClick}
+        className="flex size-8 items-center justify-center rounded-md hover:bg-item-hover hover:text-text"
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }
 
@@ -350,12 +352,13 @@ function MiniAction({ title, onClick, children }: {
   children: React.ReactNode
 }) {
   return (
-    <button
-      title={title}
-      onClick={onClick}
-      className="flex size-6 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
-    >
-      {children}
-    </button>
+    <Tooltip label={title}>
+      <button
+        onClick={onClick}
+        className="flex size-6 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }

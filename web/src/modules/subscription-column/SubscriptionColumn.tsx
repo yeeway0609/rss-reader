@@ -6,10 +6,11 @@ import { api, type Feed, type Selection } from '../../api'
 import { views, getView, type ViewName } from '../../constants/views'
 import { FeedIcon } from '../../components/ui/FeedIcon'
 import { AddIcon, RefreshIcon, RightIcon, SettingsIcon, StarIcon, WarningIcon } from '../../components/icons'
-import { useContextMenu } from '../../components/ui/primitives'
+import { ContextMenu, Tooltip, type MenuItem } from '../../components/ui/primitives'
+import { AnimatePresence, motion } from 'motion/react'
 import { useSettings } from '../../settings'
 import { SettingsModal } from '../settings/SettingsModal'
-import { AddFeedModal, EditFeedModal } from './feed-management'
+import { EditFeedModal } from './feed-management'
 
 /* Folo modules/subscription-column/styles.ts 的 feedColumnStyles.item */
 const itemStyle = clsx(
@@ -22,16 +23,15 @@ interface Props {
   feeds: Feed[]
   selection: Selection
   onSelect: (sel: Selection) => void
+  onOpenDiscover: () => void
   width: number
 }
 
-export function SubscriptionColumn({ feeds, selection, onSelect, width }: Props) {
+export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width }: Props) {
   const queryClient = useQueryClient()
   const { settings } = useSettings()
   const [showSettings, setShowSettings] = useState(false)
-  const [showAddFeed, setShowAddFeed] = useState(false)
   const [editFeed, setEditFeed] = useState<{ feed: Feed; mode: 'rename' | 'move' } | null>(null)
-  const contextMenu = useContextMenu()
 
   const refreshMutation = useMutation({
     mutationFn: api.refresh,
@@ -59,8 +59,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, width }: Props)
     return list
   }, [feeds, selection.view, settings.hideAllReadSubscriptions, settings.unreadOnly])
 
-  const openFeedMenu = (e: React.MouseEvent, feed: Feed) => {
-    contextMenu.open(e, [
+  const buildFeedMenu = (feed: Feed): MenuItem[] => [
       { label: '標為全部已讀', onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
       { label: '重新命名', onClick: () => setEditFeed({ feed, mode: 'rename' }) },
       { label: '移動到資料夾…', onClick: () => setEditFeed({ feed, mode: 'move' }) },
@@ -74,8 +73,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, width }: Props)
           }
         },
       },
-    ])
-  }
+  ]
 
   return (
     <aside
@@ -89,7 +87,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, width }: Props)
           <span>Folo <span className="font-normal text-text-secondary">Lite</span></span>
         </div>
         <div className="relative flex items-center gap-1">
-          <HeaderIconButton title="新增訂閱" onClick={() => setShowAddFeed(true)}>
+          <HeaderIconButton title="發現 / 新增訂閱" onClick={onOpenDiscover}>
             <AddIcon className="size-5" />
           </HeaderIconButton>
           <HeaderIconButton title="重新整理所有訂閱" onClick={() => refreshMutation.mutate()}>
@@ -158,13 +156,11 @@ export function SubscriptionColumn({ feeds, selection, onSelect, width }: Props)
           feeds={activeViewFeeds}
           selection={selection}
           onSelect={onSelect}
-          onFeedContextMenu={openFeedMenu}
+          buildFeedMenu={buildFeedMenu}
         />
       </div>
 
-      {contextMenu.element}
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-      {showAddFeed && <AddFeedModal feeds={feeds} defaultView={selection.view} onClose={() => setShowAddFeed(false)} />}
       {editFeed && <EditFeedModal feed={editFeed.feed} mode={editFeed.mode} feeds={feeds} onClose={() => setEditFeed(null)} />}
     </aside>
   )
@@ -172,13 +168,14 @@ export function SubscriptionColumn({ feeds, selection, onSelect, width }: Props)
 
 function HeaderIconButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      title={title}
-      onClick={onClick}
-      className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover"
-    >
-      {children}
-    </button>
+    <Tooltip label={title}>
+      <button
+        onClick={onClick}
+        className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover"
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }
 
@@ -195,11 +192,11 @@ function StarredItem({ active, onClick }: { active: boolean; onClick: () => void
   )
 }
 
-function SubscriptionList({ feeds, selection, onSelect, onFeedContextMenu }: {
+function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu }: {
   feeds: Feed[]
   selection: Selection
   onSelect: (sel: Selection) => void
-  onFeedContextMenu: (e: React.MouseEvent, feed: Feed) => void
+  buildFeedMenu: (feed: Feed) => MenuItem[]
 }) {
   const { folders, noFolder } = useMemo(() => {
     const folders = new Map<string, Feed[]>()
@@ -230,12 +227,12 @@ function SubscriptionList({ feeds, selection, onSelect, onFeedContextMenu }: {
             feeds={folderFeeds}
             selection={selection}
             onSelect={onSelect}
-            onFeedContextMenu={onFeedContextMenu}
+            buildFeedMenu={buildFeedMenu}
           />
         ))}
         {noFolder.map((feed) => (
           <FeedItem key={feed.id} feed={feed} selection={selection} onSelect={onSelect}
-            onContextMenu={onFeedContextMenu} indentClass="pl-2.5" />
+            menu={buildFeedMenu(feed)} indentClass="pl-2.5" />
         ))}
       </div>
     </>
@@ -243,12 +240,12 @@ function SubscriptionList({ feeds, selection, onSelect, onFeedContextMenu }: {
 }
 
 /* 對應 FeedCategory.tsx */
-function FeedCategory({ folderName, feeds, selection, onSelect, onFeedContextMenu }: {
+function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu }: {
   folderName: string
   feeds: Feed[]
   selection: Selection
   onSelect: (sel: Selection) => void
-  onFeedContextMenu: (e: React.MouseEvent, feed: Feed) => void
+  buildFeedMenu: (feed: Feed) => MenuItem[]
 }) {
   const [open, setOpen] = useState(false)
   const unread = feeds.reduce((s, f) => s + f.unread, 0)
@@ -278,41 +275,49 @@ function FeedCategory({ folderName, feeds, selection, onSelect, onFeedContextMen
           <UnreadNumber unread={unread} className="ml-2" />
         </div>
       </div>
-      {open && (
-        <div className="space-y-px">
-          {feeds.map((feed) => (
-            <FeedItem key={feed.id} feed={feed} selection={selection} onSelect={onSelect}
-              onContextMenu={onFeedContextMenu} indentClass="pl-6" />
-          ))}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            className="space-y-px overflow-hidden"
+            initial={{ height: 0, opacity: 0.01 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0.01 }}
+          >
+            {feeds.map((feed) => (
+              <FeedItem key={feed.id} feed={feed} selection={selection} onSelect={onSelect}
+                menu={buildFeedMenu(feed)} indentClass="pl-6" />
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
-/* 對應 FeedItem.tsx */
-function FeedItem({ feed, selection, onSelect, onContextMenu, indentClass }: {
+/* 對應 FeedItem.tsx（右鍵選單走 Radix ContextMenu） */
+function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
   feed: Feed
   selection: Selection
   onSelect: (sel: Selection) => void
-  onContextMenu: (e: React.MouseEvent, feed: Feed) => void
+  menu: MenuItem[]
   indentClass: string
 }) {
   return (
-    <div
-      data-active={selection.feedId === feed.id}
-      title={feed.lastError ? `抓取失敗：${feed.lastError}` : feed.title}
-      className={clsx(itemStyle, 'justify-between py-0.5', indentClass)}
-      onClick={() => onSelect({ view: selection.view, feedId: feed.id })}
-      onContextMenu={(e) => onContextMenu(e, feed)}
-    >
-      <div className={clsx('flex min-w-0 items-center', feed.lastError && 'text-red-500')}>
-        <FeedIcon title={feed.title} siteUrl={feed.htmlUrl ?? feed.url} size={16} />
-        <span className="truncate">{feed.title}</span>
-        {feed.lastError && <WarningIcon className="ml-1 size-3.5 shrink-0" />}
+    <ContextMenu items={menu}>
+      <div
+        data-active={selection.feedId === feed.id}
+        title={feed.lastError ? `抓取失敗：${feed.lastError}` : feed.title}
+        className={clsx(itemStyle, 'justify-between py-0.5', indentClass)}
+        onClick={() => onSelect({ view: selection.view, feedId: feed.id })}
+      >
+        <div className={clsx('flex min-w-0 items-center', feed.lastError && 'text-red-500')}>
+          <FeedIcon title={feed.title} siteUrl={feed.htmlUrl ?? feed.url} size={16} />
+          <span className="truncate">{feed.title}</span>
+          {feed.lastError && <WarningIcon className="ml-1 size-3.5 shrink-0" />}
+        </div>
+        <UnreadNumber unread={feed.unread} className="ml-2" />
       </div>
-      <UnreadNumber unread={feed.unread} className="ml-2" />
-    </div>
+    </ContextMenu>
   )
 }
 

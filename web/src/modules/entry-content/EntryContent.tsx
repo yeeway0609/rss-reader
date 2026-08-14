@@ -11,6 +11,7 @@ import {
   CalendarIcon, CloseIcon, DocumentFillIcon, DocumentIcon, RoundOutlineIcon,
   StarIcon, StarOutlineIcon, UserIcon, WorldIcon,
 } from '../../components/icons'
+import { DialogShell, Tooltip } from '../../components/ui/primitives'
 
 export function EntryContent({ entryId, onClose }: { entryId: number; onClose: () => void }) {
   const queryClient = useQueryClient()
@@ -171,29 +172,25 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
 
 function ActionButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      title={title}
-      onClick={onClick}
-      className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
-    >
-      {children}
-    </button>
+    <Tooltip label={title}>
+      <button
+        onClick={onClick}
+        className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }
 
-/* 寬模式（SocialMedia / Pictures / Videos）用的覆蓋層閱讀器 */
+/* 寬模式（SocialMedia / Pictures）用的覆蓋層閱讀器（Radix Dialog） */
 export function EntryModal({ entryId, onClose }: { entryId: number; onClose: () => void }) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6"
-      onClick={onClose}
+    <DialogShell
+      onClose={onClose}
+      contentClassName="h-[90vh] w-[calc(100vw-3rem)] max-w-3xl rounded-lg border border-border bg-background shadow-2xl"
     >
-      <div
-        className="h-[90vh] w-full max-w-3xl overflow-hidden rounded-lg border border-border bg-background shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <EntryContent entryId={entryId} onClose={onClose} />
-      </div>
-    </div>
+      <EntryContent entryId={entryId} onClose={onClose} />
+    </DialogShell>
   )
 }
