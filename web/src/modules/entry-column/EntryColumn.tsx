@@ -1,5 +1,5 @@
 // 對應 Folo modules/entry-column/index.tsx + list.tsx + layouts/EntryListHeader.tsx
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
@@ -150,8 +150,33 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     return () => el.removeEventListener('scroll', onScroll)
   }, [view.gridMode, entriesQuery])
 
+  /* 「N 篇新內容」提示（對應 Folo 的 new entries pill）：使用者捲在下方時有新文章抵達 */
+  const [newCount, setNewCount] = useState(0)
+  const newestIdRef = useRef<number | null>(null)
+  useEffect(() => {
+    newestIdRef.current = null
+    setNewCount(0)
+  }, [scrollKey])
+  useEffect(() => {
+    const first = entries[0]?.id ?? null
+    if (newestIdRef.current === null) {
+      newestIdRef.current = first
+      return
+    }
+    if (first !== null && first !== newestIdRef.current) {
+      const el = scrollRef.current
+      if (el && el.scrollTop > 200) {
+        const idx = entries.findIndex((e) => e.id === newestIdRef.current)
+        setNewCount(idx > 0 ? idx : 0)
+      } else {
+        newestIdRef.current = first
+        setNewCount(0)
+      }
+    }
+  }, [entries, scrollKey])
+
   return (
-    <div className="relative flex h-full flex-1 flex-col">
+    <div className="@container relative flex h-full flex-1 flex-col">
       {/* EntryListHeader */}
       <div className={clsx('flex w-full flex-col border-b border-border pr-2.5 pt-2', 'h-[calc(3.25rem+1px)]',
         selection.view === 'SocialMedia' ? 'px-5' : 'pl-7')}>
@@ -176,6 +201,18 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
         </div>
       </div>
 
+      {newCount > 0 && (
+        <button
+          onClick={() => {
+            scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+            newestIdRef.current = entries[0]?.id ?? null
+            setNewCount(0)
+          }}
+          className="absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white shadow-lg hover:opacity-90"
+        >
+          ↑ {t('entry_list_header.new_entries_available', { defaultValue: `${newCount} 篇新內容` })}
+        </button>
+      )}
       <ScrollArea className="flex-1" viewportRef={scrollRef}>
         {entriesQuery.isLoading ? (
           <p className="p-6 text-sm text-text-tertiary">載入中…</p>
@@ -360,6 +397,7 @@ function EntryList({
                 onMouseLeave={() => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }}
                 className={clsx(
                   readableContentMaxWidth, 'pl-4 pr-3',
+                  view === 'SocialMedia' && '@[700px]:pl-6 @[1024px]:pr-4',
                   'group/wrapper relative rounded-md duration-200 hover:bg-item-hover data-[active=true]:bg-item-active',
                 )}
               >

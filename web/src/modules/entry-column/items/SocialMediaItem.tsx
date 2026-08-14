@@ -1,17 +1,28 @@
 // 對應 Folo Items/social-media-item.tsx + media-gallery.tsx
-import { useEffect, useRef, useState } from 'react'
-import clsx from 'clsx'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { cn } from '../../../lib/cn'
 import type { EntrySummary, MediaItem } from '../../../api'
 import { FeedIcon } from '../../../components/ui/FeedIcon'
 import { RelativeTime } from '../../../components/ui/RelativeTime'
+import { Media } from '../../../components/ui/media/Media'
 import { ArrowDownIcon, StarIcon } from '../../../components/icons'
 import { useSettings } from '../../../settings'
+import { EntryActionsContext } from '../../entry-actions/entry-actions'
 
 const COLLAPSED_HEIGHT = 300
 
+/** 從 feed 網站連結推出 Twitter handle（rsshub twitter feed 的 link 是 x.com/<handle>） */
+function getTwitterHandle(entry: EntrySummary): string | null {
+  const source = entry.feedHtmlUrl ?? ''
+  const match = /(?:twitter\.com|x\.com)\/([A-Za-z0-9_]+)/.exec(source)
+  return match?.[1] ?? null
+}
+
 export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   const { settings } = useSettings()
+  const { openGallery } = useContext(EntryActionsContext)
   const isRead = !!entry.read
+  const handle = getTwitterHandle(entry)
   // 列表內容不含圖片（noMedia）：圖片交給 MediaGallery
   const textContent = (entry.content ?? entry.snippet ?? '')
     .replace(/<img[^>]*>/gi, '')
@@ -19,23 +30,35 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
 
   return (
     <div
-      className={clsx(
+      className={cn(
         'group relative flex py-4',
         !isRead &&
           'before:absolute before:-left-3 before:top-8 before:block before:size-2 before:rounded-full before:bg-accent',
       )}
     >
-      <FeedIcon title={entry.author ?? entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} size={32} className="mt-1" />
+      <SocialAvatar entry={entry} handle={handle} />
       <div className="ml-2 min-w-0 flex-1">
         <div className="-mt-0.5 flex-1 text-sm">
           <div className="flex select-none flex-wrap items-center space-x-1 leading-6">
             <span className="inline-flex min-w-0 items-center gap-1 text-base font-semibold">
               {entry.author || entry.feedTitle}
+              {handle && <span className="icon-[mingcute--twitter-fill] size-3 text-[#4A99E9]" />}
             </span>
+            {handle && (
+              <a
+                href={`https://x.com/${handle}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="text-zinc-500 hover:underline"
+              >
+                @{handle}
+              </a>
+            )}
             <span className="text-zinc-500">·</span>
             <span className="text-zinc-500"><RelativeTime date={entry.publishedAt} /></span>
           </div>
-          <div className={clsx('relative mt-1 text-base', !!entry.starred && 'pr-5', isRead && settings.dimRead && 'opacity-60')}>
+          <div className={cn('relative mt-1 text-base', !!entry.starred && 'pr-5', isRead && settings.dimRead && 'opacity-60')}>
             {settings.autoExpandLongSocialMedia ? (
               <div
                 className="prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0"
@@ -52,10 +75,30 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
             {!!entry.starred && <StarIcon className="absolute right-0 top-0 size-3.5 text-amber-500" />}
           </div>
         </div>
-        <MediaGallery media={entry.media.filter((m) => m.type === 'photo')} />
+        <MediaGallery
+          media={entry.media}
+          onPreview={(index) => openGallery(entry, index)}
+        />
       </div>
     </div>
   )
+}
+
+/* Twitter feed 用作者頭像（unavatar），失敗退回 feed favicon（Folo 是用 entry.authorAvatar） */
+function SocialAvatar({ entry, handle }: { entry: EntrySummary; handle: string | null }) {
+  const [failed, setFailed] = useState(false)
+  if (handle && !failed) {
+    return (
+      <img
+        src={`https://unavatar.io/twitter/${handle}?fallback=false`}
+        alt=""
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="mr-2 mt-1 size-8 shrink-0 select-none rounded-full object-cover"
+      />
+    )
+  }
+  return <FeedIcon title={entry.author ?? entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} size={32} className="mt-1" />
 }
 
 /* 對應 CollapsedSocialMediaItem：超過 300px 摺疊 + 底部漸淡 + 展開更多 */
@@ -72,7 +115,7 @@ function CollapsedContent({ children }: { children: React.ReactNode }) {
     <div className="relative">
       <div
         ref={ref}
-        className={clsx('relative', !showMore && 'max-h-[300px] overflow-hidden', !showMore && isOverflow && 'mask-b')}
+        className={cn('relative', !showMore && 'max-h-[300px] overflow-hidden', !showMore && isOverflow && 'mask-b')}
       >
         {children}
       </div>
@@ -91,45 +134,76 @@ function CollapsedContent({ children }: { children: React.ReactNode }) {
   )
 }
 
-/* 對應 media-gallery.tsx 的混合比例 grid 模式 */
-function MediaGallery({ media }: { media: MediaItem[] }) {
+/* 對應 media-gallery.tsx：
+ * 多張媒體用「橫向長條可捲動」佈局（2 張對半、3 張以上各佔 1/3，同 Folo 同比例模式）；
+ * 單張圖自然比例；影片走 Media（hover 播放） */
+function MediaGallery({ media, onPreview }: {
+  media: MediaItem[]
+  onPreview: (index: number) => void
+}) {
   if (media.length === 0) return null
+
   if (media.length === 1) {
+    const m = media[0]
     return (
       <div className="mt-4">
-        <img
-          src={media[0].url}
-          alt=""
-          loading="lazy"
-          className="max-h-[50vh] w-auto max-w-full cursor-zoom-in rounded"
-          onClick={(e) => { e.stopPropagation(); window.open(media[0].url, '_blank') }}
-        />
-      </div>
-    )
-  }
-  return (
-    <div className="mt-4">
-      <div
-        className={clsx(
-          'grid gap-2',
-          media.length === 2 && 'grid-cols-2',
-          media.length === 3 && 'grid-cols-2',
-          media.length === 4 && 'grid-cols-2',
-          media.length >= 5 && 'grid-cols-3',
-        )}
-      >
-        {media.slice(0, 9).map((m, i) => (
+        {m.type === 'photo' ? (
           <img
-            key={m.url}
             src={m.url}
             alt=""
             loading="lazy"
-            style={media.length === 3 && i === 2 ? { gridRow: 'span 2', height: '100%' } : undefined}
-            className="aspect-square w-full cursor-zoom-in rounded object-cover"
-            onClick={(e) => { e.stopPropagation(); window.open(m.url, '_blank') }}
+            className="max-h-[50vh] w-auto max-w-full cursor-zoom-in rounded"
+            onClick={(e) => { e.stopPropagation(); onPreview(0) }}
           />
-        ))}
+        ) : (
+          <div className="aspect-video w-full max-w-md overflow-hidden rounded" onClick={(e) => e.stopPropagation()}>
+            <Media
+              src={m.url}
+              type="video"
+              previewImageUrl={m.previewImageUrl}
+              thumbnail
+              className="size-full"
+              mediaContainerClassName="rounded object-cover"
+              onClick={() => onPreview(0)}
+            />
+          </div>
+        )}
       </div>
+    )
+  }
+
+  const itemWidth = media.length === 2 ? 'w-[calc((100%-0.5rem)/2)]' : 'w-[calc((100%-1rem)/3)]'
+  return (
+    <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+      {media.slice(0, 9).map((m, i) => (
+        <div
+          key={m.url}
+          className={cn('aspect-square shrink-0 cursor-zoom-in overflow-hidden rounded', itemWidth)}
+          onClick={(e) => { e.stopPropagation(); onPreview(i) }}
+        >
+          {m.type === 'photo' ? (
+            <Media
+              src={m.url}
+              type="photo"
+              thumbnail
+              loading="lazy"
+              showFallback
+              className="size-full"
+              mediaContainerClassName="size-full rounded object-cover"
+            />
+          ) : (
+            <Media
+              src={m.url}
+              type="video"
+              previewImageUrl={m.previewImageUrl}
+              thumbnail
+              showFallback
+              className="size-full"
+              mediaContainerClassName="size-full rounded object-cover"
+            />
+          )}
+        </div>
+      ))}
     </div>
   )
 }
