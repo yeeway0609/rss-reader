@@ -160,7 +160,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   /* 介面語言 */
   useEffect(() => {
-    import('./i18n').then(({ default: i18next }) => {
+    import('../i18n').then(({ default: i18next }) => {
       if (i18next.language !== settings.language) i18next.changeLanguage(settings.language)
     })
   }, [settings.language])

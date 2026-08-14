@@ -5,8 +5,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, type EntrySummary, type Feed } from '../../api'
-import { nav } from '../../nav'
-import type { MenuItem } from '../../components/ui/primitives'
+import { nav } from '../../lib/nav'
+import { MenuItem } from '../../components/ui/context-menu'
 
 export interface EntryActionsCtx {
   feeds: Feed[]

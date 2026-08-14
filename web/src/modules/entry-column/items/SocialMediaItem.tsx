@@ -2,12 +2,12 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { cn } from '../../../lib/cn'
 import type { EntrySummary, MediaItem } from '../../../api'
-import { FeedIcon } from '../../../components/ui/FeedIcon'
-import { RelativeTime } from '../../../components/ui/RelativeTime'
+import { FeedIcon } from '../../feed/feed-icon'
+import { RelativeTime } from '../../../components/ui/datetime'
 import { Media } from '../../../components/ui/media/Media'
 import { ArrowDownIcon, StarIcon } from '../../../components/icons'
-import { useSettings } from '../../../settings'
-import { EntryActionsContext } from '../../entry-actions/entry-actions'
+import { useSettings } from '../../../atoms/settings'
+import { EntryActionsContext } from '../../command/entry-actions'
 
 const COLLAPSED_HEIGHT = 300
 

@@ -1,6 +1,6 @@
 // 對應 Folo ui/scroll-area：Radix ScrollArea，細捲軸（w-[5px]）
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area'
-import { cn } from '../../lib/cn'
+import { cn } from '../../../lib/cn'
 
 export function ScrollArea({ className, viewportClassName, viewportRef, onViewportScroll, children }: {
   className?: string

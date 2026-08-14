@@ -6,12 +6,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
 import type { EntrySummary, MediaItem } from '../../api'
 import { cn } from '../../lib/cn'
-import { FeedIcon } from '../../components/ui/FeedIcon'
-import { RelativeTime } from '../../components/ui/RelativeTime'
+import { FeedIcon } from '../feed/feed-icon'
+import { RelativeTime } from '../../components/ui/datetime'
 import { SwipeMedia } from '../../components/ui/media/SwipeMedia'
 import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
 import { SadIcon } from '../../components/icons'
-import { useSettings } from '../../settings'
+import { useSettings } from '../../atoms/settings'
 
 /* packages/internal/components/src/ui/masonry/utils.ts 的欄數斷點 */
 const breakpoints: [number, number][] = [

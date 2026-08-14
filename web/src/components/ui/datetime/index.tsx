@@ -1,4 +1,4 @@
-import { useSettings } from '../../settings'
+import { useSettings } from '../../../atoms/settings'
 
 export function formatRelativeTime(ts: number): string {
   const diff = Date.now() - ts

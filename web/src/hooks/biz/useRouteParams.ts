@@ -2,8 +2,8 @@
 // timelineId 用 slug（articles / social-media / pictures），相容 view-N 與數字
 // feedId 段：all｜collections（收藏）｜folder-<名稱>｜<feed id>
 // （對應 Folo hooks/biz/useRouteParams.ts 的 parseView 與路由常數）
-import type { Feed, Selection } from '../api'
-import { views, type ViewName } from '../constants/views'
+import type { Feed, Selection } from '../../api'
+import { views, type ViewName } from '../../constants/views'
 
 export const ROUTE_FEED_IN_FOLDER = 'folder-'
 export const FEED_COLLECTION_LIST = 'collections'

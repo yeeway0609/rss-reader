@@ -4,10 +4,12 @@ import { useState } from 'react'
 import clsx from 'clsx'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
-import { SectionTitle, SettingRow, Select, Switch } from '../../components/ui/primitives'
+import { SectionTitle, SettingRow } from './control'
+import { Select } from '../../components/ui/select'
+import { Switch } from '../../components/ui/switch'
 import { CloseIcon, PaletteIcon, SettingsGearIcon } from '../../components/icons'
-import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '../../settings'
-import { useEntryActions } from '../entry-actions/entry-actions'
+import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '../../atoms/settings'
+import { useEntryActions } from '../command/entry-actions'
 
 /* label 為 settings ns 的 titles.* key（一般 / 外觀） */
 const TABS = [

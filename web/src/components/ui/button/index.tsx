@@ -1,7 +1,7 @@
 // 對應 Folo ui/button：variants + isLoading + motion tap 縮放
 import { motion } from 'motion/react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { cn } from '../../lib/cn'
+import { cn } from '../../../lib/cn'
 
 const variants = {
   primary: 'bg-accent text-white hover:opacity-90',

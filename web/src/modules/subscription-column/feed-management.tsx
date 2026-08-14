@@ -9,7 +9,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api, type Feed } from '../../api'
 import { views, type ViewName } from '../../constants/views'
-import { Modal, Select } from '../../components/ui/primitives'
+import { Modal } from '../../components/ui/modal'
+import { Select } from '../../components/ui/select'
 import { Button, Input } from '../../components/ui/button'
 
 const urlSchema = z.object({

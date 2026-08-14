@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MediaItem } from '../../../api'
 import { cn } from '../../../lib/cn'
-import { nav } from '../../../nav'
+import { nav } from '../../../lib/nav'
 import { CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon } from '../../icons'
 
 export function MediaLightbox({ media, index, title, entryUrl, onIndexChange, onOpenEntry, onClose }: {

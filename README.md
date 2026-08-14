@@ -33,6 +33,35 @@ node server/src/import-opml.js <你的.opml>   # 匯入訂閱（可重複執行�
 改了 `.env` 裡的 RSSHub 憑證（`TWITTER_AUTH_TOKEN` / `PIXIV_REFRESHTOKEN`）後，
 跑 `docker compose up -d` 重建容器才會生效。
 
+## 前端結構（對照 Folo `apps/desktop/layer/renderer/src`）
+
+```
+web/src/
+  atoms/settings.tsx        # 設定（Folo: atoms/settings/*；此處為 context + server 持久化）
+  components/
+    icons.tsx               # MingCute 圖示（Folo 用 tailwind icon class）
+    ui/                     # 每元件一資料夾，同 Folo ui/*
+      button/ context-menu/ datetime/ media/ modal/
+      scroll-area/ select/ switch/ tooltip/
+  constants/views.tsx       # 視圖定義（Folo: packages/internal/constants/tabs.tsx）
+  hooks/biz/useRouteParams.ts  # 路由解析（同名對應）
+  lib/{cn.ts, nav.ts}       # cn 工具、鍵盤導航註冊表
+  modules/
+    app-layout/             # 三欄佈局（Folo: MainDestopLayout + AIEnhancedTimelineLayout）
+    command/entry-actions.tsx  # 文章操作註冊表（Folo: modules/command）
+    discover/               # 發現頁
+    entry-column/           # 時間軸（items/、templates/、PictureMasonry）
+    entry-content/          # 閱讀面板
+    feed/feed-icon.tsx      # 同名對應
+    settings/               # 設定彈窗 + control.tsx（同名對應）
+    shortcuts/              # 快捷鍵總覽
+    subscription-column/    # 側欄
+  locales/ + i18n.ts        # Folo 的 zh-TW/en locale 檔
+```
+
+主要偏離：ContextMenu 與 DropdownMenu 合併在 `ui/context-menu`（Folo 分兩包）、
+無 `pages/`（單一 App 承接兩條路由）、無 `store/`（狀態靠 TanStack Query + URL）。
+
 ## 功能
 
 介面照 Folo desktop renderer 的 source code 還原（`apps/desktop/layer/renderer/src/modules/*`）：

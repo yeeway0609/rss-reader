@@ -1,6 +1,6 @@
 // 快捷鍵總覽（? 呼出），文案取自 Folo shortcuts ns（缺的用 defaultValue）
 import { useTranslation } from 'react-i18next'
-import { Modal } from '../../components/ui/primitives'
+import { Modal } from '../../components/ui/modal'
 
 const GROUPS: { title: string; items: { keys: string[]; labelKey: string; fallback: string }[] }[] = [
   {
