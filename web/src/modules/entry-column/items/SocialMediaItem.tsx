@@ -12,18 +12,42 @@ import { EntryActionsContext } from '../../command/entry-actions'
 
 const COLLAPSED_HEIGHT = 300
 
-/** 從 feed 網站連結推出 Twitter handle（rsshub twitter feed 的 link 是 x.com/<handle>） */
-function getTwitterHandle(entry: EntrySummary): string | null {
+/** 從 feed 網站連結推出社群平台與 handle（x.com/<handle>、threads.com/@<handle>） */
+interface SocialMeta {
+  platform: 'x' | 'threads'
+  handle: string
+  profileUrl: string
+  avatarUrl: string
+}
+function getSocialMeta(entry: EntrySummary): SocialMeta | null {
   const source = entry.feedHtmlUrl ?? ''
-  const match = /(?:twitter\.com|x\.com)\/([A-Za-z0-9_]+)/.exec(source)
-  return match?.[1] ?? null
+  const x = /(?:twitter\.com|x\.com)\/([A-Za-z0-9_]+)/.exec(source)
+  if (x) {
+    return {
+      platform: 'x',
+      handle: x[1],
+      profileUrl: `https://x.com/${x[1]}`,
+      avatarUrl: `https://unavatar.io/twitter/${x[1]}?fallback=false`,
+    }
+  }
+  // Threads 帳號名與 Instagram 相同，頭貼走 unavatar 的 instagram 來源
+  const threads = /threads\.(?:net|com)\/@([A-Za-z0-9_.]+)/.exec(source)
+  if (threads) {
+    return {
+      platform: 'threads',
+      handle: threads[1],
+      profileUrl: `https://www.threads.com/@${threads[1]}`,
+      avatarUrl: `https://unavatar.io/instagram/${threads[1]}?fallback=false`,
+    }
+  }
+  return null
 }
 
 export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   const { settings } = useSettings()
   const { openGallery } = useContext(EntryActionsContext)
   const isRead = !!entry.read
-  const handle = getTwitterHandle(entry)
+  const social = getSocialMeta(entry)
   // 列表內容不含圖片（noMedia）：圖片交給 MediaGallery
   const textContent = (entry.content ?? entry.snippet ?? '')
     .replace(/<img[^>]*>/gi, '')
@@ -37,23 +61,24 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
           'before:absolute before:-left-3 before:top-8 before:block before:size-2 before:rounded-full before:bg-accent',
       )}
     >
-      <SocialAvatar entry={entry} handle={handle} />
+      <SocialAvatar entry={entry} social={social} />
       <div className="ml-2 min-w-0 flex-1">
         <div className="-mt-0.5 flex-1 text-sm">
           <div className="flex select-none flex-wrap items-center space-x-1 leading-6">
             <span className="inline-flex min-w-0 items-center gap-1 text-base font-semibold">
               {entry.author || entry.feedTitle}
-              {handle && <span className="icon-[mingcute--twitter-fill] size-3 text-[#4A99E9]" />}
+              {social?.platform === 'x' && <span className="icon-[mingcute--twitter-fill] size-3 text-[#4A99E9]" />}
+              {social?.platform === 'threads' && <span className="icon-[mingcute--threads-fill] size-3" />}
             </span>
-            {handle && (
+            {social && (
               <a
-                href={`https://x.com/${handle}`}
+                href={social.profileUrl}
                 target="_blank"
                 rel="noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 className="text-zinc-500 hover:underline"
               >
-                @{handle}
+                @{social.handle}
               </a>
             )}
             <span className="text-zinc-500">·</span>
@@ -85,13 +110,13 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   )
 }
 
-/* Twitter feed 用作者頭像（unavatar），失敗退回 feed favicon（Folo 是用 entry.authorAvatar） */
-function SocialAvatar({ entry, handle }: { entry: EntrySummary; handle: string | null }) {
+/* 社群作者頭像（unavatar：X 走 twitter 來源、Threads 走 instagram 來源），失敗退回 feed favicon */
+function SocialAvatar({ entry, social }: { entry: EntrySummary; social: SocialMeta | null }) {
   const [failed, setFailed] = useState(false)
-  if (handle && !failed) {
+  if (social && !failed) {
     return (
       <img
-        src={`https://unavatar.io/twitter/${handle}?fallback=false`}
+        src={social.avatarUrl}
         alt=""
         loading="lazy"
         onError={() => setFailed(true)}
