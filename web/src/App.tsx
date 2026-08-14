@@ -1,8 +1,11 @@
 // 對應 Folo MainDestopLayout + AIEnhancedTimelineLayout 的三欄組合
-import { useCallback, useEffect, useRef, useState } from 'react'
+// 路由照 Folo：/timeline/:timelineId/:feedId?/:entryId? 與 /discover（見 lib/route.ts）
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Selection } from './api'
 import { getView, views, type ViewName } from './constants/views'
+import { paramsToSelection, selectionToPath } from './lib/route'
 import { nav } from './nav'
 import { useSettings } from './settings'
 import { SubscriptionColumn } from './modules/subscription-column/SubscriptionColumn'
@@ -19,9 +22,9 @@ import type { EntrySummary, Feed } from './api'
 const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
 
 export default function App() {
-  const [selection, setSelection] = useState<Selection>({ view: 'Articles' })
-  const [selectedEntryId, setSelectedEntryId] = useState<number | null>(null)
-  const [showDiscover, setShowDiscover] = useState(false)
+  const params = useParams<{ timelineId?: string; feedId?: string; entryId?: string }>()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [editFeed, setEditFeed] = useState<{ feed: Feed; mode: 'rename' | 'move' } | null>(null)
   const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
@@ -31,20 +34,39 @@ export default function App() {
   const { settings, set } = useSettings()
 
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds, refetchInterval: 60_000 })
+
+  /* URL → 狀態（對應 Folo useRouteParams） */
+  const showDiscover = location.pathname === '/discover'
+  const selection = useMemo(
+    () => paramsToSelection(params, feedsQuery.data ?? []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [params.timelineId, params.feedId, feedsQuery.data],
+  )
+  const selectedEntryId = params.entryId ? Number.parseInt(params.entryId, 10) : null
+
   const view = getView(selection.view)
   const wideMode = !!view.wideMode || !!view.gridMode
 
   const selectEntry = useCallback((id: number) => {
-    setSelectedEntryId(id)
+    navigate(selectionToPath(paramsToSelection(params, feedsQuery.data ?? []), id))
     api.setState(id, { read: true }).then(() => {
       queryClient.invalidateQueries({ queryKey: ['feeds'] })
     })
-  }, [queryClient])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryClient, navigate, params.timelineId, params.feedId, feedsQuery.data])
 
   const changeSelection = useCallback((sel: Selection) => {
-    setSelection(sel)
-    setSelectedEntryId(null)
-  }, [])
+    navigate(selectionToPath(sel))
+  }, [navigate])
+
+  const closeEntry = useCallback(() => {
+    navigate(selectionToPath(selection))
+  }, [navigate, selection])
+
+  const closeDiscover = useCallback(() => {
+    if (location.key !== 'default') navigate(-1)
+    else navigate('/timeline/articles/all')
+  }, [navigate, location.key])
 
   /* 鍵盤導航註冊 */
   nav.selectedId = selectedEntryId
@@ -59,8 +81,8 @@ export default function App() {
 
       switch (e.key) {
         case 'Escape':
-          setShowDiscover(false)
-          setSelectedEntryId(null)
+          if (showDiscover) closeDiscover()
+          else closeEntry()
           return
         case '?':
           setShowShortcuts((v) => !v)
@@ -133,7 +155,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [queryClient, set, settings.unreadOnly])
+  }, [queryClient, set, settings.unreadOnly, showDiscover, closeDiscover, closeEntry])
 
   const showRightColumn = !wideMode
   const showEntryDetails = showRightColumn && selectedEntryId != null
@@ -151,7 +173,7 @@ export default function App() {
         feeds={feedsQuery.data ?? []}
         selection={selection}
         onSelect={changeSelection}
-        onOpenDiscover={() => setShowDiscover(true)}
+        onOpenDiscover={() => navigate('/discover')}
         width={feedColWidth}
       />
       <Splitter
@@ -162,7 +184,7 @@ export default function App() {
 
       <main className="flex min-w-0 flex-1 bg-background">
         {showDiscover ? (
-          <DiscoverPage feeds={feedsQuery.data ?? []} onClose={() => setShowDiscover(false)} />
+          <DiscoverPage feeds={feedsQuery.data ?? []} onClose={closeDiscover} />
         ) : (
         <div className="flex h-full min-w-0 flex-1">
           {/* 第二欄：entry list */}
@@ -191,7 +213,7 @@ export default function App() {
                 onEnd={() => localStorage.setItem('folo-lite:entryColWidth', String(entryColWidth))}
               />
               <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l border-border bg-background">
-                <EntryContent entryId={selectedEntryId!} onClose={() => setSelectedEntryId(null)} />
+                <EntryContent entryId={selectedEntryId!} onClose={closeEntry} />
               </div>
             </>
           )}
@@ -201,7 +223,7 @@ export default function App() {
 
       {/* 寬模式：覆蓋層閱讀器 */}
       {wideMode && selectedEntryId != null && (
-        <EntryModal entryId={selectedEntryId} onClose={() => setSelectedEntryId(null)} />
+        <EntryModal entryId={selectedEntryId} onClose={closeEntry} />
       )}
 
       {editFeed && (
