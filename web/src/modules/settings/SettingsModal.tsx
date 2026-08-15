@@ -467,7 +467,10 @@ function ToolbarCustomizer() {
   const { getAction } = useEntryActions()
 
   const labelOf = (id: string) =>
-    id === 'readability' ? '易讀性檢視' : getAction(id)?.label ?? id
+    id === 'readability' ? '易讀性檢視'
+      : id === 'zoomIn' ? '放大內文字體'
+      : id === 'zoomOut' ? '縮小內文字體'
+      : getAction(id)?.label ?? id
 
   const move = (list: 'toolbarMain' | 'toolbarMore', index: number, delta: number) => {
     const arr = [...settings[list]]

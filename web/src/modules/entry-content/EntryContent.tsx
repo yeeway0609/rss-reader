@@ -23,7 +23,7 @@ import { cn } from '../../lib/cn'
 
 export function EntryContent({ entryId, onClose }: { entryId: number; onClose: () => void }) {
   const { t } = useTranslation()
-  const { settings } = useSettings()
+  const { settings, set } = useSettings()
   const scrollElRef = useRef<HTMLDivElement>(null)
   const [readabilityOn, setReadabilityOn] = useState(false)
 
@@ -167,6 +167,19 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
             <>
               {/* 工具欄按鈕依 settings.toolbarMain 排序（A1 自訂工具欄） */}
               {settings.toolbarMain.map((id) => {
+                if (id === 'zoomIn' || id === 'zoomOut') {
+                  const delta = id === 'zoomIn' ? 1 : -1
+                  const next = Math.min(24, Math.max(12, settings.contentFontSize + delta))
+                  return (
+                    <ActionButton
+                      key={id}
+                      title={`${id === 'zoomIn' ? '放大' : '縮小'}內文字體（${settings.contentFontSize}px）`}
+                      onClick={() => set('contentFontSize', next)}
+                    >
+                      <span className={cn(id === 'zoomIn' ? 'icon-[mingcute--zoom-in-line]' : 'icon-[mingcute--zoom-out-line]', 'size-4')} />
+                    </ActionButton>
+                  )
+                }
                 if (id === 'readability') {
                   return (
                     <ActionButton

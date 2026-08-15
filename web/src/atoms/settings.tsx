@@ -77,7 +77,7 @@ export const defaultSettings: Settings = {
   reduceMotion: false,
   usePointerCursor: true,
   showUnreadInTitle: true,
-  toolbarMain: ['readability', 'star', 'markUnread', 'openInBrowser'],
+  toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'star', 'markUnread', 'openInBrowser'],
   toolbarMore: ['openInNewTab', 'markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink', 'copyTitle', 'copyEntryId', 'editFeed', 'moveToCategory', 'unfollow'],
 }
 
@@ -150,8 +150,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return fallback
   }
   const raw = { ...defaultSettings, ...query.data }
+  // 既有工具欄設定補上新動作（放大/縮小字體）
+  const toolbarMain = [...(raw.toolbarMain ?? [])]
+  if (!toolbarMain.includes('zoomIn') && !(raw.toolbarMore ?? []).includes('zoomIn')) {
+    toolbarMain.unshift('zoomOut', 'zoomIn')
+  }
   const settings: Settings = {
     ...raw,
+    toolbarMain,
     scrollMarkUnread: normalizePerView(raw.scrollMarkUnread as never, defaultSettings.scrollMarkUnread),
     hoverMarkUnread: normalizePerView(raw.hoverMarkUnread as never, defaultSettings.hoverMarkUnread),
     renderMarkUnread: normalizePerView(raw.renderMarkUnread as never, defaultSettings.renderMarkUnread),
