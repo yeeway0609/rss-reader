@@ -16,7 +16,7 @@
   "command.entry.scroll_down.title": "向下捲動",
   "command.entry.scroll_up.description": "在條目內容中向上捲動。",
   "command.entry.scroll_up.title": "向上捲動",
-  "command.global.quick_add.description": "開啟快速新增面板以訂閱新的 feed或其他內容。",
+  "command.global.quick_add.description": "開啟快速新增面板以訂閱新的 Feed或其他內容。",
   "command.global.quick_add.title": "快速新增",
   "command.global.quick_search.description": "開啟快速搜尋面板。",
   "command.global.quick_search.title": "快速搜尋",

@@ -98,7 +98,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         if (!status.running) {
           clearInterval(poll)
           queryClient.invalidateQueries()
-          toast.success(`已完成更新（${status.done} 個 feed）`)
+          toast.success(`已完成更新（${status.done} 個 Feed）`)
         }
       }, 2000)
     },
@@ -151,8 +151,8 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       { label: t('sidebar.feed_actions.open_feed_in_browser', { which }), onClick: () => window.open(feed.url, '_blank') },
       { label: t('sidebar.feed_actions.open_site_in_browser', { which }), onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
       { type: 'separator' },
-      { label: t('sidebar.feed_actions.copy_feed_url'), onClick: () => copyText(feed.url, 'feed URL') },
-      { label: t('sidebar.feed_actions.copy_feed_id'), onClick: () => copyText(String(feed.id), 'feed ID') },
+      { label: t('sidebar.feed_actions.copy_feed_url'), onClick: () => copyText(feed.url, 'Feed URL') },
+      { label: t('sidebar.feed_actions.copy_feed_id'), onClick: () => copyText(String(feed.id), 'Feed ID') },
   ]
 
   /* 資料夾選單（照 Folo FeedCategory 的 context menu：標已讀/改名/更改視圖/取消分組/全部退訂） */
@@ -179,7 +179,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         label: t('sidebar.feed_column.context_menu.change_to_other_view', { defaultValue: '更改視圖' }),
         children: views.map((v) => ({
           label: t(v.i18nKey, { ns: 'common', defaultValue: v.label }),
-          onClick: () => batch((f) => api.updateFeed(f.id, { group: v.view }), `已將 ${folderFeeds.length} 個 feed 移到「${t(v.i18nKey, { ns: 'common', defaultValue: v.label })}」`),
+          onClick: () => batch((f) => api.updateFeed(f.id, { group: v.view }), `已將 ${folderFeeds.length} 個 Feed 移到「${t(v.i18nKey, { ns: 'common', defaultValue: v.label })}」`),
         })),
       },
       ...(!isAutoGroup ? [{
