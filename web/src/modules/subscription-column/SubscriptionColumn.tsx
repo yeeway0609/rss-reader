@@ -395,19 +395,19 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
       }
     }
     // 排序（C3）：資料夾與訂閱源按字母或未讀數
-    const dir = settings.sidebarSortOrder === 'asc' ? 1 : -1
+    // 固定方向：未讀多到少、名稱 A-Z
     const sortFeeds = (list: Feed[]) =>
       [...list].sort((a, b) =>
-        settings.sidebarSort === 'unread' ? dir * (a.unread - b.unread) : dir * a.title.localeCompare(b.title))
+        settings.sidebarSort === 'unread' ? b.unread - a.unread : a.title.localeCompare(b.title))
     const sortedFolders = new Map(
       [...folders.entries()]
         .map(([name, list]) => [name, sortFeeds(list)] as const)
         .sort((a, b) => settings.sidebarSort === 'unread'
-          ? dir * (a[1].reduce((s, f) => s + f.unread, 0) - b[1].reduce((s, f) => s + f.unread, 0))
-          : dir * a[0].localeCompare(b[0])),
+          ? b[1].reduce((s, f) => s + f.unread, 0) - a[1].reduce((s, f) => s + f.unread, 0)
+          : a[0].localeCompare(b[0])),
     )
     return { folders: sortedFolders, noFolder: sortFeeds(noFolder) }
-  }, [feeds, settings.autoGroup, settings.sidebarSort, settings.sidebarSortOrder])
+  }, [feeds, settings.autoGroup, settings.sidebarSort])
 
   if (feeds.length === 0) {
     return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">這個視圖還沒有訂閱源</div>
