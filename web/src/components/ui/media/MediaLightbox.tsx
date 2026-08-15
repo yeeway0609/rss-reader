@@ -7,11 +7,20 @@ import { nav } from '../../../lib/nav'
 import { motion } from 'motion/react'
 import { CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon } from '../../icons'
 
-export function MediaLightbox({ media, index, title, entryUrl, onIndexChange, onOpenEntry, onClose }: {
+export interface LightboxOrigin {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexChange, onOpenEntry, onClose }: {
   media: MediaItem[]
   index: number
   title?: string
   entryUrl?: string | null
+  /** 點擊來源卡片的位置（FLIP 放大過渡；缺省時退回縮放淡入） */
+  origin?: LightboxOrigin | null
   onIndexChange: (i: number) => void
   onOpenEntry?: () => void
   onClose: () => void
@@ -107,6 +116,17 @@ export function MediaLightbox({ media, index, title, entryUrl, onIndexChange, on
       </div>
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4" onWheel={onWheel}>
+        <motion.div
+          className="flex max-h-full max-w-full items-center justify-center"
+          initial={origin ? {
+            x: origin.x + origin.width / 2 - window.innerWidth / 2,
+            y: origin.y + origin.height / 2 - window.innerHeight / 2,
+            scale: Math.max(0.1, origin.width / (window.innerWidth * 0.7)),
+            opacity: 0.4,
+          } : { scale: 0.92, opacity: 0 }}
+          animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', duration: 0.4, bounce: 0.15 }}
+        >
         {current.type === 'video' ? (
           <video
             key={current.url}
@@ -138,6 +158,7 @@ export function MediaLightbox({ media, index, title, entryUrl, onIndexChange, on
             onPointerDown={onPointerDown}
           />
         )}
+        </motion.div>
         {index > 0 && (
           <NavArrow side="left" onClick={(e) => { e.stopPropagation(); onIndexChange(index - 1) }}>
             <LeftIcon className="size-5" />

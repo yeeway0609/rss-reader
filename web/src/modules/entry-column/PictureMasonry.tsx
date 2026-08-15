@@ -9,7 +9,7 @@ import { cn } from '../../lib/cn'
 import { FeedIcon } from '../feed/feed-icon'
 import { RelativeTime } from '../../components/ui/datetime'
 import { SwipeMedia } from '../../components/ui/media/SwipeMedia'
-import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
+import { MediaLightbox, type LightboxOrigin } from '../../components/ui/media/MediaLightbox'
 import { SadIcon } from '../../components/icons'
 import { useSettings } from '../../atoms/settings'
 import { TitleMarquee } from '../../components/ui/marquee'
@@ -34,7 +34,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [ratios, setRatios] = useState<Map<string, number>>(new Map())
-  const [lightbox, setLightbox] = useState<{ entry: EntrySummary; index: number } | null>(null)
+  const [lightbox, setLightbox] = useState<{ entry: EntrySummary; index: number; origin: LightboxOrigin | null } | null>(null)
   const imageOnly = settings.pictureViewImageOnly
   const masonry = settings.pictureViewMasonry
 
@@ -117,8 +117,10 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
   }, [scrollElement, viewportHeight > 0])
   useEffect(() => () => intersectionObserver?.disconnect(), [intersectionObserver])
 
+  const itemRefs = useRef(new Map<number, HTMLElement>())
   const registerRef = useCallback((entryId: number) => (el: HTMLElement | null) => {
     if (el) {
+      itemRefs.current.set(entryId, el)
       intersectionObserver?.observe(el)
       // 渲染即標已讀：項目實際掛載（虛擬化下＝進入視野附近）才標
       if (onRenderedRef.current && !renderedIds.current.has(entryId)) {
@@ -128,11 +130,19 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
           onRenderedRef.current([entryId])
         }
       }
+    } else {
+      itemRefs.current.delete(entryId)
     }
   }, [intersectionObserver])
 
   const openLightbox = useCallback((entry: EntrySummary, index = 0) => {
-    setLightbox({ entry, index })
+    const el = itemRefs.current.get(entry.id)
+    const rect = el?.getBoundingClientRect()
+    setLightbox({
+      entry,
+      index,
+      origin: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+    })
     onScrolledPastRef.current?.([entry.id])
   }, [])
 
@@ -206,6 +216,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
           index={lightbox.index}
           title={lightbox.entry.title}
           entryUrl={lightbox.entry.url}
+          origin={lightbox.origin}
           onIndexChange={(index) => setLightbox({ ...lightbox, index })}
           onOpenEntry={() => { setLightbox(null); onOpen(lightbox.entry.id) }}
           onClose={() => setLightbox(null)}
