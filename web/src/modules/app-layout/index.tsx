@@ -17,6 +17,7 @@ import { EditFeedModal } from '../subscription-column/feed-management'
 import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
 import { ShortcutsModal } from '../shortcuts/ShortcutsModal'
 import { ConfirmDialogHost } from '../../components/ui/modal/confirm'
+import { MotionConfig } from 'motion/react'
 import type { EntrySummary, Feed } from '../../api'
 
 /* Folo defaults.ts：feedColWidth 256（256–300）、entryColWidth 450 */
@@ -35,6 +36,16 @@ export default function App() {
   const { settings, set } = useSettings()
 
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds, refetchInterval: 60_000 })
+
+  /* 分頁標題未讀數（對應 Folo showDockBadge 的 web 版） */
+  useEffect(() => {
+    if (!settings.showUnreadInTitle) {
+      document.title = 'Folo Lite'
+      return
+    }
+    const unread = (feedsQuery.data ?? []).reduce((s, f) => s + f.unread, 0)
+    document.title = unread > 0 ? `(${unread}) Folo Lite` : 'Folo Lite'
+  }, [feedsQuery.data, settings.showUnreadInTitle])
 
   /* URL → 狀態（對應 Folo useRouteParams） */
   const showDiscover = location.pathname === '/discover'
@@ -169,6 +180,7 @@ export default function App() {
   const showRightColumn = !wideMode
 
   return (
+    <MotionConfig reducedMotion={settings.reduceMotion ? 'always' : 'never'}>
     <EntryActionsContext.Provider
       value={{
         feeds: feedsQuery.data ?? [],
@@ -260,6 +272,7 @@ export default function App() {
       <ConfirmDialogHost />
     </div>
     </EntryActionsContext.Provider>
+    </MotionConfig>
   )
 }
 

@@ -196,3 +196,38 @@ export function setFeedFetchResult(feedId, { error, image } = {}) {
 export function allFeedRows() {
   return db.prepare('SELECT id, url, title, last_fetched_at AS lastFetchedAt FROM feeds').all()
 }
+
+/* ---- 資料管理 ---- */
+export function getDataStats() {
+  const one = (sql) => db.prepare(sql).get()
+  return {
+    feeds: one('SELECT COUNT(*) AS n FROM feeds').n,
+    entries: one('SELECT COUNT(*) AS n FROM entries').n,
+    unread: one('SELECT COUNT(*) AS n FROM entries WHERE read = 0').n,
+    starred: one('SELECT COUNT(*) AS n FROM entries WHERE starred = 1').n,
+    readabilityCached: one('SELECT COUNT(*) AS n FROM entries WHERE readability_content IS NOT NULL').n,
+    dbSizeBytes: one('SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()').n,
+  }
+}
+
+/** 清理 N 天前的已讀文章（星標保留） */
+export function cleanupOldEntries(days) {
+  const cutoff = Date.now() - days * 86400000
+  const result = db.prepare(
+    'DELETE FROM entries WHERE read = 1 AND starred = 0 AND published_at < ?',
+  ).run(cutoff)
+  db.exec('VACUUM')
+  return result.changes
+}
+
+export function clearReadabilityCache() {
+  const result = db.prepare(
+    'UPDATE entries SET readability_content = NULL WHERE readability_content IS NOT NULL',
+  ).run()
+  return result.changes
+}
+
+/** 備份：VACUUM INTO 產生一致的資料庫快照 */
+export function backupDatabase(destPath) {
+  db.prepare('VACUUM INTO ?').run(destPath)
+}

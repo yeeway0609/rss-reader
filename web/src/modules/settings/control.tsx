@@ -7,16 +7,24 @@ export function SettingRow({ label, description, children }: {
   children: ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2">
-      <div className="min-w-0">
-        <div className="text-sm">{label}</div>
-        {description && <div className="mt-0.5 text-xs text-text-tertiary">{description}</div>}
+    <div className="mb-3">
+      <div className="flex items-center justify-between gap-4">
+        <label className="flex items-center gap-1 text-sm font-medium leading-none">{label}</label>
+        <div className="shrink-0">{children}</div>
       </div>
-      <div className="shrink-0">{children}</div>
+      {description && (
+        <small className="mt-1 block w-4/5 text-[13px] font-normal leading-snug text-text-secondary">
+          {description}
+        </small>
+      )}
     </div>
   )
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <div className="mb-1 mt-4 text-xs font-semibold text-text-secondary first:mt-0">{children}</div>
+  return (
+    <div className="relative mb-4 mt-8 shrink-0 text-[13px] font-bold text-text/60 first:mt-0">
+      {children}
+    </div>
+  )
 }

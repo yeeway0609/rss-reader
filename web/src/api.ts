@@ -181,6 +181,21 @@ export const api = {
   deleteFeed: (id: number) =>
     fetch(`/api/feeds/${id}`, { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
 
+  dataStats: () =>
+    fetch('/api/data/stats').then((r) =>
+      json<{ feeds: number; entries: number; unread: number; starred: number; readabilityCached: number; dbSizeBytes: number }>(r)),
+
+  dataCleanup: (days: number) =>
+    fetch('/api/data/cleanup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days }),
+    }).then((r) => json<{ ok: boolean; deleted: number }>(r)),
+
+  dataClearReadability: () =>
+    fetch('/api/data/clear-readability', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r) => json<{ ok: boolean; cleared: number }>(r)),
+
   rsshubNamespace: (ns: string) =>
     fetch(`/api/rsshub/namespace/${ns}`).then(async (r) => {
       const body = await r.json()

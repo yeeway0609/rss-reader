@@ -11,11 +11,20 @@ import { CloseIcon, PaletteIcon, SettingsGearIcon } from '../../components/icons
 import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '../../atoms/settings'
 import { useEntryActions } from '../command/entry-actions'
 import { views as viewsList } from '../../constants/views'
+import { ScrollArea } from '../../components/ui/scroll-area'
+import { Button } from '../../components/ui/button'
+import { confirmDialog } from '../../components/ui/modal/confirm'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { api } from '../../api'
+import { SettingFeedsTab } from './tabs/feeds'
 
 /* label 為 settings ns 的 titles.* key（一般 / 外觀） */
 const TABS = [
-  { key: 'general', labelKey: 'titles.general', icon: <SettingsGearIcon className="size-4" /> },
-  { key: 'appearance', labelKey: 'titles.appearance', icon: <PaletteIcon className="size-4" /> },
+  { key: 'general', labelKey: 'titles.general', icon: <SettingsGearIcon className="shrink-0 text-[19px] text-accent" /> },
+  { key: 'appearance', labelKey: 'titles.appearance', icon: <PaletteIcon className="shrink-0 text-[19px] text-accent" /> },
+  { key: 'feeds', labelKey: 'titles.feeds', icon: <span className="icon-[mingcute--rss-line] shrink-0 text-[19px] text-accent" /> },
+  { key: 'data', labelKey: 'titles.data_control', icon: <span className="icon-[mingcute--storage-line] shrink-0 text-[19px] text-accent" /> },
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
@@ -67,10 +76,13 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             <DialogPrimitive.Close className="absolute right-4 top-4 z-10 flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover">
               <CloseIcon className="size-4" />
             </DialogPrimitive.Close>
-            <div className="shrink-0 px-8 pb-2 pt-6 text-xl font-bold">{t(activeTab.labelKey)}</div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
-              {tab === 'general' ? <GeneralTab /> : <AppearanceTab />}
+            <div className="flex shrink-0 items-center gap-2 px-8 pb-2 pt-6 text-xl font-bold">
+              {activeTab.icon}
+              {t(activeTab.labelKey)}
             </div>
+            <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8">
+              {tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'feeds' ? <SettingFeedsTab /> : <DataTab />}
+            </ScrollArea>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
@@ -119,6 +131,94 @@ function GeneralTab() {
       </SettingRow>
       <SettingRow label="隱藏全部已讀的訂閱源" description="僅在「只顯示未讀」開啟時生效（同 Folo 行為）">
         <Switch checked={settings.hideAllReadSubscriptions} onChange={(v) => set('hideAllReadSubscriptions', v)} />
+      </SettingRow>
+    </div>
+  )
+}
+
+/* 資料管理（對應 Folo data-control tab，依本專案 SQLite 調整） */
+function DataTab() {
+  const queryClient = useQueryClient()
+  const statsQuery = useQuery({ queryKey: ['data-stats'], queryFn: api.dataStats })
+  const [cleanupDays, setCleanupDays] = useState('90')
+  const stats = statsQuery.data
+
+  const fmtBytes = (n: number) => {
+    if (n > 1024 * 1024 * 1024) return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
+    if (n > 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
+    return `${Math.round(n / 1024)} KB`
+  }
+
+  const cleanup = useMutation({
+    mutationFn: () => api.dataCleanup(Number(cleanupDays)),
+    onSuccess: (r) => {
+      queryClient.invalidateQueries()
+      toast.success(`已清理 ${r.deleted} 篇舊文章`)
+    },
+  })
+  const clearReadability = useMutation({
+    mutationFn: api.dataClearReadability,
+    onSuccess: (r) => {
+      queryClient.invalidateQueries({ queryKey: ['data-stats'] })
+      toast.success(`已清除 ${r.cleared} 篇全文快取`)
+    },
+  })
+
+  return (
+    <div>
+      <SectionTitle>統計</SectionTitle>
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          ['Feed', stats?.feeds],
+          ['文章', stats?.entries],
+          ['未讀', stats?.unread],
+          ['收藏', stats?.starred],
+          ['全文快取', stats?.readabilityCached],
+          ['資料庫大小', stats ? fmtBytes(stats.dbSizeBytes) : undefined],
+        ].map(([label, value]) => (
+          <div key={label as string} className="rounded-lg border border-border p-3">
+            <div className="text-xs text-text-secondary">{label}</div>
+            <div className="mt-1 text-lg font-bold tabular-nums">{value ?? '…'}</div>
+          </div>
+        ))}
+      </div>
+
+      <SectionTitle>備份與匯出</SectionTitle>
+      <SettingRow label="下載資料庫備份" description="完整快照（訂閱＋文章＋已讀狀態＋設定），可直接放回 data/ 還原">
+        <Button variant="outline" onClick={() => window.open('/api/data/backup', '_blank')}>下載 .db</Button>
+      </SettingRow>
+      <SettingRow label="匯出 OPML" description="僅訂閱清單（換閱讀器用，不含已讀狀態）">
+        <Button variant="outline" onClick={() => window.open('/api/export-opml', '_blank')}>匯出</Button>
+      </SettingRow>
+
+      <SectionTitle>清理</SectionTitle>
+      <SettingRow label="清理舊文章" description="刪除超過指定天數的已讀文章（收藏保留），並壓縮資料庫">
+        <div className="flex items-center gap-2">
+          <Select
+            value={cleanupDays}
+            options={['30', '90', '180', '365'].map((d) => ({ value: d, label: `${d} 天前` }))}
+            onChange={setCleanupDays}
+          />
+          <Button
+            variant="outline"
+            isLoading={cleanup.isPending}
+            onClick={async () => {
+              if (await confirmDialog({
+                title: '清理舊文章',
+                description: `將刪除 ${cleanupDays} 天前的已讀文章（收藏保留），此操作無法復原。`,
+                confirmText: '清理',
+                danger: true,
+              })) cleanup.mutate()
+            }}
+          >
+            清理
+          </Button>
+        </div>
+      </SettingRow>
+      <SettingRow label="清除全文快取" description="釋放 Readability 抓取的原文全文空間（可隨時重新抓取）">
+        <Button variant="outline" isLoading={clearReadability.isPending} onClick={() => clearReadability.mutate()}>
+          清除
+        </Button>
       </SettingRow>
     </div>
   )
@@ -309,6 +409,19 @@ function AppearanceTab() {
           ]}
           onChange={(v) => set('readerFontFamily', v)}
         />
+      </SettingRow>
+
+      <SectionTitle>介面與視窗</SectionTitle>
+      <SettingRow label="減少動態" description="停用過渡與彈性動畫（無障礙）">
+        <Switch checked={settings.reduceMotion} onChange={(v) => set('reduceMotion', v)} />
+      </SettingRow>
+      <SettingRow label="指標游標" description="互動元素使用手型游標；關閉為系統箭頭風格">
+        <Switch checked={settings.usePointerCursor} onChange={(v) => set('usePointerCursor', v)} />
+      </SettingRow>
+
+      <SectionTitle>系統整合</SectionTitle>
+      <SettingRow label="分頁標題顯示未讀數" description="瀏覽器分頁標題顯示（N）Folo Lite">
+        <Switch checked={settings.showUnreadInTitle} onChange={(v) => set('showUnreadInTitle', v)} />
       </SettingRow>
 
       <SectionTitle>程式碼高亮</SectionTitle>

@@ -177,3 +177,16 @@ body {
     0 2px 8px color-mix(in srgb, var(--accent, #ff5c00) 4%, transparent),
     0 1px 3px rgba(0, 0, 0, 0.03);
 }
+
+/* 減少動態（appearance.reduceMotion） */
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* 指標游標關閉時改系統箭頭（appearance.usePointerCursor） */
+[data-cursor="default"] :is(button, [role="button"], a, select) {
+  cursor: default;
+}

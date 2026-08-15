@@ -6,10 +6,13 @@ import { fileURLToPath } from 'node:url'
 import {
   listFeeds, queryEntries, getEntry, setEntryState, markAllRead,
   getSettings, saveSettings, getFeed, getFeedByUrl, upsertFeed, updateFeed, deleteFeed, markReadBatch,
+  getDataStats, cleanupOldEntries, clearReadabilityCache, backupDatabase,
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
 import { importOpml } from './opml.js'
+import { tmpdir } from 'node:os'
+import { createReadStream, unlink } from 'node:fs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = Fastify({ logger: { level: 'warn' } })
@@ -47,6 +50,27 @@ app.post('/api/mark-all-read', (req) => {
   const { group, folder, feedId, feedIds } = req.body ?? {}
   const result = markAllRead({ group, folder, feedId, feedIds })
   return { ok: true, changed: result.changes }
+})
+
+/* ---- 資料管理 ---- */
+app.get('/api/data/stats', () => getDataStats())
+
+app.post('/api/data/cleanup', (req, reply) => {
+  const days = Number(req.body?.days)
+  if (!Number.isInteger(days) || days < 1) return reply.code(400).send({ error: 'days 需為正整數' })
+  return { ok: true, deleted: cleanupOldEntries(days) }
+})
+
+app.post('/api/data/clear-readability', () => ({ ok: true, cleared: clearReadabilityCache() }))
+
+app.get('/api/data/backup', (_req, reply) => {
+  const dest = join(tmpdir(), `folo-lite-backup-${Date.now()}.db`)
+  backupDatabase(dest)
+  reply.header('Content-Type', 'application/octet-stream')
+  reply.header('Content-Disposition', `attachment; filename="folo-lite-${new Date().toISOString().slice(0, 10)}.db"`)
+  const stream = createReadStream(dest)
+  stream.on('close', () => unlink(dest, () => {}))
+  return reply.send(stream)
 })
 
 /* ---- OPML 匯出 ---- */
