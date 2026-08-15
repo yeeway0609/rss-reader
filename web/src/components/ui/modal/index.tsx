@@ -1,8 +1,17 @@
 // 對應 Folo ui/modal：Radix Dialog（進出場動畫見 index.css 的 dialog-* keyframes）
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { cn } from '../../../lib/cn'
+import { nav } from '../../../lib/nav'
 import { CloseIcon } from '../../icons'
+
+/** modal 開啟期間掛起全域清單快速鍵（Esc/←→ 等交給 Radix） */
+export function useOverlayFlag() {
+  useEffect(() => {
+    nav.overlayCount++
+    return () => { nav.overlayCount-- }
+  }, [])
+}
 
 export function Modal({ title, onClose, children, wide }: {
   title: string
@@ -10,6 +19,7 @@ export function Modal({ title, onClose, children, wide }: {
   children: ReactNode
   wide?: boolean
 }) {
+  useOverlayFlag()
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
@@ -40,6 +50,7 @@ export function DialogShell({ onClose, children, contentClassName }: {
   children: ReactNode
   contentClassName?: string
 }) {
+  useOverlayFlag()
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>

@@ -47,9 +47,27 @@ app.post('/api/entries/:id/state', (req) => {
 })
 
 app.post('/api/mark-all-read', (req) => {
-  const { group, folder, feedId, feedIds } = req.body ?? {}
-  const result = markAllRead({ group, folder, feedId, feedIds })
+  const { group, folder, feedId, feedIds, starred } = req.body ?? {}
+  const result = markAllRead({ group, folder, feedId, feedIds, starred: !!starred })
   return { ok: true, changed: result.changes }
+})
+
+/* ---- 圖片代理 ----
+ * IG/FB CDN（Threads 頭貼與貼圖）回應帶 Cross-Origin-Resource-Policy: same-origin，
+ * 瀏覽器拒絕跨站嵌入，必須由後端轉一手變成同源。白名單限定網域，避免變成 SSRF 開放代理 */
+const IMG_PROXY_ALLOW = /^https:\/\/[^/]+\.(cdninstagram\.com|fbcdn\.net)\//
+app.get('/api/img', async (req, reply) => {
+  const url = String(req.query.url ?? '')
+  if (!IMG_PROXY_ALLOW.test(url)) return reply.code(400).send({ error: '不支援的圖片來源' })
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    if (!res.ok) return reply.code(res.status).send()
+    reply.header('Content-Type', res.headers.get('content-type') ?? 'image/jpeg')
+    reply.header('Cache-Control', 'public, max-age=21600')
+    return reply.send(Buffer.from(await res.arrayBuffer()))
+  } catch (err) {
+    return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
+  }
 })
 
 /* ---- 資料管理 ---- */
@@ -102,10 +120,17 @@ app.get('/api/export-opml', (_req, reply) => {
   return xml
 })
 
-app.post('/api/refresh', (req) => {
+app.post('/api/refresh', (req, reply) => {
   const { feedId } = req.body ?? {}
+  if (feedId) {
+    // 單一 feed 直接抓，不走全域 refresh（否則背景排程執行中會被 running 旗標默默丟棄）
+    const feed = getFeed(Number(feedId))
+    if (!feed) return reply.code(404).send({ error: 'not found' })
+    fetchFeed(feed).catch((err) => app.log.error(err))
+    return { ok: true }
+  }
   // 背景執行，前端輪詢 /api/refresh/status 看進度
-  refreshFeeds({ feedId }).catch((err) => app.log.error(err))
+  refreshFeeds({}).catch((err) => app.log.error(err))
   return { ok: true }
 })
 

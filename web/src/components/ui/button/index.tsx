@@ -15,14 +15,14 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
   children: ReactNode
 }
 
-export function Button({ variant = 'primary', isLoading, disabled, className, children, onClick, type, title }: Props) {
+export function Button({ variant = 'primary', isLoading, disabled, className, children, type, ...rest }: Props) {
   return (
     <motion.button
       whileTap={{ scale: 0.95 }}
       type={type ?? 'button'}
-      title={title}
       disabled={disabled || isLoading}
-      onClick={onClick}
+      // 其餘原生屬性（form、aria-*、autoFocus、onMouseDown…）全數透傳
+      {...(rest as object)}
       className={cn(
         'inline-flex select-none items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium',
         'outline-none transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50',

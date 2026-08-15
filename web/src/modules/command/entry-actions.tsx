@@ -155,7 +155,7 @@ export function useEntryActions() {
     },
     {
       id: 'moveToCategory',
-      label: t('sidebar.feed_column.context_menu.move_to_category', { defaultValue: '移動到類別' }),
+      label: t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' }),
       icon: 'icon-[mingcute--folder-transfer-line]',
       run: (entry) => {
         const feed = findFeed(entry)
@@ -197,7 +197,7 @@ export function useEntryActions() {
         toast.success(msg)
       })
     return {
-      label: t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到類別' }),
+      label: t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' }),
       children: [
         ...categories.map((category): MenuItem => ({
           label: category,
@@ -208,7 +208,7 @@ export function useEntryActions() {
         })),
         ...(categories.length ? [{ type: 'separator' } as MenuItem] : []),
         {
-          label: t('sidebar.feed_column.context_menu.create_category', { defaultValue: '新增分類' }),
+          label: t('sidebar.feed_column.context_menu.create_category', { defaultValue: '新增資料夾' }),
           icon: 'icon-[mingcute--add-line]',
           onClick: () => ctx.openEditFeed(feed, 'move'),
         },

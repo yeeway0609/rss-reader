@@ -102,11 +102,12 @@ export function getReadabilityContent(id) {
 }
 
 export function upsertFeed({ url, title, htmlUrl, group, folder }) {
+  // 已存在的 feed 只更新標題/網站連結，保留使用者現有的分組與資料夾
+  // （否則重複訂閱或重新匯入 OPML 會把 feed 默默搬走、資料夾被清空）
   db.prepare(`
     INSERT INTO feeds (url, title, html_url, group_name, folder)
     VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(url) DO UPDATE SET title = excluded.title, html_url = excluded.html_url,
-      group_name = excluded.group_name, folder = excluded.folder
+    ON CONFLICT(url) DO UPDATE SET title = excluded.title, html_url = excluded.html_url
   `).run(url, title, htmlUrl ?? null, group, folder ?? null)
 }
 
@@ -124,11 +125,11 @@ export function listFeeds() {
 
 export function insertEntry(e) {
   return db.prepare(`
-    INSERT INTO entries (feed_id, guid, title, url, author, content, snippet, image, published_at, media)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO entries (feed_id, guid, title, url, author, content, snippet, image, published_at, media, read)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(feed_id, guid) DO NOTHING
   `).run(e.feedId, e.guid, e.title, e.url, e.author, e.content, e.snippet, e.image, e.publishedAt,
-    e.media?.length ? JSON.stringify(e.media) : null)
+    e.media?.length ? JSON.stringify(e.media) : null, e.read ? 1 : 0)
 }
 
 export function queryEntries({ group, folder, feedId, feedIds, unread, starred, before, beforeId, limit, withContent }) {
@@ -136,7 +137,11 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
   const params = []
   if (feedId) { where.push('e.feed_id = ?'); params.push(feedId) }
   else if (feedIds?.length) { where.push(`e.feed_id IN (${feedIds.map(() => '?').join(',')})`); params.push(...feedIds) }
-  else if (folder) { where.push('f.folder = ?'); params.push(folder) }
+  else if (folder) {
+    // folder 一定要和 group 一起過濾：不同視圖可以有同名資料夾
+    where.push('f.folder = ?'); params.push(folder)
+    if (group) { where.push('f.group_name = ?'); params.push(group) }
+  }
   else if (group) { where.push('f.group_name = ?'); params.push(group) }
   if (unread) where.push('e.read = 0')
   if (starred) where.push('e.starred = 1')
@@ -173,18 +178,22 @@ export function setEntryState(id, { read, starred }) {
   if (starred !== undefined) db.prepare('UPDATE entries SET starred = ? WHERE id = ?').run(starred ? 1 : 0, id)
 }
 
-export function markAllRead({ group, folder, feedId, feedIds }) {
-  if (feedId) return db.prepare('UPDATE entries SET read = 1 WHERE feed_id = ? AND read = 0').run(feedId)
+export function markAllRead({ group, folder, feedId, feedIds, starred }) {
+  // starred：收藏視圖的「全部已讀」只該標記收藏的文章
+  const starCond = starred ? ' AND starred = 1' : ''
+  if (feedId) return db.prepare(`UPDATE entries SET read = 1 WHERE feed_id = ? AND read = 0${starCond}`).run(feedId)
   if (feedIds?.length) return db.prepare(
-    `UPDATE entries SET read = 1 WHERE read = 0 AND feed_id IN (${feedIds.map(() => '?').join(',')})`,
+    `UPDATE entries SET read = 1 WHERE read = 0${starCond} AND feed_id IN (${feedIds.map(() => '?').join(',')})`,
   ).run(...feedIds)
   if (folder) return db.prepare(`
-    UPDATE entries SET read = 1 WHERE read = 0 AND feed_id IN (SELECT id FROM feeds WHERE folder = ?)
-  `).run(folder)
+    UPDATE entries SET read = 1 WHERE read = 0${starCond} AND feed_id IN (
+      SELECT id FROM feeds WHERE folder = ?${group ? ' AND group_name = ?' : ''}
+    )
+  `).run(...(group ? [folder, group] : [folder]))
   if (group) return db.prepare(`
-    UPDATE entries SET read = 1 WHERE read = 0 AND feed_id IN (SELECT id FROM feeds WHERE group_name = ?)
+    UPDATE entries SET read = 1 WHERE read = 0${starCond} AND feed_id IN (SELECT id FROM feeds WHERE group_name = ?)
   `).run(group)
-  return db.prepare('UPDATE entries SET read = 1 WHERE read = 0').run()
+  return db.prepare(`UPDATE entries SET read = 1 WHERE read = 0${starCond}`).run()
 }
 
 export function setFeedFetchResult(feedId, { error, image } = {}) {

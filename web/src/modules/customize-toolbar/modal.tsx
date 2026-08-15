@@ -114,7 +114,7 @@ function DroppableContainer({ id, children }: { id: string; children: ReactNode 
 
 function CustomizeToolbarContent() {
   const { t } = useTranslation('settings')
-  const { settings, set } = useSettings()
+  const { settings, set, setMany } = useSettings()
   const actionOrder = { main: settings.toolbarMain, more: settings.toolbarMore }
 
   const sensors = useSensors(
@@ -131,7 +131,8 @@ function CustomizeToolbarContent() {
     const isCrossContainer = isActiveInMain !== isOverInMain
 
     if (isCrossContainer) {
-      // 跨容器搬移
+      // 跨容器搬移：兩個列表一次原子寫入（拆成兩次 set 會產生
+      // 「項目兩邊都不在」的中間狀態 PUT，亂序時項目會憑空消失）
       const source = isActiveInMain ? 'main' : 'more'
       const target = isActiveInMain ? 'more' : 'main'
       const sourceKey = source === 'main' ? 'toolbarMain' : 'toolbarMore'
@@ -139,8 +140,10 @@ function CustomizeToolbarContent() {
       const targetList = actionOrder[target]
       const newIndexOfOver = targetList.indexOf(overId)
       const insertAt = newIndexOfOver === -1 ? targetList.length : newIndexOfOver
-      set(sourceKey, actionOrder[source].filter((item) => item !== activeId))
-      set(targetKey, [...targetList.slice(0, insertAt), activeId, ...targetList.slice(insertAt)])
+      setMany({
+        [sourceKey]: actionOrder[source].filter((item) => item !== activeId),
+        [targetKey]: [...targetList.slice(0, insertAt), activeId, ...targetList.slice(insertAt)],
+      })
       return
     }
     // 同容器內排序
@@ -150,11 +153,10 @@ function CustomizeToolbarContent() {
     const newIndex = items.indexOf(overId)
     if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return
     set(list === 'main' ? 'toolbarMain' : 'toolbarMore', arrayMove(items, oldIndex, newIndex))
-  }, [actionOrder.main, actionOrder.more, set])
+  }, [actionOrder.main, actionOrder.more, set, setMany])
 
   const resetActionOrder = () => {
-    set('toolbarMain', defaultSettings.toolbarMain)
-    set('toolbarMore', defaultSettings.toolbarMore)
+    setMany({ toolbarMain: defaultSettings.toolbarMain, toolbarMore: defaultSettings.toolbarMore })
   }
 
   return (

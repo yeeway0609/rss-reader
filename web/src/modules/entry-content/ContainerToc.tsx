@@ -94,7 +94,7 @@ function useTocItems(markdownElement: HTMLElement | null) {
 }
 
 /* ---- useScrollTracking（Folo hooks.tsx，追蹤目前標題與該段進度） ---- */
-function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | null) {
+function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | null, contentEl: HTMLElement | null) {
   const [currentScrollRange, setCurrentScrollRange] = useState<[number, number]>([-1, 0])
   const headingTopsRef = useRef<number[]>([])
   const [headingTopsVersion, setHeadingTopsVersion] = useState(0)
@@ -106,9 +106,16 @@ function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | null) {
       setHeadingTopsVersion((v) => v + 1)
       return
     }
-    headingTopsRef.current = toc.map(({ $heading }) => elementTopIn($heading, scrollElement))
-    setHeadingTopsVersion((v) => v + 1)
-  }, [toc, scrollElement])
+    const measure = () => {
+      headingTopsRef.current = toc.map(({ $heading }) => elementTopIn($heading, scrollElement))
+      setHeadingTopsVersion((v) => v + 1)
+    }
+    measure()
+    // 圖片載入、程式碼高亮替換、調整字級/內文寬度都會位移標題，內容尺寸一變就重新量測
+    const ro = contentEl ? new ResizeObserver(measure) : null
+    if (contentEl) ro!.observe(contentEl)
+    return () => ro?.disconnect()
+  }, [toc, scrollElement, contentEl])
 
   useEffect(() => {
     if (!scrollElement || toc.length === 0) return
@@ -200,7 +207,7 @@ function Toc({ contentEl, scrollEl, className }: {
   className?: string
 }) {
   const { toc, rootDepth } = useTocItems(contentEl)
-  const { currentScrollRange, handleScrollTo } = useScrollTracking(toc, scrollEl)
+  const { currentScrollRange, handleScrollTo } = useScrollTracking(toc, scrollEl, contentEl)
   const [hoverShow, setHoverShow] = useState(false)
 
   if (toc.length === 0) return null

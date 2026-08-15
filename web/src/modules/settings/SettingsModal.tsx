@@ -11,6 +11,7 @@ import { CloseIcon, PaletteIcon, SettingsGearIcon } from '../../components/icons
 import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '../../atoms/settings'
 import { views as viewsList } from '../../constants/views'
 import { CustomizeToolbarModal } from '../customize-toolbar/modal'
+import { useOverlayFlag } from '../../components/ui/modal'
 import { ScrollArea } from '../../components/ui/scroll-area'
 import { Button } from '../../components/ui/button'
 import { confirmDialog } from '../../components/ui/modal/confirm'
@@ -30,6 +31,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key']
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
+  useOverlayFlag()
   const { t } = useTranslation('settings')
   const [tab, setTab] = useState<TabKey>('general')
   const activeTab = TABS.find((x) => x.key === tab)!

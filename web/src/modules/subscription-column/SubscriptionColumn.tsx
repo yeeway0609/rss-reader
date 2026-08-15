@@ -42,13 +42,14 @@ const SwipeWrapper: FC<{ active: ViewName; width: number; children: React.JSX.El
         if (prevOrderIndex < orderIndex) setDirection('right')
         else setDirection('left')
       }
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setCurrentAnimatedActive(viewIndex)
       }, 0)
       if (prevOrderIndexRef.current !== -1) {
         setIsReady(true)
       }
       prevOrderIndexRef.current = orderIndex
+      return () => clearTimeout(timer)
     }, [orderIndex, viewIndex])
 
     return (
@@ -111,7 +112,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
   }
 
   /* 照 Folo useFeedActions 的 feed 選單（選項/順序/樣式一致；列表功能為雲端限定故略過）：
-   * 全部標記為已讀 ／ --- ／ 編輯 (E)、取消跟隨 (⌘⌫) ／ --- ／ 移動到類別 ▸ ／ --- ／
+   * 全部標記為已讀 ／ --- ／ 編輯 (E)、取消跟隨 (⌘⌫) ／ --- ／ 移動到資料夾 ▸ ／ --- ／
    * 在新分頁開啟 Feed、在新分頁開啟網站、複製 Feed ID (⌘⇧C) */
   const buildFeedMenu = (feed: Feed): MenuItem[] => {
     const whichTab = t('words.newTab', { ns: 'common', defaultValue: '新分頁' })
@@ -151,9 +152,14 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
   const buildFolderMenu = (folderName: string, folderFeeds: Feed[]): MenuItem[] => {
     const isAutoGroup = !folderFeeds.some((f) => f.folder === folderName)
     const batch = async (fn: (f: Feed) => Promise<unknown>, done: string) => {
-      await Promise.all(folderFeeds.map(fn))
-      queryClient.invalidateQueries()
-      toast.success(done)
+      try {
+        await Promise.all(folderFeeds.map(fn))
+        toast.success(done)
+      } catch (err) {
+        toast.error(`批次操作部分失敗：${String((err as Error).message ?? err)}`)
+      } finally {
+        queryClient.invalidateQueries() // 部分成功也要刷新，讓 UI 反映實際狀態
+      }
     }
     return [
       {
@@ -162,7 +168,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
           .then(() => queryClient.invalidateQueries()),
       },
       ...(!isAutoGroup ? [{
-        label: t('sidebar.feed_column.context_menu.rename_category', { defaultValue: '重新命名分類' }),
+        label: t('sidebar.feed_column.context_menu.rename_category', { defaultValue: '重新命名資料夾' }),
         onClick: () => setRenameFolder({ name: folderName, feeds: folderFeeds }),
       } as MenuItem] : []),
       {
@@ -191,7 +197,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         danger: true,
         onClick: async () => {
           if (await confirmDialog({
-            title: t('sidebar.category_unsubscribe_dialog.title', { defaultValue: '取消跟隨分類' }),
+            title: t('sidebar.category_unsubscribe_dialog.title', { defaultValue: '取消跟隨資料夾' }),
             description: t('sidebar.category_unsubscribe_dialog.description', { category: folderName, count: folderFeeds.length, defaultValue: `此操作將取消跟隨「${folderName}」中的 ${folderFeeds.length} 個來源，且無法復原。` }),
             confirmText: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消跟隨 ${folderFeeds.length} 個來源` }),
             cancelText: t('sidebar.category_unsubscribe_dialog.cancel'),
@@ -523,12 +529,12 @@ function RenameFolderModal({ folder, onClose }: {
     },
     onSuccess: () => {
       queryClient.invalidateQueries()
-      toast.success('分類已重新命名')
+      toast.success('資料夾已重新命名')
       onClose()
     },
   })
   return (
-    <Modal title="重新命名分類" onClose={onClose}>
+    <Modal title="重新命名資料夾" onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (value.trim()) save.mutate() }}>
         <Input autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
         <Button type="submit" isLoading={save.isPending} disabled={!value.trim()} className="w-full">

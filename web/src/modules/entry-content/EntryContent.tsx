@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
-import { api } from '../../api'
+import { api, proxyContentImages } from '../../api'
 import { nav } from '../../lib/nav'
 import { useSettings } from '../../atoms/settings'
 import { FeedIcon } from '../feed/feed-icon'
@@ -76,9 +76,11 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
       localStorage.setItem('folo-lite:contentWidth', String(latest))
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }
   const resetWidth = () => {
     setContentWidth(0)
@@ -93,9 +95,11 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
   useEffect(() => setReadabilityOn(false), [entryId])
 
   const entry = entryQuery.data
-  const displayContent = readabilityOn && readabilityQuery.data
+  const rawContent = readabilityOn && readabilityQuery.data
     ? readabilityQuery.data.content
     : entry?.content
+  // IG/FB CDN 圖片（CORP 擋跨站嵌入）換成 /api/img 同源代理
+  const displayContent = rawContent ? proxyContentImages(rawContent) : rawContent
 
   /* 程式碼高亮（shiki，A6）：lang 缺失時用 flourite 猜測（guessCodeLanguage） */
   const contentElRef = useRef<HTMLDivElement | null>(null)
@@ -363,8 +367,9 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
               )}
               {displayContent ? (
                 <div
-                  // key 含 readability 狀態：切換全文時重掛，讓 TOC 重新掃描標題
-                  key={readabilityOn && readabilityQuery.data ? 'readability' : 'raw'}
+                  // key 含 readability 狀態與程式碼主題：切換時重掛，讓 TOC 重掃、shiki 重新上色
+                  // （shiki 高亮後的區塊標了 data-highlighted 不會重跑，換主題需要重建 DOM）
+                  key={`${readabilityOn && readabilityQuery.data ? 'readability' : 'raw'}-${settings.codeHighlightThemeLight}-${settings.codeHighlightThemeDark}`}
                   ref={attachContentEl}
                   className="prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg prose-headings:scroll-mt-24"
                   style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
@@ -390,24 +395,24 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
 
       {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}
 
-      {imageZoom && entry && (
-        <MediaLightbox
-          media={(() => {
-            const photos = entry.media.filter((m) => m.type === 'photo')
-            return photos.some((m) => m.url === imageZoom)
-              ? photos
-              : [{ url: imageZoom, type: 'photo' as const }, ...photos]
-          })()}
-          index={Math.max(0, entry.media.filter((m) => m.type === 'photo').findIndex((m) => m.url === imageZoom))}
-          title={entry.title}
-          entryUrl={entry.url}
-          onIndexChange={(i) => {
-            const photos = entry.media.filter((m) => m.type === 'photo')
-            if (photos[i]) setImageZoom(photos[i].url)
-          }}
-          onClose={() => setImageZoom(null)}
-        />
-      )}
+      {imageZoom && entry && (() => {
+        // media / index / onIndexChange 必須用同一份清單，否則點到不在 entry.media 裡的內文圖時
+        // （清單多墊了一張）換頁索引會對不上、跳過第一張
+        const photos = entry.media.filter((m) => m.type === 'photo')
+        const list = photos.some((m) => m.url === imageZoom)
+          ? photos
+          : [{ url: imageZoom, type: 'photo' as const }, ...photos]
+        return (
+          <MediaLightbox
+            media={list}
+            index={Math.max(0, list.findIndex((m) => m.url === imageZoom))}
+            title={entry.title}
+            entryUrl={entry.url}
+            onIndexChange={(i) => { if (list[i]) setImageZoom(list[i].url) }}
+            onClose={() => setImageZoom(null)}
+          />
+        )
+      })()}
     </div>
   )
 }

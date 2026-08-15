@@ -60,10 +60,36 @@ function parseMedia(raw: unknown): MediaItem[] {
   try { return JSON.parse(raw) as MediaItem[] } catch { return [] }
 }
 
-const normalizeEntry = <T extends { media: unknown }>(e: T) => ({ ...e, media: parseMedia(e.media) })
+/* IG/FB CDN 的圖帶 CORP: same-origin，瀏覽器拒絕跨站嵌入 → 走後端 /api/img 同源代理。
+ * 影片不代理（後端會整檔緩衝進記憶體，且不支援 range） */
+const CORP_BLOCKED = /^https:\/\/[^/]+\.(cdninstagram\.com|fbcdn\.net)\//
+export function proxyImage(url: string): string
+export function proxyImage(url: string | null | undefined): string | null
+export function proxyImage(url: string | null | undefined): string | null {
+  if (!url) return null
+  return CORP_BLOCKED.test(url) ? `/api/img?url=${encodeURIComponent(url)}` : url
+}
+
+/** 內文 HTML 裡的 <img src> 也要換成代理網址（閱讀面板用） */
+export function proxyContentImages(html: string): string {
+  return html.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/gi, (_m, pre, src, post) =>
+    `${pre}${CORP_BLOCKED.test(src) ? `/api/img?url=${encodeURIComponent(src)}` : src}${post}`)
+}
+
+const normalizeEntry = <T extends { media: unknown; image: string | null; feedImage: string | null }>(e: T) => ({
+  ...e,
+  media: parseMedia(e.media).map((m) => ({
+    ...m,
+    url: m.type === 'photo' ? proxyImage(m.url) : m.url,
+    previewImageUrl: m.previewImageUrl ? proxyImage(m.previewImageUrl) : m.previewImageUrl,
+  })),
+  image: proxyImage(e.image),
+  feedImage: proxyImage(e.feedImage),
+})
 
 export const api = {
-  feeds: () => fetch('/api/feeds').then((r) => json<Feed[]>(r)),
+  feeds: () => fetch('/api/feeds').then((r) => json<Feed[]>(r))
+    .then((list) => list.map((f) => ({ ...f, image: proxyImage(f.image) }))),
 
   entries: (
     sel: Selection,
@@ -73,7 +99,7 @@ export const api = {
     const params = new URLSearchParams()
     if (sel.feedId) params.set('feedId', String(sel.feedId))
     else if (sel.feedIds?.length) params.set('feedIds', sel.feedIds.join(','))
-    else if (sel.folder) params.set('folder', sel.folder)
+    else if (sel.folder) { params.set('folder', sel.folder); params.set('group', sel.view) }
     else params.set('group', sel.view)
     if (sel.starred) params.set('starred', '1')
     if (opts.unreadOnly) params.set('unread', '1')
@@ -109,6 +135,8 @@ export const api = {
         folder: sel.folder,
         feedId: sel.feedId,
         feedIds: sel.feedIds,
+        // 收藏視圖的「全部已讀」只標記收藏的文章
+        starred: sel.starred || undefined,
       }),
     }).then((r) => json<{ ok: boolean; changed: number }>(r)),
 

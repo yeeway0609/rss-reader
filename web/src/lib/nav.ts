@@ -9,5 +9,8 @@ export const nav = {
   setView: (_view: ViewName) => {},
   readerEl: null as HTMLElement | null,
   listEl: null as HTMLElement | null,
-  overlayOpen: false, // lightbox / modal 開啟時暫停清單快速鍵
+  overlayCount: 0, // 目前開啟的 lightbox / modal 數（巢狀時用計數，避免互相清掉旗標）
+  get overlayOpen() { // lightbox / modal 開啟時暫停清單快速鍵
+    return this.overlayCount > 0
+  },
 }

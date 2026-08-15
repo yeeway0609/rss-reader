@@ -110,8 +110,13 @@ export async function fetchFeed(feed) {
   try {
     const parsed = await parser.parseURL(resolveUrl(feed.url))
     let added = 0
+    // 非首次抓取時，超過 7 天的舊文以「已讀」寫入：
+    // 否則資料清理刪掉的舊文（feed 裡還列著）下次抓取會復活成未讀
+    const staleCutoff = Date.now() - 7 * 86400000
     for (const item of parsed.items ?? []) {
-      const result = insertEntry(toEntry(feed.id, item))
+      const entry = toEntry(feed.id, item)
+      if (feed.lastFetchedAt && entry.publishedAt < staleCutoff) entry.read = true
+      const result = insertEntry(entry)
       if (result.changes > 0) added++
     }
     // 頻道圖（社群 feed 的用戶頭貼）；fbcdn 網址會過期，每次抓取都更新

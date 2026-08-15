@@ -58,7 +58,8 @@ export function paramsToSelection(
   const seg = params.feedId ?? 'all'
   if (seg === FEED_COLLECTION_LIST) return { view, starred: true }
   if (seg.startsWith(ROUTE_FEED_IN_FOLDER)) {
-    const folder = decodeURIComponent(seg.slice(ROUTE_FEED_IN_FOLDER.length))
+    // useParams 已經解碼過，不能再 decodeURIComponent（名稱含 % 會 URIError 白屏、含合法轉義會解錯）
+    const folder = seg.slice(ROUTE_FEED_IN_FOLDER.length)
     const viewFeeds = feeds.filter((f) => f.group === view)
     const isRealFolder = viewFeeds.some((f) => f.folder === folder)
     if (isRealFolder) return { view, folder }

@@ -126,11 +126,13 @@ export function initTheme() {
 interface SettingsContextValue {
   settings: Settings
   set: <K extends keyof Settings>(key: K, value: Settings[K]) => void
+  setMany: (partial: Partial<Settings>) => void
 }
 
 const SettingsContext = createContext<SettingsContextValue>({
   settings: defaultSettings,
   set: () => {},
+  setMany: () => {},
 })
 
 export const useSettings = () => useContext(SettingsContext)
@@ -166,15 +168,21 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     renderMarkUnread: normalizePerView(raw.renderMarkUnread as never, defaultSettings.renderMarkUnread),
   }
 
-  const set = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
-    const next = { ...defaultSettings, ...(queryClient.getQueryData(['settings']) as Partial<Settings>), [key]: value }
+  /* 一次寫入多個 key（單次 PUT）：需要原子更新兩個欄位時用（如自訂工具欄跨容器拖拉），
+   * 避免兩次 set() 產生「項目兩邊都不在」的中間狀態 PUT 亂序覆蓋 */
+  const setMany = useCallback((partial: Partial<Settings>) => {
+    const next = { ...defaultSettings, ...(queryClient.getQueryData(['settings']) as Partial<Settings>), ...partial }
     queryClient.setQueryData(['settings'], next)
     fetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(next),
-    })
+    }).catch((err) => console.warn('settings 儲存失敗', err))
   }, [queryClient])
+
+  const set = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
+    setMany({ [key]: value })
+  }, [setMany])
 
   /* 套用外觀副作用 */
   useEffect(() => {
@@ -201,5 +209,5 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     })
   }, [settings.language])
 
-  return <SettingsContext.Provider value={{ settings, set }}>{children}</SettingsContext.Provider>
+  return <SettingsContext.Provider value={{ settings, set, setMany }}>{children}</SettingsContext.Provider>
 }

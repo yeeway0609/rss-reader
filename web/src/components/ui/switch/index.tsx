@@ -57,11 +57,12 @@ function Switch({
   const thumbSize = size === 'sm' ? THUMB_SIZE_SM : THUMB_SIZE
   const switchWidth = size === 'sm' ? SWITCH_WIDTH_SM : SWITCH_WIDTH
 
+  // 依內部 isChecked 而非 props.checked：非受控用法（defaultChecked）拇指才會動
   const currentAnimation = useMemo(() => {
-    return !props.checked
+    return !isChecked
       ? { left: thumbPadding }
       : { left: switchWidth - thumbPadding - thumbSize }
-  }, [props.checked, thumbPadding, thumbSize, switchWidth])
+  }, [isChecked, thumbPadding, thumbSize, switchWidth])
 
   return (
     <SwitchPrimitive
@@ -112,7 +113,7 @@ function Switch({
 
       <motion.span
         data-slot="switch-thumb"
-        whileTap="tab"
+        whileTap="tap"
         className={cn(
           'z-[1] flex items-center justify-center rounded-full bg-background text-neutral-500 shadow-lg ring-0 dark:text-neutral-400',
           size === 'sm' ? '[&_svg]:size-2.5' : '[&_svg]:size-3',

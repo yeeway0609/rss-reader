@@ -76,6 +76,7 @@ export function AddFeedModal({ feeds, defaultView, onClose, initialUrl }: {
       toast.success(`已訂閱「${values.title}」`)
       onClose()
     },
+    onError: (err) => toast.error(`訂閱失敗：${err.message}`),
   })
 
   return (
@@ -181,10 +182,11 @@ export function EditFeedModal({ feed, mode, feeds, onClose }: {
       toast.success(mode === 'rename' ? '已更新標題' : '已移動')
       onClose()
     },
+    onError: (err) => toast.error(`儲存失敗：${err.message}`),
   })
 
   return (
-    <Modal title={mode === 'rename' ? t('sidebar.feed_actions.edit_feed') : t('sidebar.feed_column.context_menu.move_to_category', { defaultValue: '移動到類別' })} onClose={onClose}>
+    <Modal title={mode === 'rename' ? t('sidebar.feed_actions.edit_feed') : t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' })} onClose={onClose}>
       <form className="space-y-3" onSubmit={form.handleSubmit(({ value }) => save.mutate(value))}>
         <Input
           autoFocus

@@ -1,6 +1,6 @@
 // 照抄 Folo modules/settings/tabs/feeds.tsx 的「已訂閱的 Feed」一覽
 // （store hooks → /api/feeds；追隨者/更新頻率等雲端分析欄位換成未讀數/資料夾/最後更新）
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion } from 'motion/react'
@@ -43,6 +43,9 @@ export function SettingFeedsTab() {
     if (filter === 'all') return allFeeds
     return allFeeds.filter((f) => f.url.includes('rsshub.app'))
   }, [allFeeds, filter])
+
+  // 切換過濾器時清空勾選：否則帶著「隱藏中的勾選」按批次退訂會刪到看不見的 feed
+  useEffect(() => setSelectedFeeds(new Set()), [filter])
 
   const sortedFeeds = useMemo(() => {
     const dir = sortDirection === 'asc' ? 1 : -1
@@ -89,11 +92,12 @@ export function SettingFeedsTab() {
       await Promise.all([...selectedFeeds].map((id) => api.updateFeed(id, { group: view })))
     },
     onSuccess: (_d, view) => {
-      queryClient.invalidateQueries()
       toast.success(`已移動 ${selectedFeeds.size} 個 Feed`)
       setSelectedFeeds(new Set())
       void view
     },
+    onError: (err) => toast.error(`移動失敗：${err.message}`),
+    onSettled: () => queryClient.invalidateQueries(), // 部分成功也要刷新
   })
 
   const batchUnsubscribe = useMutation({
@@ -101,10 +105,11 @@ export function SettingFeedsTab() {
       await Promise.all([...selectedFeeds].map((id) => api.deleteFeed(id)))
     },
     onSuccess: () => {
-      queryClient.invalidateQueries()
       toast.success(`已取消跟隨 ${selectedFeeds.size} 個 Feed`)
       setSelectedFeeds(new Set())
     },
+    onError: (err) => toast.error(`取消跟隨失敗：${err.message}`),
+    onSettled: () => queryClient.invalidateQueries(),
   })
 
   const HeaderButton = ({ field, className, children }: {

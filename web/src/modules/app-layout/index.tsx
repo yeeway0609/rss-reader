@@ -54,7 +54,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [params.timelineId, params.feedId, feedsQuery.data],
   )
-  const selectedEntryId = params.entryId ? Number.parseInt(params.entryId, 10) : null
+  // 僅接受純數字段，避免 /timeline/.../abc 產生 NaN 去打 /api/entries/NaN
+  const selectedEntryId = params.entryId && /^\d+$/.test(params.entryId) ? Number.parseInt(params.entryId, 10) : null
 
   const view = getView(selection.view)
   const wideMode = !!view.wideMode || !!view.gridMode
@@ -101,6 +102,8 @@ export default function App() {
 
       switch (e.key) {
         case 'Escape':
+          // 有 modal/燈箱開著時交給 Radix 關閉，不要同時退出目前文章
+          if (nav.overlayOpen) return
           if (showDiscover) closeDiscover()
           else closeEntry()
           return
@@ -284,6 +287,10 @@ function Splitter({ onDrag, getStart, onEnd }: {
 }) {
   const [dragging, setDragging] = useState(false)
   const state = useRef({ startX: 0, startWidth: 0 })
+  // onEnd 走 ref：pointerdown 當下捕的 closure 抓的是拖拉前的寬度 state，
+  // 直接呼叫會把「拖拉前」的寬度存進 localStorage
+  const onEndRef = useRef(onEnd)
+  onEndRef.current = onEnd
 
   const onPointerDown = (e: React.PointerEvent) => {
     state.current = { startX: e.clientX, startWidth: getStart() }
@@ -291,12 +298,14 @@ function Splitter({ onDrag, getStart, onEnd }: {
     const onMove = (ev: PointerEvent) => onDrag(ev.clientX - state.current.startX, state.current.startWidth)
     const onUp = () => {
       setDragging(false)
-      onEnd()
+      onEndRef.current()
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }
 
   return (

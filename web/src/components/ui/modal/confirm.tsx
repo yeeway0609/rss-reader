@@ -28,9 +28,18 @@ export function ConfirmDialogHost() {
   const [state, setState] = useState<{ opts: ConfirmOptions; resolve: (v: boolean) => void } | null>(null)
 
   useEffect(() => {
-    presenter = (opts, resolve) => setState({ opts, resolve })
+    presenter = (opts, resolve) => {
+      // 已有開啟中的對話框時，先把前一個以 false 結案，避免呼叫端 await 永遠不返回
+      setState((prev) => {
+        prev?.resolve(false)
+        return { opts, resolve }
+      })
+    }
     return () => { presenter = null }
   }, [])
+
+  // host 卸載時把未結案的 promise 以 false 結案
+  useEffect(() => () => { state?.resolve(false) }, [state])
 
   if (!state) return null
   const close = (v: boolean) => {

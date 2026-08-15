@@ -1,4 +1,18 @@
+import { useSyncExternalStore } from 'react'
 import { useSettings } from '../../../atoms/settings'
+
+/* 全域每分鐘一次的 tick：讓「剛剛／N 分鐘前」會自己更新，又不必每個實例各開 timer */
+let tick = 0
+const tickListeners = new Set<() => void>()
+setInterval(() => {
+  tick++
+  tickListeners.forEach((fn) => fn())
+}, 60_000)
+const subscribeTick = (fn: () => void) => {
+  tickListeners.add(fn)
+  return () => { tickListeners.delete(fn) }
+}
+const useMinuteTick = () => useSyncExternalStore(subscribeTick, () => tick, () => 0)
 
 export function formatRelativeTime(ts: number): string {
   const diff = Date.now() - ts
@@ -20,6 +34,7 @@ export function formatAbsoluteTime(ts: number): string {
 
 export function RelativeTime({ date }: { date: number }) {
   const { settings } = useSettings()
+  useMinuteTick()
   return (
     <time dateTime={new Date(date).toISOString()} title={formatAbsoluteTime(date)}>
       {settings.dateFormat === 'absolute' ? formatAbsoluteTime(date) : formatRelativeTime(date)}

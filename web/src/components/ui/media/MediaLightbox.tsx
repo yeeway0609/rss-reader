@@ -37,7 +37,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
   }, [index])
 
   useEffect(() => {
-    nav.overlayOpen = true
+    nav.overlayCount++
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); onClose() }
       if (e.key === 'ArrowLeft' && index > 0) onIndexChange(index - 1)
@@ -45,7 +45,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
     }
     window.addEventListener('keydown', onKey, { capture: true })
     return () => {
-      nav.overlayOpen = false
+      nav.overlayCount--
       window.removeEventListener('keydown', onKey, { capture: true })
     }
   }, [index, media.length, onClose, onIndexChange])
