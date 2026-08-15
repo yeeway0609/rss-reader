@@ -42,6 +42,37 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
   const [isAtTop, setIsAtTop] = useState(true)
   const [imageZoom, setImageZoom] = useState<string | null>(null)
 
+  /* 內文寬度可拖拉（0 = 預設 clamp(45ch,60vw,65ch)），存本機 */
+  const [contentWidth, setContentWidth] = useState<number>(
+    () => Number(localStorage.getItem('folo-lite:contentWidth')) || 0,
+  )
+  const contentBoxRef = useRef<HTMLDivElement | null>(null)
+  const startWidthDrag = (side: 1 | -1) => (e: React.PointerEvent) => {
+    e.preventDefault()
+    const box = contentBoxRef.current
+    if (!box) return
+    const startX = e.clientX
+    const startW = box.getBoundingClientRect().width
+    let latest = startW
+    const onMove = (ev: PointerEvent) => {
+      // 內容置中，拖一側時寬度對稱變化（×2）
+      const max = (scrollElRef.current?.clientWidth ?? 1200) - 48
+      latest = Math.min(Math.max(Math.round(startW + side * (ev.clientX - startX) * 2), 420), max)
+      setContentWidth(latest)
+    }
+    const onUp = () => {
+      localStorage.setItem('folo-lite:contentWidth', String(latest))
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+  const resetWidth = () => {
+    setContentWidth(0)
+    localStorage.removeItem('folo-lite:contentWidth')
+  }
+
   /* ↑↓ 捲動內文用 */
   useEffect(() => {
     nav.readerEl = scrollElRef.current
@@ -198,10 +229,30 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
         {entry && (
           <motion.div
             key={entryId}
+            ref={contentBoxRef}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 400, damping: 35 }}
-            className={clsx('mx-auto mt-1 w-full px-4', 'max-w-[clamp(45ch,60vw,65ch)]')}>
+            style={contentWidth ? { maxWidth: contentWidth } : undefined}
+            className={clsx(
+              'group/content relative mx-auto mt-1 w-full px-4',
+              !contentWidth && 'max-w-[clamp(45ch,60vw,65ch)]',
+            )}>
+            {/* 內文寬度把手（hover 內文才浮現；拖拉調整、雙擊還原預設） */}
+            {([-1, 1] as const).map((side) => (
+              <div
+                key={side}
+                onPointerDown={startWidthDrag(side)}
+                onDoubleClick={resetWidth}
+                title="拖拉調整內文寬度（雙擊還原）"
+                className={clsx(
+                  'absolute inset-y-0 z-10 flex w-4 cursor-ew-resize justify-center',
+                  side === -1 ? '-left-2' : '-right-2',
+                )}
+              >
+                <div className="w-[2px] rounded bg-transparent transition-colors duration-200 group-hover/content:bg-border hover:!bg-gray-400 active:!bg-accent dark:hover:!bg-neutral-500" />
+              </div>
+            ))}
             {/* EntryTitle */}
             <div className="group relative mt-10 block min-w-0">
               <div className="flex flex-col gap-3">
