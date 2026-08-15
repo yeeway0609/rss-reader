@@ -28,6 +28,8 @@ export interface Settings {
   uiTextSize: number
   uiFontFamily: string
   contentFontSize: number
+  /** 社群媒體卡片貼文字級（列表 toolbar 的縮放鈕調整） */
+  socialMediaFontSize: number
   contentLineHeight: number
   readerFontFamily: string
   dateFormat: 'relative' | 'absolute'
@@ -67,6 +69,7 @@ export const defaultSettings: Settings = {
   uiTextSize: 16,
   uiFontFamily: 'SN Pro',
   contentFontSize: 16,
+  socialMediaFontSize: 14,
   contentLineHeight: 1.75,
   readerFontFamily: 'inherit',
   dateFormat: 'relative',

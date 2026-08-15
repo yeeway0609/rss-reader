@@ -8,15 +8,18 @@ import { getView, readableContentMaxWidth } from '../../constants/views'
 import { nav } from '../../lib/nav'
 import { useSettings } from '../../atoms/settings'
 import {
-  CheckCircleIcon, RefreshIcon, RoundIcon, RoundOutlineIcon, StarIcon, StarOutlineIcon, WorldIcon,
+  CheckCircleIcon, RefreshIcon, RoundIcon, RoundOutlineIcon,
 } from '../../components/icons'
 import { ContextMenu } from '../../components/ui/context-menu'
 import { Tooltip } from '../../components/ui/tooltip'
 import { ScrollArea } from '../../components/ui/scroll-area'
 import { LoadingCircle } from '../../components/ui/loading'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEntryActions } from '../command/entry-actions'
+import { FontZoomIcon } from '../customize-toolbar/modal'
+import { EntryHoverActions } from './EntryHoverActions'
 import { ListItem } from './templates/ListItemTemplate'
 import { SocialMediaItem } from './items/SocialMediaItem'
 import { PictureMasonry } from './PictureMasonry'
@@ -92,7 +95,18 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
   })
   const refreshMutation = useMutation({
     mutationFn: api.refresh,
-    onSuccess: () => setTimeout(() => queryClient.invalidateQueries(), 5000),
+    // 後端背景抓取，輪詢進度，完成後刷新列表（原 sidebar 重新獲取鈕的邏輯搬過來）
+    onSuccess: () => new Promise<void>((resolve) => {
+      const poll = setInterval(async () => {
+        const status = await api.refreshStatus()
+        if (!status.running) {
+          clearInterval(poll)
+          queryClient.invalidateQueries()
+          toast.success(`已完成更新（${status.done} 個 Feed）`)
+          resolve()
+        }
+      }, 2000)
+    }),
   })
 
   const entries = useMemo(() => entriesQuery.data?.pages.flat() ?? [], [entriesQuery.data])
@@ -196,6 +210,17 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             <span className="truncate">{headerTitle}</span>
           </div>
           <div className="relative z-[1] flex items-center gap-2 self-baseline text-text-secondary">
+            {/* 社群媒體在列表內閱讀，字級縮放放這裡（獨立於閱讀面板的 contentFontSize） */}
+            {selection.view === 'SocialMedia' && (['zoomOut', 'zoomIn'] as const).map((id) => (
+              <HeaderButton
+                key={id}
+                title={`${id === 'zoomIn' ? '放大' : '縮小'}貼文字體（${settings.socialMediaFontSize}px）`}
+                onClick={() => set('socialMediaFontSize',
+                  Math.min(24, Math.max(12, settings.socialMediaFontSize + (id === 'zoomIn' ? 2 : -2))))}
+              >
+                <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />
+              </HeaderButton>
+            ))}
             <HeaderButton title={t('entry_list_header.refresh')} onClick={() => refreshMutation.mutate()}>
               <RefreshIcon className={clsx('size-4', refreshMutation.isPending && 'animate-spin')} />
             </HeaderButton>
@@ -265,7 +290,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
               onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
               onRendered={settings.renderMarkUnread[selection.view] ? markScrolledPast : undefined}
             />
-            {!entriesQuery.hasNextPage && <FooterMarkItem view={selection.view} entries={entries} />}
+            {entries.length > 0 && <FooterMarkItem view={selection.view} entries={entries} />}
           </>
         ) : (
           <>
@@ -282,7 +307,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
               groupByDate={settings.groupByDate}
               hoverMarkUnread={settings.hoverMarkUnread[selection.view]}
             />
-            {!entriesQuery.hasNextPage && <FooterMarkItem view={selection.view} entries={entries} />}
+            {entries.length > 0 && <FooterMarkItem view={selection.view} entries={entries} />}
           </>
         )}
         </motion.div>
@@ -296,25 +321,23 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
 function FooterMarkItem({ view, entries }: { view: string; entries: EntrySummary[] }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [status, setStatus] = useState<'initial' | 'done'>('initial')
+  // 常駐 footer：是否可按由目前載入的未讀數推導（標完後又載入新未讀可再按）
+  const hasUnread = entries.some((e) => !e.read)
 
   const markAbove = () => {
     const ids = entries.filter((e) => !e.read).map((e) => e.id)
-    api.markReadBatch(ids).then(() => {
-      setStatus('done')
-      queryClient.invalidateQueries()
-    })
+    api.markReadBatch(ids).then(() => queryClient.invalidateQueries())
   }
 
   const whichText = t('words.which.above', { ns: 'common', defaultValue: '以上' })
-  const label = status === 'done'
+  const label = !hasUnread
     ? t('mark_all_read_button.done')
     : t('mark_all_read_button.mark_as_read').replace('<which />', whichText)
 
   const button = (buttonClassName: string, iconClassName: string) => (
     <button
       type="button"
-      disabled={status === 'done'}
+      disabled={!hasUnread}
       className={clsx(
         'flex items-center text-sm text-text-secondary transition-colors duration-200 hover:bg-item-hover hover:text-text disabled:opacity-60',
         buttonClassName,
@@ -506,7 +529,7 @@ function EntryList({
                   ? <SocialMediaItem entry={row.entry} />
                   : <ListItem entry={row.entry} />}
                 {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列） */}
-                <EntryHoverActions entry={row.entry} toggleState={toggleState} />
+                <EntryHoverActions entry={row.entry} toggleState={toggleState} moreItems={buildEntryMenu(row.entry)} isFirstItem={vi.index === 0} />
               </div>
               </ContextMenu>
             )}
@@ -514,54 +537,5 @@ function EntryList({
         )
       })}
     </div>
-  )
-}
-
-/* hover 動作列（文案用 Folo entry_actions.*） */
-function EntryHoverActions({ entry, toggleState }: {
-  entry: EntrySummary
-  toggleState: (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className="pointer-events-none absolute right-2 top-2 z-[2] flex translate-y-1 items-center gap-0.5 rounded-lg border border-border bg-background p-0.5 opacity-0 shadow-sm transition-all duration-200 group-hover/wrapper:pointer-events-auto group-hover/wrapper:translate-y-0 group-hover/wrapper:opacity-100">
-      <MiniAction
-        title={entry.starred ? t('entry_actions.unstar', { defaultValue: '取消收藏' }) : t('entry_actions.star')}
-        onClick={(e) => { e.stopPropagation(); toggleState(entry, { starred: !entry.starred }) }}
-      >
-        {entry.starred ? <StarIcon className="size-3.5 text-amber-500" /> : <StarOutlineIcon className="size-3.5" />}
-      </MiniAction>
-      <MiniAction
-        title={t('entry_actions.mark_as_read')}
-        onClick={(e) => { e.stopPropagation(); toggleState(entry, { read: !entry.read }) }}
-      >
-        {entry.read ? <RoundOutlineIcon className="size-3.5" /> : <RoundIcon className="size-3.5" />}
-      </MiniAction>
-      {entry.url && (
-        <MiniAction
-          title={t('entry_actions.open_in_browser', { which: t('words.browser', { ns: 'common', defaultValue: '瀏覽器' }) })}
-          onClick={(e) => { e.stopPropagation(); window.open(entry.url!, '_blank') }}
-        >
-          <WorldIcon className="size-3.5" />
-        </MiniAction>
-      )}
-    </div>
-  )
-}
-
-function MiniAction({ title, onClick, children }: {
-  title: string
-  onClick: (e: React.MouseEvent) => void
-  children: React.ReactNode
-}) {
-  return (
-    <Tooltip label={title}>
-      <button
-        onClick={onClick}
-        className="flex size-6 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
-      >
-        {children}
-      </button>
-    </Tooltip>
   )
 }

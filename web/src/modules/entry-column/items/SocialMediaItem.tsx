@@ -88,6 +88,7 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
             {settings.autoExpandLongSocialMedia ? (
               <div
                 className="prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0"
+                style={{ fontSize: settings.socialMediaFontSize }}
                 dangerouslySetInnerHTML={{ __html: textContent }}
               />
             ) : (

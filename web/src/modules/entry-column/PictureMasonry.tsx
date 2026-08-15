@@ -4,7 +4,8 @@
 // 媒體用 SwipeMedia（embla 滾輪切換、影片 hover 播放）；支援網格模式（pictureViewMasonry off）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
-import type { EntrySummary, MediaItem } from '../../api'
+import { useQueryClient } from '@tanstack/react-query'
+import { api, type EntrySummary, type MediaItem } from '../../api'
 import { cn } from '../../lib/cn'
 import { FeedIcon } from '../feed/feed-icon'
 import { RelativeTime } from '../../components/ui/datetime'
@@ -13,6 +14,9 @@ import { MediaLightbox, type LightboxOrigin } from '../../components/ui/media/Me
 import { SadIcon } from '../../components/icons'
 import { useSettings } from '../../atoms/settings'
 import { TitleMarquee } from '../../components/ui/marquee'
+import { ContextMenu } from '../../components/ui/context-menu'
+import { useEntryActions } from '../command/entry-actions'
+import { EntryHoverActions } from './EntryHoverActions'
 
 /* packages/internal/components/src/ui/masonry/utils.ts 的欄數斷點 */
 const breakpoints: [number, number][] = [
@@ -244,8 +248,15 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
     ? (firstPhoto || media.length ? itemWidth / (ratio ?? 1) : undefined)
     : itemWidth // 網格模式固定方形
 
+  /* hover 工具列 / 右鍵選單（對應 Folo EntryItemWrapper 的 ActionBar + context menu） */
+  const queryClient = useQueryClient()
+  const { buildEntryMenu } = useEntryActions()
+  const toggleState = (e: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
+    api.setState(e.id, state).then(() => queryClient.invalidateQueries())
+
   return (
-    <div ref={registerRef} data-entry-id={entry.id} className="group rounded-md">
+    <ContextMenu items={buildEntryMenu(entry)}>
+    <div ref={registerRef} data-entry-id={entry.id} className="group group/wrapper relative rounded-md">
       {media.length > 0 ? (
         <div className="relative" style={{ height: mediaHeight }}>
           <SwipeMedia
@@ -261,10 +272,12 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
             onSlideChange={setSlide}
           />
           {media.length > 1 && (
-            <div className="absolute right-2 top-2 z-[2] rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
+            // hover 時淡出，避免和工具列重疊
+            <div className="absolute right-2 top-2 z-[2] rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white duration-200 group-hover/wrapper:opacity-0">
               {slide + 1}/{media.length}
             </div>
           )}
+          <EntryHoverActions entry={entry} toggleState={toggleState} moreItems={buildEntryMenu(entry)} />
         </div>
       ) : (
         <div className="center aspect-video flex-col gap-1 rounded-md bg-material-medium text-xs text-text-secondary">
@@ -290,5 +303,6 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
         </div>
       )}
     </div>
+    </ContextMenu>
   )
 }
