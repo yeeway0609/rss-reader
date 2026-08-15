@@ -20,6 +20,7 @@ import { Modal } from '../../components/ui/modal'
 import { Input } from '../../components/ui/input'
 import { Button } from '../../components/ui/button'
 import { confirmDialog } from '../../components/ui/modal/confirm'
+import { SortButton } from './SortButton'
 
 /* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
  * 方向感知的視圖橫向滑動切換，Spring.presets.snappy（duration 0.4 / bounce 0.15） */
@@ -280,6 +281,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
           {t(getView(selection.view).i18nKey, { ns: 'common', defaultValue: getView(selection.view).label })}
         </div>
         <div className="ml-2 flex items-center gap-3 text-sm text-text-secondary">
+          <SortButton />
           {settings.sidebarShowUnreadCount && (
             <span className="text-xs tabular-nums">{unreadByView.get(selection.view) || ''}</span>
           )}
@@ -393,18 +395,19 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
       }
     }
     // 排序（C3）：資料夾與訂閱源按字母或未讀數
+    const dir = settings.sidebarSortOrder === 'asc' ? 1 : -1
     const sortFeeds = (list: Feed[]) =>
       [...list].sort((a, b) =>
-        settings.sidebarSort === 'unread' ? b.unread - a.unread : a.title.localeCompare(b.title))
+        settings.sidebarSort === 'unread' ? dir * (a.unread - b.unread) : dir * a.title.localeCompare(b.title))
     const sortedFolders = new Map(
       [...folders.entries()]
         .map(([name, list]) => [name, sortFeeds(list)] as const)
         .sort((a, b) => settings.sidebarSort === 'unread'
-          ? b[1].reduce((s, f) => s + f.unread, 0) - a[1].reduce((s, f) => s + f.unread, 0)
-          : a[0].localeCompare(b[0])),
+          ? dir * (a[1].reduce((s, f) => s + f.unread, 0) - b[1].reduce((s, f) => s + f.unread, 0))
+          : dir * a[0].localeCompare(b[0])),
     )
     return { folders: sortedFolders, noFolder: sortFeeds(noFolder) }
-  }, [feeds, settings.autoGroup, settings.sidebarSort])
+  }, [feeds, settings.autoGroup, settings.sidebarSort, settings.sidebarSortOrder])
 
   if (feeds.length === 0) {
     return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">這個視圖還沒有訂閱源</div>

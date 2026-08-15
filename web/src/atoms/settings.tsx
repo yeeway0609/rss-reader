@@ -19,6 +19,7 @@ export interface Settings {
   customAccentColor: string
   sidebarShowUnreadCount: boolean
   sidebarSort: 'alphabet' | 'unread'
+  sidebarSortOrder: 'asc' | 'desc'
   thumbnailRatio: 'square' | 'original'
   pictureViewMasonry: boolean
   pictureViewColumns: 'auto' | '2' | '3' | '4' | '5'
@@ -53,6 +54,7 @@ export const defaultSettings: Settings = {
   customAccentColor: '',
   sidebarShowUnreadCount: true,
   sidebarSort: 'alphabet',
+  sidebarSortOrder: 'asc',
   thumbnailRatio: 'square',
   pictureViewMasonry: true,
   pictureViewColumns: 'auto',
