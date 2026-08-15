@@ -230,6 +230,25 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           </motion.button>
         )}
       </AnimatePresence>
+      {/* 載入與空狀態不進捲動區，直接在 flex-1 容器置中（空狀態 h-full 在捲動內容裡撐不起來） */}
+      {entriesQuery.isLoading ? (
+        <div className="center flex-1"><LoadingCircle size="large" className="text-text-tertiary" /></div>
+      ) : entries.length === 0 || (unreadOnly && entries.every((e) => e.read)) ? (
+        /* 全部已讀（照 Folo list.tsx 的 zero unread 畫面：celebrate icon + entry_list.zero_unread） */
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-text-tertiary">
+          {unreadOnly ? (
+            <>
+              <span className="icon-[mingcute--celebrate-line] -mt-11 text-3xl" />
+              <span className="text-base">{t('entry_list.zero_unread')}</span>
+            </>
+          ) : (
+            <>
+              <span className="text-4xl">🧡</span>
+              <p className="text-sm">這裡還沒有內容</p>
+            </>
+          )}
+        </div>
+      ) : (
       <ScrollArea className="flex-1" viewportRef={setScrollRef}>
         <motion.div
           key={scrollKey}
@@ -237,24 +256,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           animate={{ opacity: 1 }}
           transition={{ duration: 0.15 }}
         >
-        {entriesQuery.isLoading ? (
-          <div className="center h-full min-h-64"><LoadingCircle size="large" className="text-text-tertiary" /></div>
-        ) : entries.length === 0 || (unreadOnly && entries.every((e) => e.read)) ? (
-          /* 全部已讀（照 Folo list.tsx 的 zero unread 畫面：celebrate icon + entry_list.zero_unread） */
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-text-tertiary">
-            {unreadOnly ? (
-              <>
-                <span className="icon-[mingcute--celebrate-line] -mt-11 text-3xl" />
-                <span className="text-base">{t('entry_list.zero_unread')}</span>
-              </>
-            ) : (
-              <>
-                <span className="text-4xl">🧡</span>
-                <p className="text-sm">這裡還沒有內容</p>
-              </>
-            )}
-          </div>
-        ) : view.gridMode ? (
+        {view.gridMode ? (
           <PictureMasonry
             entries={entries}
             onOpen={onSelectEntry}
@@ -279,6 +281,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
         )}
         </motion.div>
       </ScrollArea>
+      )}
     </div>
   )
 }
