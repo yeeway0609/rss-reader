@@ -239,10 +239,20 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
         >
         {entriesQuery.isLoading ? (
           <div className="center h-full min-h-64"><LoadingCircle size="large" className="text-text-tertiary" /></div>
-        ) : entries.length === 0 ? (
+        ) : entries.length === 0 || (unreadOnly && entries.every((e) => e.read)) ? (
+          /* 全部已讀（照 Folo list.tsx 的 zero unread 畫面：celebrate icon + entry_list.zero_unread） */
           <div className="flex h-full flex-col items-center justify-center gap-2 text-text-tertiary">
-            <span className="text-4xl">🧡</span>
-            <p className="text-sm">{unreadOnly ? '沒有未讀項目' : '這裡還沒有內容'}</p>
+            {unreadOnly ? (
+              <>
+                <span className="icon-[mingcute--celebrate-line] -mt-11 text-3xl" />
+                <span className="text-base">{t('entry_list.zero_unread')}</span>
+              </>
+            ) : (
+              <>
+                <span className="text-4xl">🧡</span>
+                <p className="text-sm">這裡還沒有內容</p>
+              </>
+            )}
           </div>
         ) : view.gridMode ? (
           <PictureMasonry
