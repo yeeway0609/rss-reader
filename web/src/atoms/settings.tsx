@@ -1,13 +1,15 @@
 // 設定系統：閱讀行為/外觀存後端 SQLite（跨裝置同一份），主題與欄寬存 localStorage（裝置各自）
 import { createContext, useCallback, useContext, useEffect, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ViewName } from '../constants/views'
 
 export interface Settings {
   // 閱讀行為（對應 Folo general）
   unreadOnly: boolean
-  scrollMarkUnread: boolean
-  hoverMarkUnread: boolean
-  renderMarkUnread: boolean
+  /** 標為已讀行為：每視圖獨立設定（Folo 是全域的，這是本專案的強化） */
+  scrollMarkUnread: Record<ViewName, boolean>
+  hoverMarkUnread: Record<ViewName, boolean>
+  renderMarkUnread: Record<ViewName, boolean>
   dimRead: boolean
   groupByDate: boolean
   autoExpandLongSocialMedia: boolean
@@ -41,9 +43,9 @@ export interface Settings {
 
 export const defaultSettings: Settings = {
   unreadOnly: false,
-  scrollMarkUnread: true,
-  hoverMarkUnread: false,
-  renderMarkUnread: false,
+  scrollMarkUnread: { Articles: true, SocialMedia: true, Pictures: true },
+  hoverMarkUnread: { Articles: false, SocialMedia: false, Pictures: false },
+  renderMarkUnread: { Articles: false, SocialMedia: false, Pictures: false },
   dimRead: false,
   groupByDate: false,
   autoExpandLongSocialMedia: false,
@@ -132,7 +134,22 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   })
 
-  const settings: Settings = { ...defaultSettings, ...query.data }
+  /* 舊版布林值 → per-view 物件的遷移 */
+  const normalizePerView = (
+    v: boolean | Partial<Record<ViewName, boolean>> | undefined,
+    fallback: Record<ViewName, boolean>,
+  ): Record<ViewName, boolean> => {
+    if (typeof v === 'boolean') return { Articles: v, SocialMedia: v, Pictures: v }
+    if (v && typeof v === 'object') return { ...fallback, ...v }
+    return fallback
+  }
+  const raw = { ...defaultSettings, ...query.data }
+  const settings: Settings = {
+    ...raw,
+    scrollMarkUnread: normalizePerView(raw.scrollMarkUnread as never, defaultSettings.scrollMarkUnread),
+    hoverMarkUnread: normalizePerView(raw.hoverMarkUnread as never, defaultSettings.hoverMarkUnread),
+    renderMarkUnread: normalizePerView(raw.renderMarkUnread as never, defaultSettings.renderMarkUnread),
+  }
 
   const set = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     const next = { ...defaultSettings, ...(queryClient.getQueryData(['settings']) as Partial<Settings>), [key]: value }

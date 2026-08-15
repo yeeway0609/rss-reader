@@ -249,8 +249,8 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             entries={entries}
             onOpen={onSelectEntry}
             scrollElement={scrollEl}
-            onScrolledPast={settings.scrollMarkUnread ? markScrolledPast : undefined}
-            onRendered={settings.renderMarkUnread ? markScrolledPast : undefined}
+            onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
+            onRendered={settings.renderMarkUnread[selection.view] ? markScrolledPast : undefined}
           />
         ) : (
           <EntryList
@@ -262,9 +262,9 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             hasNextPage={!!entriesQuery.hasNextPage}
             fetchNextPage={() => entriesQuery.fetchNextPage()}
             isFetchingNextPage={entriesQuery.isFetchingNextPage}
-            onScrolledPast={settings.scrollMarkUnread ? markScrolledPast : undefined}
+            onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
             groupByDate={settings.groupByDate}
-            hoverMarkUnread={settings.hoverMarkUnread}
+            hoverMarkUnread={settings.hoverMarkUnread[selection.view]}
           />
         )}
         </motion.div>

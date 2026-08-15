@@ -1,6 +1,6 @@
 // 對應 Folo modules/settings/modal/layout.tsx：內部 sidebar 導航的設定彈窗
 // （預設尺寸 950×800、左側 bg-sidebar 導航欄、右側內容區）
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import clsx from 'clsx'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +10,7 @@ import { Switch } from '../../components/ui/switch'
 import { CloseIcon, PaletteIcon, SettingsGearIcon } from '../../components/icons'
 import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '../../atoms/settings'
 import { useEntryActions } from '../command/entry-actions'
+import { views as viewsList } from '../../constants/views'
 
 /* label 為 settings ns 的 titles.* key（一般 / 外觀） */
 const TABS = [
@@ -108,15 +109,9 @@ function GeneralTab() {
       </SettingRow>
 
       <SectionTitle>標為已讀</SectionTitle>
-      <SettingRow label="滾動即標已讀" description="項目捲出視野頂端時自動標為已讀">
-        <Switch checked={settings.scrollMarkUnread} onChange={(v) => set('scrollMarkUnread', v)} />
-      </SettingRow>
-      <SettingRow label="滑鼠停留標已讀" description="游標停在項目上 0.2 秒即標為已讀">
-        <Switch checked={settings.hoverMarkUnread} onChange={(v) => set('hoverMarkUnread', v)} />
-      </SettingRow>
-      <SettingRow label="渲染即標已讀" description="圖片牆等寬模式視圖中，項目顯示後即標為已讀">
-        <Switch checked={settings.renderMarkUnread} onChange={(v) => set('renderMarkUnread', v)} />
-      </SettingRow>
+      <p className="pb-1 text-xs text-text-tertiary">每個視圖可個別設定</p>
+      <MarkReadMatrix />
+
 
       <SectionTitle>訂閱列表</SectionTitle>
       <SettingRow label="自動分組" description="沒有資料夾的訂閱源依網站自動聚合（同網域 2 個以上成組）">
@@ -125,6 +120,47 @@ function GeneralTab() {
       <SettingRow label="隱藏全部已讀的訂閱源" description="僅在「只顯示未讀」開啟時生效（同 Folo 行為）">
         <Switch checked={settings.hideAllReadSubscriptions} onChange={(v) => set('hideAllReadSubscriptions', v)} />
       </SettingRow>
+    </div>
+  )
+}
+
+/* 標為已讀行為 × 視圖 的矩陣（per-view 設定） */
+function MarkReadMatrix() {
+  const { t } = useTranslation()
+  const { settings, set } = useSettings()
+  const behaviors = [
+    { key: 'scrollMarkUnread', label: '滾動即標已讀', description: '項目捲出視野頂端時自動標為已讀' },
+    { key: 'hoverMarkUnread', label: '滑鼠停留標已讀', description: '游標停在項目上 0.2 秒即標為已讀' },
+    { key: 'renderMarkUnread', label: '渲染即標已讀', description: '項目顯示後即標為已讀（僅圖片牆生效）' },
+  ] as const
+
+  return (
+    <div className="py-1">
+      <div className="grid grid-cols-[1fr_repeat(3,4rem)] items-center gap-y-2">
+        <div />
+        {viewsList.map((v) => (
+          <div key={v.view} className="text-center text-xs font-medium text-text-secondary">
+            {t(v.i18nKey, { ns: 'common', defaultValue: v.label })}
+          </div>
+        ))}
+        {behaviors.map((b) => (
+          <Fragment key={b.key}>
+            <div className="min-w-0 pr-3">
+              <div className="text-sm">{b.label}</div>
+              <div className="mt-0.5 text-xs text-text-tertiary">{b.description}</div>
+            </div>
+            {viewsList.map((v) => (
+              <div key={v.view} className="flex justify-center">
+                <Switch
+                  size="sm"
+                  checked={settings[b.key][v.view]}
+                  onChange={(checked) => set(b.key, { ...settings[b.key], [v.view]: checked })}
+                />
+              </div>
+            ))}
+          </Fragment>
+        ))}
+      </div>
     </div>
   )
 }
