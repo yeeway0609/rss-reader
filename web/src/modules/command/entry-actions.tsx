@@ -187,21 +187,31 @@ export function useEntryActions() {
 
   const getAction = (id: string) => actions.find((a) => a.id === id)
 
-  /** 「移動到類別」子選單：直接列出該視圖現有資料夾（同 Folo 的 submenu 行為） */
+  /* 照 Folo useFeedActions 的 add_feeds_to_category 子選單：
+   * 該視圖現有分類（目前所屬的打勾，點擊切換加入/移出）＋ 分隔線 ＋ 新增分類（+ icon） */
   const buildMoveToCategorySubmenu = useCallback((feed: Feed): MenuItem => {
-    const folders = [...new Set(ctx.feeds.filter((f) => f.group === feed.group && f.folder).map((f) => f.folder!))]
-    const moveTo = (folder: string | null) =>
+    const categories = [...new Set(ctx.feeds.filter((f) => f.group === feed.group && f.folder).map((f) => f.folder!))]
+    const setCategory = (folder: string | null, msg: string) =>
       api.updateFeed(feed.id, { folder }).then(() => {
         invalidate()
-        toast.success(folder ? `已移動到「${folder}」` : '已移出資料夾')
+        toast.success(msg)
       })
     return {
-      label: t('sidebar.feed_column.context_menu.move_to_category', { defaultValue: '移動到類別' }),
+      label: t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到類別' }),
       children: [
-        ...folders.map((folder): MenuItem => ({ label: folder, onClick: () => moveTo(folder) })),
-        ...(folders.length ? [{ type: 'separator' } as MenuItem] : []),
-        ...(feed.folder ? [{ label: '移出資料夾', onClick: () => moveTo(null) } as MenuItem] : []),
-        { label: '新增資料夾…', onClick: () => ctx.openEditFeed(feed, 'move') },
+        ...categories.map((category): MenuItem => ({
+          label: category,
+          checked: feed.folder === category,
+          onClick: () => feed.folder === category
+            ? setCategory(null, `已從「${category}」移出`)
+            : setCategory(category, `已移動到「${category}」`),
+        })),
+        ...(categories.length ? [{ type: 'separator' } as MenuItem] : []),
+        {
+          label: t('sidebar.feed_column.context_menu.create_category', { defaultValue: '新增分類' }),
+          icon: 'icon-[mingcute--add-line]',
+          onClick: () => ctx.openEditFeed(feed, 'move'),
+        },
       ],
     }
   }, [ctx, invalidate, t])

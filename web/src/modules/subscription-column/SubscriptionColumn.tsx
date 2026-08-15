@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type Feed, type Selection } from '../../api'
 import { views, getView, type ViewName } from '../../constants/views'
 import { FeedIcon } from '../feed/feed-icon'
-import { AddIcon, RefreshIcon, RightIcon, SettingsIcon, StarIcon, WarningIcon } from '../../components/icons'
+import { AddIcon, RightIcon, SettingsIcon, StarIcon, WarningIcon } from '../../components/icons'
 import { ContextMenu, type MenuItem } from '../../components/ui/context-menu'
 import { Tooltip } from '../../components/ui/tooltip'
 import { AnimatePresence, motion } from 'motion/react'
@@ -90,20 +90,6 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
   const [showSettings, setShowSettings] = useState(false)
   const [editFeed, setEditFeed] = useState<{ feed: Feed; mode: 'rename' | 'move' } | null>(null)
 
-  const refreshMutation = useMutation({
-    mutationFn: api.refresh,
-    onSuccess: () => {
-      const poll = setInterval(async () => {
-        const status = await api.refreshStatus()
-        if (!status.running) {
-          clearInterval(poll)
-          queryClient.invalidateQueries()
-          toast.success(`已完成更新（${status.done} 個 Feed）`)
-        }
-      }, 2000)
-    },
-  })
-
   const unreadByView = useMemo(() => {
     const map = new Map<ViewName, number>()
     for (const f of feeds) map.set(f.group, (map.get(f.group) ?? 0) + f.unread)
@@ -119,20 +105,23 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
 
   const { buildMoveToCategorySubmenu } = useEntryActions()
 
-  const which = t('words.browser', { ns: 'common', defaultValue: '瀏覽器' })
   const copyText = (text: string, what: string) => {
     navigator.clipboard.writeText(text)
     toast.success(`${what}已複製到剪貼簿`)
   }
 
-  /* 照 Folo useFeedActions 的 feed 選單順序 */
-  const buildFeedMenu = (feed: Feed): MenuItem[] => [
+  /* 照 Folo useFeedActions 的 feed 選單（選項/順序/樣式一致；列表功能為雲端限定故略過）：
+   * 全部標記為已讀 ／ --- ／ 編輯 (E)、取消跟隨 (⌘⌫) ／ --- ／ 移動到類別 ▸ ／ --- ／
+   * 在新分頁開啟 Feed、在新分頁開啟網站、複製 Feed ID (⌘⇧C) */
+  const buildFeedMenu = (feed: Feed): MenuItem[] => {
+    const whichTab = t('words.newTab', { ns: 'common', defaultValue: '新分頁' })
+    return [
       { label: t('sidebar.feed_actions.mark_all_as_read'), onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
-      { label: t('sidebar.feed_actions.edit_feed'), onClick: () => setEditFeed({ feed, mode: 'rename' }) },
-      buildMoveToCategorySubmenu(feed),
+      { type: 'separator' },
+      { label: t('sidebar.feed_actions.edit'), shortcut: 'E', onClick: () => setEditFeed({ feed, mode: 'rename' }) },
       {
-        label: t('sidebar.feed_actions.unfollow_feed'),
-        danger: true,
+        label: t('sidebar.feed_actions.unfollow'),
+        shortcut: '⌘⌫',
         onClick: async () => {
           if (await confirmDialog({
             title: t('sidebar.feed_actions.unfollow_feed'),
@@ -148,12 +137,13 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         },
       },
       { type: 'separator' },
-      { label: t('sidebar.feed_actions.open_feed_in_browser', { which }), onClick: () => window.open(feed.url, '_blank') },
-      { label: t('sidebar.feed_actions.open_site_in_browser', { which }), onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
+      buildMoveToCategorySubmenu(feed),
       { type: 'separator' },
-      { label: t('sidebar.feed_actions.copy_feed_url'), onClick: () => copyText(feed.url, 'Feed URL') },
-      { label: t('sidebar.feed_actions.copy_feed_id'), onClick: () => copyText(String(feed.id), 'Feed ID') },
-  ]
+      { label: t('sidebar.feed_actions.open_feed_in_browser', { which: whichTab }), onClick: () => window.open(feed.url, '_blank') },
+      { label: t('sidebar.feed_actions.open_site_in_browser', { which: whichTab }), onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
+      { label: t('sidebar.feed_actions.copy_feed_id'), shortcut: '⌘⇧C', onClick: () => copyText(String(feed.id), 'Feed ID') },
+    ]
+  }
 
   /* 資料夾選單（照 Folo FeedCategory 的 context menu：標已讀/改名/更改視圖/取消分組/全部退訂） */
   const [renameFolder, setRenameFolder] = useState<{ name: string; feeds: Feed[] } | null>(null)
@@ -229,9 +219,6 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
           <HeaderIconButton title={t('words.discover', { ns: 'common', defaultValue: '發現' })} onClick={onOpenDiscover}>
             <AddIcon className="size-5" />
           </HeaderIconButton>
-          <HeaderIconButton title={t('entry_list_header.refetch')} onClick={() => refreshMutation.mutate()}>
-            <RefreshIcon className={clsx('size-[18px]', refreshMutation.isPending && 'animate-spin')} />
-          </HeaderIconButton>
           <HeaderIconButton title={t('words.settings', { ns: 'common', defaultValue: '設定' })} onClick={() => setShowSettings(true)}>
             <SettingsIcon className="size-[18px]" />
           </HeaderIconButton>
@@ -259,7 +246,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
                 {v.icon}
                 {settings.sidebarShowUnreadCount ? (
                   <span className="h-2.5 text-[0.625rem] font-medium leading-none">
-                    {unread ? (unread > 99 ? '99+' : unread) : ''}
+                    {unread}
                   </span>
                 ) : (
                   <span
@@ -282,9 +269,6 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         </div>
         <div className="ml-2 flex items-center gap-3 text-sm text-text-secondary">
           <SortButton />
-          {settings.sidebarShowUnreadCount && (
-            <span className="text-xs tabular-nums">{unreadByView.get(selection.view) || ''}</span>
-          )}
         </div>
       </div>
 
@@ -415,10 +399,7 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
 
   return (
     <>
-      <div className="mb-1 mt-1 flex h-6 w-full shrink-0 items-center rounded-md px-2.5 text-xs font-semibold text-text-secondary">
-        <FeedsLabel />
-      </div>
-      <div className="space-y-px">
+      <div className="mt-1 space-y-px">
         {[...folders.entries()].map(([folderName, folderFeeds]) => (
           <FeedCategory
             key={folderName}
@@ -527,11 +508,6 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
       </div>
     </ContextMenu>
   )
-}
-
-function FeedsLabel() {
-  const { t } = useTranslation()
-  return <>{t('words.feeds', { ns: 'common' })}</>
 }
 
 /* 重新命名分類（批次更新該資料夾所有 feed 的 folder 欄位） */

@@ -197,7 +197,7 @@ export default function App() {
         width={feedColWidth}
       />
       <Splitter
-        onDrag={(dx, start) => setFeedColWidth(Math.min(300, Math.max(240, start + dx)))}
+        onDrag={(dx, start) => setFeedColWidth(Math.min(300, Math.max(220, start + dx)))}
         getStart={() => feedColWidth}
         onEnd={() => localStorage.setItem('folo-lite:feedColWidth', String(feedColWidth))}
       />
