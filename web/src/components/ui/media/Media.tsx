@@ -1,7 +1,7 @@
 // 照抄 Folo components/ui/media/Media.tsx，去除單機版用不到的部分：
 // img-proxy（無代理直連原圖）、blurhash（feed 資料沒有 hash，占位改 bg-border）、
 // popper 預覽（由外層 lightbox 處理）、IndexedDB 尺寸快取（改由 onLoad 回報）
-import { memo, useMemo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
+import { memo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
 import { cn } from '../../../lib/cn'
 import { VideoPlayer, type VideoPlayerRef } from './VideoPlayer'
 
@@ -40,7 +40,8 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
     src && isImageLoadedSet.has(src) ? 'loaded' : 'loading',
   )
 
-  const InnerContent = useMemo(() => {
+  // 注意：不能用 useMemo 包（先前版本漏掉 rest 依賴，onClick/onLoad 會抓到過期 closure）
+  const InnerContent = (() => {
     switch (type) {
       case 'photo': {
         return (
@@ -83,8 +84,7 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
         return null
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, src, previewImageUrl, thumbnail, videoClassName, inline, mediaLoadState, mediaContainerClassName])
+  })()
 
   if (!type || !src) return null
 
@@ -136,7 +136,10 @@ const VideoPreview: FC<{
   thumbnail?: boolean
   videoClassName?: string
 }> = ({ src, previewImageUrl, thumbnail = false, videoClassName }) => {
-  const [isInitVideoPlayer, setIsInitVideoPlayer] = useState(!previewImageUrl)
+  // <video> 只在 hover 期間存在（進入掛載、離開卸載）。
+  // 不能像舊版「沒 poster 就一掛載建立、hover 過就永久保留」：Chrome 全頁約 75 個
+  // 媒體元素/解碼器上限，圖片牆的影片卡會把解碼器與 GPU 記憶體吃光（整頁黑屏）
+  const [isInitVideoPlayer, setIsInitVideoPlayer] = useState(false)
   const [videoRef, setVideoRef] = useState<VideoPlayerRef | null>(null)
   const [, forceUpdate] = useState(0)
   const isPaused = videoRef ? videoRef.getState().paused : true
@@ -144,20 +147,20 @@ const VideoPreview: FC<{
   return (
     <div
       className="size-full"
-      onMouseEnter={() => {
-        videoRef?.controls.play()?.then(() => forceUpdate((n) => n + 1))
-      }}
+      onMouseEnter={() => setIsInitVideoPlayer(true)}
       onMouseLeave={() => {
         videoRef?.controls.pause()
+        setIsInitVideoPlayer(false)
+        setVideoRef(null)
         requestAnimationFrame(() => forceUpdate((n) => n + 1))
       }}
     >
       {!isInitVideoPlayer ? (
-        <img
-          src={previewImageUrl}
-          className={cn('size-full object-cover', videoClassName)}
-          onMouseEnter={() => setIsInitVideoPlayer(true)}
-        />
+        previewImageUrl ? (
+          <img src={previewImageUrl} className={cn('size-full object-cover', videoClassName)} />
+        ) : (
+          <span className={cn('block size-full bg-black/80', videoClassName)} />
+        )
       ) : (
         <VideoPlayer
           variant={thumbnail ? 'thumbnail' : 'preview'}
@@ -166,6 +169,9 @@ const VideoPreview: FC<{
           poster={previewImageUrl}
           ref={setVideoRef}
           muted
+          autoPlay
+          onPlay={() => forceUpdate((n) => n + 1)}
+          onPause={() => forceUpdate((n) => n + 1)}
           className={cn('not-prose relative size-full object-cover', videoClassName)}
         />
       )}

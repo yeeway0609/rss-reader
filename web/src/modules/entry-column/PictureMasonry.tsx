@@ -107,6 +107,9 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
       (obsEntries) => {
         const ids: number[] = []
         for (const oe of obsEntries) {
+          // isConnected：masonic 虛擬化卸載節點時 IO 會補發一次 rect 全 0 的事件，
+          // 沒這個判斷會把「只是被回收」的項目誤標已讀
+          if (!oe.target.isConnected) continue
           if (!oe.isIntersecting && oe.boundingClientRect.bottom < root.getBoundingClientRect().top) {
             const id = Number((oe.target as HTMLElement).dataset.entryId)
             const entry = entriesRef.current.find((e) => e.id === id)
@@ -135,6 +138,9 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
         }
       }
     } else {
+      // 卸載時解除觀察，否則 IO 會抓著已脫離的節點（記憶體洩漏）
+      const prev = itemRefs.current.get(entryId)
+      if (prev) intersectionObserver?.unobserve(prev)
       itemRefs.current.delete(entryId)
     }
   }, [intersectionObserver])
@@ -150,10 +156,19 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
     onScrolledPastRef.current?.([entry.id])
   }, [])
 
-  /* masonic：positioner 依寬度/欄數重建，resizeObserver 追蹤項目高度變化（圖片載入撐開） */
+  /* masonic：positioner 依寬度/欄數重建，resizeObserver 追蹤項目高度變化（圖片載入撐開）。
+   * 列表「非附加式」變動（切換訂閱源、未讀過濾移除項目）時 positioner 的 index→位置快取會失效，
+   * 用 resetKey 強制重建；單純往後加頁（無限捲動）不重建 */
+  const prevIdsRef = useRef<number[]>([])
+  const resetKeyRef = useRef(0)
+  const ids = entries.map((e) => e.id)
+  const isAppendOnly = prevIdsRef.current.length <= ids.length &&
+    prevIdsRef.current.every((id, i) => ids[i] === id)
+  if (!isAppendOnly) resetKeyRef.current++
+  prevIdsRef.current = ids
   const positioner = usePositioner(
     { width: width || 1, columnWidth: itemWidth || 1, columnGutter: GUTTER, columnCount },
-    [entries.length === 0 ? 0 : 1],
+    [resetKeyRef.current],
   )
   const masonicResizeObserver = useResizeObserver(positioner)
 
@@ -248,15 +263,29 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
     ? (firstPhoto || media.length ? itemWidth / (ratio ?? 1) : undefined)
     : itemWidth // 網格模式固定方形
 
-  /* hover 工具列 / 右鍵選單（對應 Folo EntryItemWrapper 的 ActionBar + context menu） */
+  /* hover 工具列 / 右鍵選單（照 Folo EntryItemWrapper：showAction state，
+   * hover 才掛載 ActionBar——平時 DOM 完全沒有工具列，不是渲染後用 CSS 藏起來） */
   const queryClient = useQueryClient()
   const { buildEntryMenu } = useEntryActions()
   const toggleState = (e: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
     api.setState(e.id, state).then(() => queryClient.invalidateQueries())
+  const [showAction, setShowAction] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   return (
     <ContextMenu items={buildEntryMenu(entry)}>
-    <div ref={registerRef} data-entry-id={entry.id} className="group group/wrapper relative rounded-md">
+    <div
+      ref={registerRef}
+      data-entry-id={entry.id}
+      className="group group/wrapper relative rounded-md"
+      onMouseEnter={() => setShowAction(true)}
+      onMouseLeave={(e) => {
+        // 滑進工具列（是自己的子節點）不算離開（Folo 同款 relatedTarget 判斷）
+        const { relatedTarget, currentTarget } = e
+        if (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)) return
+        setShowAction(false)
+      }}
+    >
       {media.length > 0 ? (
         <div className="relative" style={{ height: mediaHeight }}>
           <SwipeMedia
@@ -277,7 +306,14 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
               {slide + 1}/{media.length}
             </div>
           )}
-          <EntryHoverActions entry={entry} toggleState={toggleState} moreItems={buildEntryMenu(entry)} />
+          {(showAction || menuOpen) && (
+            <EntryHoverActions
+              entry={entry}
+              toggleState={toggleState}
+              moreItems={buildEntryMenu(entry)}
+              onMenuOpenChange={setMenuOpen}
+            />
+          )}
         </div>
       ) : (
         <div className="center aspect-video flex-col gap-1 rounded-md bg-material-medium text-xs text-text-secondary">

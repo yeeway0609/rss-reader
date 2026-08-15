@@ -8,22 +8,25 @@ import { DropdownMenu, type MenuItem } from '../../components/ui/context-menu'
 import { Tooltip } from '../../components/ui/tooltip'
 import { cn } from '../../lib/cn'
 
-export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, className }: {
+export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, onMenuOpenChange, className }: {
   entry: EntrySummary
   toggleState: (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) => void
   /** ⋯ 更多操作選單（buildEntryMenu 的結果）；未提供則不顯示 ⋯ 鈕 */
   moreItems?: MenuItem[]
   /** 第一列往下收進容器內（Folo 同款），避免被捲動容器上緣裁掉 */
   isFirstItem?: boolean
+  /** ⋯ 選單開闔通知：宿主用來在滑鼠離開時保住工具列不被卸載 */
+  onMenuOpenChange?: (open: boolean) => void
   className?: string
 }) {
   const { t } = useTranslation()
+  // 照 Folo EntryItemWrapper 的 ActionBar：本元件由宿主「hover 才掛載」（showAction state），
+  // 平時 DOM 裡完全不存在。切勿改回常駐＋CSS 隱藏——幾十個隱形 backdrop-blur 層會把 GPU 撐爆（整頁黑屏）
   return (
     <div
       className={cn(
-        // Folo ActionBar：騎在項目上緣（-translate-y-1/2），不佔內容空間
-        'pointer-events-none absolute -right-2 top-0 z-[2] -translate-y-1/2 rounded-lg border border-gray-200 bg-white/90 p-1 shadow-sm backdrop-blur-sm dark:border-neutral-900 dark:bg-neutral-900',
-        'flex items-center gap-0.5 opacity-0 transition-opacity duration-200 group-hover/wrapper:pointer-events-auto group-hover/wrapper:opacity-100',
+        'absolute -right-2 top-0 z-[2] -translate-y-1/2 rounded-lg border border-gray-200 bg-white/90 p-1 shadow-sm backdrop-blur-sm dark:border-neutral-900 dark:bg-neutral-900',
+        'flex items-center gap-0.5',
         isFirstItem && 'top-4 translate-y-0',
         className,
       )}
@@ -50,7 +53,7 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
         </MiniAction>
       )}
       {moreItems && moreItems.length > 0 && (
-        <DropdownMenu items={moreItems}>
+        <DropdownMenu items={moreItems} onOpenChange={onMenuOpenChange}>
           <button
             onClick={(e) => e.stopPropagation()}
             title={t('entry_actions.more', { defaultValue: '更多操作' })}

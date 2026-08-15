@@ -1,7 +1,7 @@
 // Folo components/ui/media/VideoPlayer.tsx 的精簡版：
 // 只實作 SwipeMedia / Media 用到的 thumbnail/preview 變體（muted、無控制列、hover 播放），
 // 保留相同的 VideoPlayerRef 介面（getState().paused + controls.play/pause）
-import { useImperativeHandle, useRef, useState, type VideoHTMLAttributes } from 'react'
+import { useImperativeHandle, useRef, type VideoHTMLAttributes } from 'react'
 import { cn } from '../../../lib/cn'
 
 export type VideoPlayerRef = {
@@ -21,16 +21,18 @@ type VideoPlayerProps = {
 
 export function VideoPlayer({ ref, src, className, variant = 'preview', ...rest }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const [paused, setPaused] = useState(true)
+  // paused 走 ref、handle 依賴 []：handle 每次 render 重建的話，callback ref（父層 setState）
+  // 會被反覆以 null/新物件呼叫 → 無限更新迴圈 → React 整棵卸載（畫面全黑）
+  const pausedRef = useRef(true)
 
   useImperativeHandle(ref, () => ({
     getElement: () => videoRef.current,
-    getState: () => ({ paused }),
+    getState: () => ({ paused: pausedRef.current }),
     controls: {
       play: () => videoRef.current?.play(),
       pause: () => videoRef.current?.pause(),
     },
-  }))
+  }), [])
 
   return (
     <video
@@ -39,8 +41,8 @@ export function VideoPlayer({ ref, src, className, variant = 'preview', ...rest 
       loop
       playsInline
       preload="metadata"
-      onPlay={() => setPaused(false)}
-      onPause={() => setPaused(true)}
+      onPlay={(e) => { pausedRef.current = false; rest.onPlay?.(e) }}
+      onPause={(e) => { pausedRef.current = true; rest.onPause?.(e) }}
       className={cn(variant === 'thumbnail' && 'size-full object-cover', className)}
       {...rest}
     />

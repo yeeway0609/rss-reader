@@ -141,9 +141,13 @@ function renderDropdownItems(items: MenuItem[]) {
 }
 
 /* 「⋯」下拉選單（Radix DropdownMenu，項目樣式同右鍵選單） */
-export function DropdownMenu({ items, children }: { items: MenuItem[]; children: ReactNode }) {
+export function DropdownMenu({ items, children, onOpenChange }: {
+  items: MenuItem[]
+  children: ReactNode
+  onOpenChange?: (open: boolean) => void
+}) {
   return (
-    <DropdownMenuPrimitive.Root>
+    <DropdownMenuPrimitive.Root onOpenChange={onOpenChange}>
       <DropdownMenuPrimitive.Trigger asChild>{children}</DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>
         <DropdownMenuPrimitive.Content sideOffset={4} align="end" className={menuContentStyle}>

@@ -113,7 +113,7 @@ export function SwipeMedia({
           {emblaApi?.canScrollPrev() && (
             <button
               type="button"
-              className="center absolute left-2 top-1/2 size-8 -translate-y-1/2 rounded-full border border-border bg-material-medium text-white opacity-0 backdrop-blur-xl duration-200 group-hover:opacity-100"
+              className="center absolute left-2 top-1/2 size-8 -translate-y-1/2 invisible rounded-full border border-border bg-material-medium text-white opacity-0 backdrop-blur-xl transition-[opacity,visibility] duration-200 group-hover:visible group-hover:opacity-100"
               onClick={scrollPrev}
               onDoubleClick={(e) => e.stopPropagation()}
             >
@@ -123,7 +123,7 @@ export function SwipeMedia({
           {emblaApi?.canScrollNext() && (
             <button
               type="button"
-              className="center absolute right-2 top-1/2 size-8 -translate-y-1/2 rounded-full border border-border bg-material-medium text-white opacity-0 backdrop-blur-xl duration-200 group-hover:opacity-100"
+              className="center absolute right-2 top-1/2 size-8 -translate-y-1/2 invisible rounded-full border border-border bg-material-medium text-white opacity-0 backdrop-blur-xl transition-[opacity,visibility] duration-200 group-hover:visible group-hover:opacity-100"
               onClick={scrollNext}
               onDoubleClick={(e) => e.stopPropagation()}
             >

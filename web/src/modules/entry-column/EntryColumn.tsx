@@ -98,11 +98,17 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     // 後端背景抓取，輪詢進度，完成後刷新列表（原 sidebar 重新獲取鈕的邏輯搬過來）
     onSuccess: () => new Promise<void>((resolve) => {
       const poll = setInterval(async () => {
-        const status = await api.refreshStatus()
-        if (!status.running) {
+        try {
+          const status = await api.refreshStatus()
+          if (!status.running) {
+            clearInterval(poll)
+            queryClient.invalidateQueries()
+            toast.success(`已完成更新（${status.done} 個 Feed）`)
+            resolve()
+          }
+        } catch {
+          // 查詢失敗就停止輪詢，避免孤兒 interval 每 2 秒打一次到天荒地老
           clearInterval(poll)
-          queryClient.invalidateQueries()
-          toast.success(`已完成更新（${status.done} 個 Feed）`)
           resolve()
         }
       }, 2000)
@@ -487,6 +493,10 @@ function EntryList({
 
   const { buildEntryMenu } = useEntryActions()
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // 照 Folo EntryItemWrapper 的 showAction：hover 到哪列才「掛載」那列的工具列
+  // （不能常駐渲染再用 CSS 藏：幾十列隱形 backdrop-blur/Radix 元件會拖垮 GPU）
+  const [hoverBarId, setHoverBarId] = useState<number | null>(null)
+  const [menuOpenId, setMenuOpenId] = useState<number | null>(null)
 
   return (
     <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
@@ -512,13 +522,19 @@ function EntryList({
                 data-active={row.entry.id === selectedEntryId}
                 onClick={() => onSelectEntry(row.entry.id)}
                 onMouseEnter={() => {
+                  setHoverBarId(row.entry.id)
                   if (!hoverMarkUnread || row.entry.read) return
                   hoverTimer.current = setTimeout(() => {
                     if (onScrolledPast) onScrolledPast([row.entry.id])
                     else toggleState(row.entry, { read: true })
                   }, 233)
                 }}
-                onMouseLeave={() => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }}
+                onMouseLeave={(e) => {
+                  if (hoverTimer.current) clearTimeout(hoverTimer.current)
+                  const { relatedTarget, currentTarget } = e
+                  if (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)) return
+                  setHoverBarId((id) => (id === row.entry.id ? null : id))
+                }}
                 className={clsx(
                   readableContentMaxWidth, 'pl-4 pr-3',
                   view === 'SocialMedia' && '@[700px]:pl-6 @[1024px]:pr-4',
@@ -528,8 +544,16 @@ function EntryList({
                 {view === 'SocialMedia'
                   ? <SocialMediaItem entry={row.entry} />
                   : <ListItem entry={row.entry} />}
-                {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列） */}
-                <EntryHoverActions entry={row.entry} toggleState={toggleState} moreItems={buildEntryMenu(row.entry)} isFirstItem={vi.index === 0} />
+                {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列，hover 才掛載） */}
+                {(hoverBarId === row.entry.id || menuOpenId === row.entry.id) && (
+                  <EntryHoverActions
+                    entry={row.entry}
+                    toggleState={toggleState}
+                    moreItems={buildEntryMenu(row.entry)}
+                    isFirstItem={vi.index === 0}
+                    onMenuOpenChange={(open) => setMenuOpenId(open ? row.entry.id : null)}
+                  />
+                )}
               </div>
               </ContextMenu>
             )}
