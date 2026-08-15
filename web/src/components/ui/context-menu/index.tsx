@@ -9,8 +9,12 @@ export type MenuItem =
   | {
       type?: 'item'
       label: string
+      /** 左側 icon：iconify class 字串或自訂節點（Folo dropdown item 樣式） */
+      icon?: string | ReactNode
       /** 右側快捷鍵標示（如 "S"、"⇧⌘V"） */
       shortcut?: string
+      /** 右側打勾（Folo 分類/列表子選單的選中狀態） */
+      checked?: boolean
       danger?: boolean
       onClick: () => void
     }
@@ -30,7 +34,7 @@ const menuContentStyle = cn(
   'dark:border dark:border-border/50',
 )
 const menuItemStyle = (danger?: boolean) => cn(
-  'relative flex cursor-default select-none items-center gap-6 rounded-[5px] px-2.5 py-1.5 outline-none',
+  'relative flex cursor-default select-none items-center gap-2 rounded-[5px] px-2.5 py-1.5 outline-none',
   'h-[28px]',
   'data-[highlighted]:text-accent data-[highlighted]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent,#ff5c00))]',
   'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
@@ -47,7 +51,13 @@ const MenuInnerGlow = () => (
 function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => void }> }) {
   return (
     <>
+      {item.icon && (
+        typeof item.icon === 'string'
+          ? <span className={cn(item.icon, '-ml-0.5 size-4 shrink-0')} />
+          : <span className="-ml-0.5 inline-flex size-4 shrink-0 items-center justify-center">{item.icon}</span>
+      )}
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.checked && <span className="icon-[mingcute--check-line] -mr-0.5 size-3.5 shrink-0" />}
       {item.shortcut && <kbd className="shrink-0 font-sans text-xs opacity-50">{item.shortcut}</kbd>}
     </>
   )

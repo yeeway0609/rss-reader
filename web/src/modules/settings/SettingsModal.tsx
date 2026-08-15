@@ -9,8 +9,8 @@ import { Select } from '../../components/ui/select'
 import { Switch } from '../../components/ui/switch'
 import { CloseIcon, PaletteIcon, SettingsGearIcon } from '../../components/icons'
 import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '../../atoms/settings'
-import { useEntryActions } from '../command/entry-actions'
 import { views as viewsList } from '../../constants/views'
+import { CustomizeToolbarModal } from '../customize-toolbar/modal'
 import { ScrollArea } from '../../components/ui/scroll-area'
 import { Button } from '../../components/ui/button'
 import { confirmDialog } from '../../components/ui/modal/confirm'
@@ -267,6 +267,7 @@ function MarkReadMatrix() {
 
 function AppearanceTab() {
   const { settings, set } = useSettings()
+  const [showCustomizeToolbar, setShowCustomizeToolbar] = useState(false)
   const [colorMode, setColorModeState] = useState<ColorMode>(getColorMode())
   const changeColorMode = (mode: ColorMode) => {
     setColorModeState(mode)
@@ -444,7 +445,10 @@ function AppearanceTab() {
       </SettingRow>
 
       <SectionTitle>自訂工具欄</SectionTitle>
-      <ToolbarCustomizer />
+      <SettingRow label="自訂工具欄" description="自訂條目內容工具列。">
+        <Button variant="outline" onClick={() => setShowCustomizeToolbar(true)}>自訂</Button>
+      </SettingRow>
+      {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}
 
       <SectionTitle>自訂</SectionTitle>
       <div className="py-2">
@@ -461,73 +465,3 @@ function AppearanceTab() {
   )
 }
 
-/* A1 自訂工具欄：主工具欄與「⋯」選單之間搬移、上下排序 */
-function ToolbarCustomizer() {
-  const { settings, set } = useSettings()
-  const { getAction } = useEntryActions()
-
-  const labelOf = (id: string) =>
-    id === 'readability' ? '易讀性檢視'
-      : id === 'zoomIn' ? '放大內文字體'
-      : id === 'zoomOut' ? '縮小內文字體'
-      : getAction(id)?.label ?? id
-
-  const move = (list: 'toolbarMain' | 'toolbarMore', index: number, delta: number) => {
-    const arr = [...settings[list]]
-    const target = index + delta
-    if (target < 0 || target >= arr.length) return
-    ;[arr[index], arr[target]] = [arr[target], arr[index]]
-    set(list, arr)
-  }
-
-  const transfer = (from: 'toolbarMain' | 'toolbarMore', index: number) => {
-    const to = from === 'toolbarMain' ? 'toolbarMore' : 'toolbarMain'
-    const fromArr = [...settings[from]]
-    const [id] = fromArr.splice(index, 1)
-    set(from, fromArr)
-    set(to, [...settings[to], id])
-  }
-
-  const List = ({ listKey, title }: { listKey: 'toolbarMain' | 'toolbarMore'; title: string }) => (
-    <div className="min-w-0 flex-1">
-      <div className="mb-1.5 text-xs text-text-secondary">{title}</div>
-      <div className="space-y-1 rounded-lg border border-border p-1.5">
-        {settings[listKey].map((id, i) => (
-          <div key={id} className="flex items-center gap-1 rounded-md bg-material-medium px-2 py-1 text-xs">
-            <span className="min-w-0 flex-1 truncate">{labelOf(id)}</span>
-            <MiniBtn title="上移" onClick={() => move(listKey, i, -1)}>↑</MiniBtn>
-            <MiniBtn title="下移" onClick={() => move(listKey, i, 1)}>↓</MiniBtn>
-            <MiniBtn
-              title={listKey === 'toolbarMain' ? '移到「⋯」選單' : '移到主工具欄'}
-              onClick={() => transfer(listKey, i)}
-            >
-              {listKey === 'toolbarMain' ? '→' : '←'}
-            </MiniBtn>
-          </div>
-        ))}
-        {settings[listKey].length === 0 && (
-          <div className="px-2 py-1 text-xs text-text-tertiary">（空）</div>
-        )}
-      </div>
-    </div>
-  )
-
-  return (
-    <div className="flex gap-3 py-2">
-      <List listKey="toolbarMain" title="主工具欄" />
-      <List listKey="toolbarMore" title="「⋯」選單" />
-    </div>
-  )
-}
-
-function MiniBtn({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      title={title}
-      onClick={onClick}
-      className="flex size-5 shrink-0 items-center justify-center rounded text-text-tertiary hover:bg-item-hover hover:text-text"
-    >
-      {children}
-    </button>
-  )
-}

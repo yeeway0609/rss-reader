@@ -145,6 +145,14 @@ body {
     0 1px 4px rgb(0 0 0 / 0.1);
 }
 
+/* 隱藏捲軸（Folo 的 scrollbar-none，TOC 用） */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Folo tailwind-extend.css 的 .kbd */
 @utility kbd {
   background: var(--c-background);

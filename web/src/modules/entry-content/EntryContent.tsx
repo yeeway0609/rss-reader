@@ -1,5 +1,5 @@
 // 對應 Folo modules/entry-content：header（3.25rem 動作列）+ EntryTitle + 內文 + Readability
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api'
@@ -20,12 +20,21 @@ import { ScrollArea } from '../../components/ui/scroll-area'
 import { Kbd } from '../../components/ui/kbd'
 import { motion } from 'motion/react'
 import { cn } from '../../lib/cn'
+import { ContainerToc } from './ContainerToc'
+import { CustomizeToolbarModal, FontZoomIcon } from '../customize-toolbar/modal'
 
 export function EntryContent({ entryId, onClose }: { entryId: number; onClose: () => void }) {
   const { t } = useTranslation()
   const { settings, set } = useSettings()
-  const scrollElRef = useRef<HTMLDivElement>(null)
+  const scrollElRef = useRef<HTMLDivElement | null>(null)
+  // TOC / 閱讀進度需要在元素掛載後重新渲染，故同時存進 state（callback-ref 模式）
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
+  const attachScrollEl = useCallback((el: HTMLDivElement | null) => {
+    scrollElRef.current = el
+    setScrollEl(el)
+  }, [])
   const [readabilityOn, setReadabilityOn] = useState(false)
+  const [showCustomizeToolbar, setShowCustomizeToolbar] = useState(false)
 
   const entryQuery = useQuery({
     queryKey: ['entry', entryId],
@@ -89,7 +98,13 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
     : entry?.content
 
   /* 程式碼高亮（shiki，A6）：lang 缺失時用 flourite 猜測（guessCodeLanguage） */
-  const contentElRef = useRef<HTMLDivElement>(null)
+  const contentElRef = useRef<HTMLDivElement | null>(null)
+  // 內文元素也存進 state：TOC 要在內文掛載後掃描 h1–h6
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null)
+  const attachContentEl = useCallback((el: HTMLDivElement | null) => {
+    contentElRef.current = el
+    setContentEl(el)
+  }, [])
   useEffect(() => {
     if (!displayContent) return
     const el = contentElRef.current
@@ -143,7 +158,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
   }, [displayContent, settings.codeHighlightThemeLight, settings.codeHighlightThemeDark, settings.guessCodeLanguage])
 
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden bg-background">
+    <div className="@container flex h-full min-w-0 flex-col overflow-hidden bg-background">
       {/* AIEntryHeader：h-top-header = 3.25rem */}
       <nav className="relative z-10 flex h-[3.25rem] w-full shrink-0 items-center justify-between gap-3 bg-background px-4">
         {/* EntryHeaderBreadcrumb：預設顯示 feed 名，捲動後淡入文章標題 */}
@@ -171,7 +186,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
               {/* 工具欄按鈕依 settings.toolbarMain 排序（A1 自訂工具欄） */}
               {settings.toolbarMain.map((id) => {
                 if (id === 'zoomIn' || id === 'zoomOut') {
-                  const delta = id === 'zoomIn' ? 1 : -1
+                  const delta = id === 'zoomIn' ? 2 : -2
                   const next = Math.min(24, Math.max(12, settings.contentFontSize + delta))
                   return (
                     <ActionButton
@@ -179,7 +194,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                       title={`${id === 'zoomIn' ? '放大' : '縮小'}內文字體（${settings.contentFontSize}px）`}
                       onClick={() => set('contentFontSize', next)}
                     >
-                      <span className={cn(id === 'zoomIn' ? 'icon-[mingcute--zoom-in-line]' : 'icon-[mingcute--zoom-out-line]', 'size-4')} />
+                      <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />
                     </ActionButton>
                   )
                 }
@@ -210,12 +225,39 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                   </ActionButton>
                 )
               })}
-              {/* ⋯ 更多選單（settings.toolbarMore） */}
+              {/* ⋯ 更多選單（照 Folo MoreActions：toolbarMore 項目 + 分隔線 + 自訂工具欄） */}
               <DropdownMenu
-                items={settings.toolbarMore
-                  .map((id) => getAction(id))
-                  .filter((a): a is NonNullable<typeof a> => !!a && (!a.available || a.available(entry)))
-                  .map((a): MenuItem => ({ label: a.label, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }))}
+                items={[
+                  ...settings.toolbarMore
+                    .map((id): MenuItem | null => {
+                      // readability / zoomIn / zoomOut 是閱讀面板的特殊動作，不在 entry-actions registry
+                      if (id === 'readability') {
+                        return {
+                          label: t('entry_content.readability', { defaultValue: '易讀性檢視' }),
+                          icon: readabilityOn ? 'icon-[mingcute--document-fill]' : 'icon-[mingcute--document-line]',
+                          onClick: () => setReadabilityOn((v) => !v),
+                        }
+                      }
+                      if (id === 'zoomIn' || id === 'zoomOut') {
+                        const delta = id === 'zoomIn' ? 2 : -2
+                        return {
+                          label: id === 'zoomIn' ? '放大內文字體' : '縮小內文字體',
+                          icon: <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />,
+                          onClick: () => set('contentFontSize', Math.min(24, Math.max(12, settings.contentFontSize + delta))),
+                        }
+                      }
+                      const a = getAction(id)
+                      if (!a || (a.available && !a.available(entry))) return null
+                      return { label: a.label, icon: a.icon, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
+                    })
+                    .filter((x): x is MenuItem => !!x),
+                  { type: 'separator' },
+                  {
+                    label: t('customizeToolbar.title', { ns: 'settings', defaultValue: '自訂工具欄' }),
+                    icon: 'icon-[mingcute--settings-7-line]',
+                    onClick: () => setShowCustomizeToolbar(true),
+                  },
+                ]}
               >
                 <button className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text">
                   <span className="icon-[mingcute--more-1-line] size-4" />
@@ -228,7 +270,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
 
       <ScrollArea
         className="h-0 flex-1"
-        viewportRef={scrollElRef}
+        viewportRef={attachScrollEl}
         onViewportScroll={(e) => setIsAtTop(e.currentTarget.scrollTop < 80)}
       >
         <div
@@ -321,8 +363,10 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
               )}
               {displayContent ? (
                 <div
-                  ref={contentElRef}
-                  className="prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg"
+                  // key 含 readability 狀態：切換全文時重掛，讓 TOC 重新掃描標題
+                  key={readabilityOn && readabilityQuery.data ? 'readability' : 'raw'}
+                  ref={attachContentEl}
+                  className="prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg prose-headings:scroll-mt-24"
                   style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
                   dangerouslySetInnerHTML={{ __html: displayContent }}
                 />
@@ -337,10 +381,14 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 </p>
               )}
             </div>
+            {/* TOC + 閱讀進度（Folo ContainerToc）：面板 ≥770px 才顯示，貼在內文右外側 */}
+            <ContainerToc contentEl={contentEl} scrollEl={scrollEl} />
           </motion.div>
         )}
         </div>
       </ScrollArea>
+
+      {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}
 
       {imageZoom && entry && (
         <MediaLightbox
