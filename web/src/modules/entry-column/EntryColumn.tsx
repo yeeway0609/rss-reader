@@ -257,31 +257,95 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           transition={{ duration: 0.15 }}
         >
         {view.gridMode ? (
-          <PictureMasonry
-            entries={entries}
-            onOpen={onSelectEntry}
-            scrollElement={scrollEl}
-            onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
-            onRendered={settings.renderMarkUnread[selection.view] ? markScrolledPast : undefined}
-          />
+          <>
+            <PictureMasonry
+              entries={entries}
+              onOpen={onSelectEntry}
+              scrollElement={scrollEl}
+              onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
+              onRendered={settings.renderMarkUnread[selection.view] ? markScrolledPast : undefined}
+            />
+            {!entriesQuery.hasNextPage && <FooterMarkItem view={selection.view} entries={entries} />}
+          </>
         ) : (
-          <EntryList
-            entries={entries}
-            view={selection.view}
-            scrollElement={scrollEl}
-            selectedEntryId={selectedEntryId}
-            onSelectEntry={onSelectEntry}
-            hasNextPage={!!entriesQuery.hasNextPage}
-            fetchNextPage={() => entriesQuery.fetchNextPage()}
-            isFetchingNextPage={entriesQuery.isFetchingNextPage}
-            onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
-            groupByDate={settings.groupByDate}
-            hoverMarkUnread={settings.hoverMarkUnread[selection.view]}
-          />
+          <>
+            <EntryList
+              entries={entries}
+              view={selection.view}
+              scrollElement={scrollEl}
+              selectedEntryId={selectedEntryId}
+              onSelectEntry={onSelectEntry}
+              hasNextPage={!!entriesQuery.hasNextPage}
+              fetchNextPage={() => entriesQuery.fetchNextPage()}
+              isFetchingNextPage={entriesQuery.isFetchingNextPage}
+              onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
+              groupByDate={settings.groupByDate}
+              hoverMarkUnread={settings.hoverMarkUnread[selection.view]}
+            />
+            {!entriesQuery.hasNextPage && <FooterMarkItem view={selection.view} entries={entries} />}
+          </>
         )}
         </motion.div>
       </ScrollArea>
       )}
+    </div>
+  )
+}
+
+/* 照 Folo components/FooterMarkItem.tsx：列表尾端的「標記以上為已讀」+ 結尾分隔線 */
+function FooterMarkItem({ view, entries }: { view: string; entries: EntrySummary[] }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [status, setStatus] = useState<'initial' | 'done'>('initial')
+
+  const markAbove = () => {
+    const ids = entries.filter((e) => !e.read).map((e) => e.id)
+    api.markReadBatch(ids).then(() => {
+      setStatus('done')
+      queryClient.invalidateQueries()
+    })
+  }
+
+  const whichText = t('words.which.above', { ns: 'common', defaultValue: '以上' })
+  const label = status === 'done'
+    ? t('mark_all_read_button.done')
+    : t('mark_all_read_button.mark_as_read').replace('<which />', whichText)
+
+  const button = (buttonClassName: string, iconClassName: string) => (
+    <button
+      type="button"
+      disabled={status === 'done'}
+      className={clsx(
+        'flex items-center text-sm text-text-secondary transition-colors duration-200 hover:bg-item-hover hover:text-text disabled:opacity-60',
+        buttonClassName,
+      )}
+      onClick={markAbove}
+    >
+      <span className={clsx('icon-[mingcute--check-circle-line]', iconClassName)} />
+      <span className="duration-200">{label}</span>
+    </button>
+  )
+
+  if (view === 'SocialMedia') {
+    return (
+      <div className="relative flex w-full flex-col items-center">
+        {button('mx-auto mb-4 w-full justify-center py-4 pl-4 @[700px]:pl-6', 'mr-1 text-lg')}
+        <div aria-hidden className="pointer-events-none h-px w-full max-w-full bg-border/70" />
+      </div>
+    )
+  }
+  if (view === 'Pictures') {
+    return (
+      <div className="relative mt-6 flex w-full flex-col">
+        {button('w-full justify-center py-4', 'mr-1 text-base')}
+        <div aria-hidden className="pointer-events-none h-px w-full bg-border/70" />
+      </div>
+    )
+  }
+  return (
+    <div className={clsx('relative mx-auto flex w-full flex-col', readableContentMaxWidth)}>
+      {button('w-full justify-start py-4 pl-3 pr-4', 'mr-3 w-7 text-base')}
+      <div aria-hidden className="pointer-events-none mx-3 h-px bg-border/70" />
     </div>
   )
 }
