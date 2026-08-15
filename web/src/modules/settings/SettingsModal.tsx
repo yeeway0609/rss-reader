@@ -131,7 +131,7 @@ function GeneralTab() {
       <SettingRow label="自動分組" description="沒有資料夾的訂閱源依網站自動聚合（同網域 2 個以上成組）">
         <Switch checked={settings.autoGroup} onChange={(v) => set('autoGroup', v)} />
       </SettingRow>
-      <SettingRow label="隱藏全部已讀的訂閱源" description="僅在「只顯示未讀」開啟時生效（同 Folo 行為）">
+      <SettingRow label="隱藏全部已讀的訂閱源" description="僅在「只顯示未讀」開啟時生效">
         <Switch checked={settings.hideAllReadSubscriptions} onChange={(v) => set('hideAllReadSubscriptions', v)} />
       </SettingRow>
     </div>

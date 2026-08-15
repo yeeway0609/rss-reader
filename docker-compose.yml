@@ -1,19 +1,33 @@
-# 本地自架 RSSHub（參考官方 docker-compose，用 chromium-bundled 免去獨立 browserless）
-# 啟動：docker compose up -d
-# 環境變數（TWITTER_AUTH_TOKEN 等）放在同目錄 .env，compose 會自動讀取
 services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3456:3456"
+    environment:
+      RSSHUB_ACCESS_KEY: ${RSSHUB_ACCESS_KEY:-}
+      RSSHUB_BASE: http://rsshub:1200
+    volumes:
+      - ./data:/app/data 
+    depends_on:
+      - rsshub
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3456/api/refresh/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   rsshub:
     image: diygod/rsshub:chromium-bundled
     restart: unless-stopped
     ports:
-      - "127.0.0.1:1200:1200" # 只綁本機，不對外
+      - "127.0.0.1:1200:1200"
     environment:
+      TWITTER_AUTH_TOKEN: ${TWITTER_AUTH_TOKEN:-}
+      PIXIV_REFRESHTOKEN: ${PIXIV_REFRESHTOKEN:-}
       NODE_ENV: production
       CACHE_TYPE: redis
       REDIS_URL: redis://redis:6379/
-      # 社群平台憑證（填在 .env，這裡留空時對應路由會失敗，其他路由不受影響）
-      TWITTER_AUTH_TOKEN: ${TWITTER_AUTH_TOKEN:-}
-      PIXIV_REFRESHTOKEN: ${PIXIV_REFRESHTOKEN:-}
     depends_on:
       - redis
     healthcheck:
