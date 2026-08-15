@@ -47,17 +47,20 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
     () => Number(localStorage.getItem('folo-lite:contentWidth')) || 0,
   )
   const contentBoxRef = useRef<HTMLDivElement | null>(null)
+  const measureRef = useRef<HTMLDivElement | null>(null)
   const startWidthDrag = (side: 1 | -1) => (e: React.PointerEvent) => {
     e.preventDefault()
     const box = contentBoxRef.current
     if (!box) return
     const startX = e.clientX
     const startW = box.getBoundingClientRect().width
+    // 下限 = 預設 clamp(45ch,60vw,65ch) 在當前視窗的寬度（只能加寬，不能窄於預設）
+    const defaultW = measureRef.current?.offsetWidth ?? 420
     let latest = startW
     const onMove = (ev: PointerEvent) => {
       // 內容置中，拖一側時寬度對稱變化（×2）
       const max = (scrollElRef.current?.clientWidth ?? 1200) - 48
-      latest = Math.min(Math.max(Math.round(startW + side * (ev.clientX - startX) * 2), 420), max)
+      latest = Math.min(Math.max(Math.round(startW + side * (ev.clientX - startX) * 2), defaultW), max)
       setContentWidth(latest)
     }
     const onUp = () => {
@@ -259,13 +262,15 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 onDoubleClick={resetWidth}
                 title="拖拉調整內文寬度（雙擊還原）"
                 className={clsx(
-                  'absolute inset-y-0 z-10 flex w-4 cursor-ew-resize justify-center',
+                  'group/handle absolute inset-y-0 z-10 flex w-4 cursor-ew-resize justify-center',
                   side === -1 ? '-left-2' : '-right-2',
                 )}
               >
-                <div className="w-[2px] rounded bg-transparent transition-colors duration-200 group-hover/content:bg-border hover:!bg-gray-400 active:!bg-accent dark:hover:!bg-neutral-500" />
+                <div className="w-[2px] rounded bg-transparent transition-colors duration-200 group-hover/handle:bg-gray-400 group-active/handle:!bg-accent dark:group-hover/handle:bg-neutral-500" />
               </div>
             ))}
+            {/* 隱形量測元素：取得預設 clamp 寬度作為拖拉下限 */}
+            <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 mx-auto h-0 w-full max-w-[clamp(45ch,60vw,65ch)]" />
             {/* EntryTitle */}
             <div className="group relative mt-10 block min-w-0">
               <div className="flex flex-col gap-3">
