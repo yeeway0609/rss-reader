@@ -163,6 +163,49 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
   return db.prepare(sql).all(...params)
 }
 
+/* ---- 全文搜尋（對應 Folo 的 createLocalDbSearch）----
+ * 用 LIKE 而不是 FTS5：FTS5 的 unicode61 分詞器會把整串中文當成單一 token，
+ * 「供應鏈」查不到「npm 供應鏈攻擊從頭談起」。8k 筆規模下 LIKE 掃描僅數毫秒。
+ * 比對範圍是標題／摘要／作者，不含 content（HTML 原始碼會誤命中標籤與屬性）。 */
+function likePattern(keyword) {
+  // LIKE 的萬用字元要跳脫，否則使用者打 % 或 _ 會變成比對全部
+  return `%${keyword.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`
+}
+
+export function searchEntries(keyword, limit) {
+  const like = likePattern(keyword)
+  return db.prepare(`
+    SELECT e.id, e.feed_id AS feedId, e.title, e.url, e.author, e.snippet, e.image, e.media,
+           e.published_at AS publishedAt, e.read, e.starred,
+           f.title AS feedTitle, f.html_url AS feedHtmlUrl, f.image AS feedImage,
+           f.group_name AS "group"
+    FROM entries e JOIN feeds f ON f.id = e.feed_id
+    WHERE e.title LIKE ?1 ESCAPE '\\'
+       OR e.snippet LIKE ?1 ESCAPE '\\'
+       OR e.author LIKE ?1 ESCAPE '\\'
+    ORDER BY (e.title LIKE ?1 ESCAPE '\\') DESC, e.published_at DESC, e.id DESC
+    LIMIT ?2
+  `).all(like, limit)
+}
+
+export function searchFeeds(keyword, limit) {
+  const like = likePattern(keyword)
+  return db.prepare(`
+    SELECT f.id, f.url, f.title, f.html_url AS htmlUrl, f.image, f.group_name AS "group", f.folder,
+           f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError,
+           COALESCE(u.unread, 0) AS unread
+    FROM feeds f
+    LEFT JOIN (SELECT feed_id, COUNT(*) AS unread FROM entries WHERE read = 0 GROUP BY feed_id) u
+      ON u.feed_id = f.id
+    WHERE f.title LIKE ?1 ESCAPE '\\'
+       OR f.url LIKE ?1 ESCAPE '\\'
+       OR f.html_url LIKE ?1 ESCAPE '\\'
+       OR f.folder LIKE ?1 ESCAPE '\\'
+    ORDER BY (f.title LIKE ?1 ESCAPE '\\') DESC, f.title COLLATE NOCASE
+    LIMIT ?2
+  `).all(like, limit)
+}
+
 export function getEntry(id) {
   return db.prepare(`
     SELECT e.id, e.feed_id AS feedId, e.guid, e.title, e.url, e.author, e.content, e.image, e.media,

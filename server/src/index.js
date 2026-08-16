@@ -7,6 +7,7 @@ import {
   listFeeds, queryEntries, getEntry, setEntryState, markAllRead,
   getSettings, saveSettings, getFeed, getFeedByUrl, upsertFeed, updateFeed, deleteFeed, markReadBatch,
   getDataStats, cleanupOldEntries, clearReadabilityCache, backupDatabase,
+  searchEntries, searchFeeds,
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
@@ -33,6 +34,14 @@ app.get('/api/entries', (req) => {
     limit: Math.min(Number(q.limit) || 60, 200),
     withContent: q.withContent === '1',
   })
+})
+
+/* Cmd+K 搜尋：一次回文章與訂閱源兩組結果 */
+app.get('/api/search', (req) => {
+  const keyword = String(req.query.q ?? '').trim()
+  if (!keyword) return { entries: [], feeds: [] }
+  const limit = Math.min(Number(req.query.limit) || 50, 200)
+  return { entries: searchEntries(keyword, limit), feeds: searchFeeds(keyword, limit) }
 })
 
 app.get('/api/entries/:id', (req, reply) => {

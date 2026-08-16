@@ -16,9 +16,10 @@ import { EntryActionsContext } from '../command/entry-actions'
 import { EditFeedModal } from '../subscription-column/feed-management'
 import { MediaLightbox } from '../../components/ui/media/MediaLightbox'
 import { ShortcutsModal } from '../shortcuts/ShortcutsModal'
+import { SearchCmdK } from '../command/SearchCmdK'
 import { ConfirmDialogHost } from '../../components/ui/modal/confirm'
 import { MotionConfig } from 'motion/react'
-import type { EntrySummary, Feed } from '../../api'
+import type { EntrySummary, Feed, SearchEntry } from '../../api'
 
 /* Folo defaults.ts：feedColWidth 256（256–300）、entryColWidth 450 */
 const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
@@ -28,6 +29,7 @@ export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const [showShortcuts, setShowShortcuts] = useState(false)
+  const [showSearch, setShowSearch] = useState(false)
   const [editFeed, setEditFeed] = useState<{ feed: Feed; mode: 'rename' | 'move' } | null>(null)
   const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
   const [feedColWidth, setFeedColWidth] = useState(() => loadWidth('folo-lite:feedColWidth', 256))
@@ -80,6 +82,21 @@ export default function App() {
     navigate(selectionToPath(sel))
   }, [navigate])
 
+  /* 搜尋結果跳轉：目標文章不一定在目前的視圖／訂閱源，改用它自己的 group + feedId 組路由 */
+  const openSearchEntry = useCallback((entry: SearchEntry) => {
+    setShowSearch(false)
+    navigate(selectionToPath({ view: entry.group, feedId: entry.feedId }, entry.id))
+    api.setState(entry.id, { read: true }).then(() => {
+      queryClient.invalidateQueries({ queryKey: ['entries'] })
+      queryClient.invalidateQueries({ queryKey: ['feeds'] })
+    })
+  }, [navigate, queryClient])
+
+  const openSearchFeed = useCallback((feed: Feed) => {
+    setShowSearch(false)
+    navigate(selectionToPath({ view: feed.group, feedId: feed.id }))
+  }, [navigate])
+
   const closeEntry = useCallback(() => {
     navigate(selectionToPath(selection))
   }, [navigate, selection])
@@ -96,6 +113,13 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // ⌘K／Ctrl+K 要在輸入框裡也能用，所以擺在下面的守衛之前（含搜尋面板本身，可再按一次關閉）
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setShowSearch((v) => !v)
+        return
+      }
+
       const target = e.target as HTMLElement
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -269,6 +293,13 @@ export default function App() {
           entryUrl={gallery.entry.url}
           onIndexChange={(index) => setGallery({ ...gallery, index })}
           onClose={() => setGallery(null)}
+        />
+      )}
+      {showSearch && (
+        <SearchCmdK
+          onClose={() => setShowSearch(false)}
+          onSelectEntry={openSearchEntry}
+          onSelectFeed={openSearchFeed}
         />
       )}
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}

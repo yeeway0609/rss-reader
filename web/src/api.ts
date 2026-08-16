@@ -41,6 +41,16 @@ export interface EntryFull extends EntrySummary {
   content: string
 }
 
+/** 搜尋結果的文章多帶 group（feed 所屬視圖），才能算出跳轉的路由 */
+export interface SearchEntry extends EntrySummary {
+  group: ViewName
+}
+
+export interface SearchResult {
+  entries: SearchEntry[]
+  feeds: Feed[]
+}
+
 export interface Selection {
   view: ViewName
   folder?: string
@@ -113,6 +123,14 @@ export const api = {
       .then((r) => json<(EntrySummary & { media: unknown })[]>(r))
       .then((list) => list.map(normalizeEntry) as EntrySummary[])
   },
+
+  search: (q: string, signal?: AbortSignal) =>
+    fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal })
+      .then((r) => json<{ entries: (SearchEntry & { media: unknown })[]; feeds: Feed[] }>(r))
+      .then((res) => ({
+        entries: res.entries.map(normalizeEntry) as SearchEntry[],
+        feeds: res.feeds.map((f) => ({ ...f, image: proxyImage(f.image) })),
+      })),
 
   entry: (id: number) =>
     fetch(`/api/entries/${id}`)

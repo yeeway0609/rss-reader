@@ -80,5 +80,7 @@ export const useInputComposition = <E = HTMLInputElement>(
     onCompositionEnd: handleCompositionEnd,
     onCompositionStart: handleCompositionStart,
     onKeyDown: handleKeyDown,
+    // 同 Folo：呼叫端自己接管 keydown 時（例如 cmdk 面板的 Esc）要能判斷是否在組字中
+    isCompositionRef,
   }
 }

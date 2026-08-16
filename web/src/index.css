@@ -109,6 +109,31 @@ body {
 .dialog-content[data-state="open"] { animation: dialog-content-show 200ms cubic-bezier(0.16, 1, 0.3, 1) }
 .dialog-content[data-state="closed"] { animation: dialog-content-hide 150ms ease }
 
+/* 照抄 Folo modules/panel/cmdk.module.css：搜尋面板的查詢進度掃描線與長列表最佳化 */
+.cmdk-status-bar {
+  position: relative;
+  z-index: 10;
+  height: 1px;
+  width: 100%;
+  flex-shrink: 0;
+}
+.cmdk-status-bar.loading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-text-tertiary), transparent);
+  animation: cmdk-scan 2s steps(60) infinite;
+}
+@keyframes cmdk-scan {
+  from { transform: translateX(-100%) }
+  to { transform: translateX(100%) }
+}
+.cmdk-content-visually {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+
 /* shiki 雙主題：深色時切到 --shiki-dark 變數 */
 .shiki {
   border-radius: 0.5rem;

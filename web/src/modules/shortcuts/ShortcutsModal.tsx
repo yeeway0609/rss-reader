@@ -27,6 +27,7 @@ const GROUPS: { title: string; items: { keys: string[]; labelKey: string; fallba
   {
     title: '其他',
     items: [
+      { keys: ['$mod+K'], labelKey: 'keys.app.search', fallback: '搜尋文章與訂閱源' },
       { keys: ['?'], labelKey: 'keys.app.shortcuts', fallback: '顯示快捷鍵總覽' },
     ],
   },

@@ -38,3 +38,5 @@ export const DocumentIcon = make('icon-[mingcute--document-line]')
 export const DocumentFillIcon = make('icon-[mingcute--document-fill]')
 export const LeftIcon = make('icon-[mingcute--left-line]')
 export const RightArrowIcon = make('icon-[mingcute--right-line]')
+export const SearchIcon = make('icon-[mingcute--search-2-line]')        // i-mgc-search-2-cute-re
+export const RssIcon = make('icon-[mingcute--rss-fill]')                // i-mgc-rss-cute-fi
