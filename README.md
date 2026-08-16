@@ -106,9 +106,10 @@ web/src/
   sidebar/border HSL 值），字體同款 SN Pro，深色模式跟隨系統
 - **搜尋**（⌘K／Ctrl+K）：搬 Folo 的 `modules/panel/cmdk.tsx`，同時搜文章與訂閱源，
   結果可直接跳到該篇（跨視圖也能跳）。差別是 Folo 用 Fuse.js 查瀏覽器端的本地 DB，
-  這裡打後端 `GET /api/search`，以 SQL `LIKE` 比對標題／摘要／作者
-  （不用 FTS5：其 unicode61 分詞器會把整串中文當成單一 token，「供應鏈」查不到
-  「npm 供應鏈攻擊」）
+  這裡打後端 `GET /api/search`，以 SQL `LIKE` 比對標題／摘要／作者／網址。
+  貼整條網址時改用 path 比對，所以 x.com 的連結也找得到存成 twitter.com 的那則；
+  不用 FTS5 是因為其 unicode61 分詞器會把整串中文當成單一 token，
+  「供應鏈」會查不到「npm 供應鏈攻擊」
 - 未讀計數（tab/資料夾/訂閱源三層）、未讀篩選、整批標已讀、星標
 - 每 30 分鐘自動抓取；抓取失敗的訂閱源顯示警告（hover 看原因）
 

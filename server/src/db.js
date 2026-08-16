@@ -166,14 +166,24 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
 /* ---- 全文搜尋（對應 Folo 的 createLocalDbSearch）----
  * 用 LIKE 而不是 FTS5：FTS5 的 unicode61 分詞器會把整串中文當成單一 token，
  * 「供應鏈」查不到「npm 供應鏈攻擊從頭談起」。8k 筆規模下 LIKE 掃描僅數毫秒。
- * 比對範圍是標題／摘要／作者，不含 content（HTML 原始碼會誤命中標籤與屬性）。 */
+ * 比對範圍是標題／摘要／作者／網址，不含 content（HTML 原始碼會誤命中標籤與屬性）。 */
 function likePattern(keyword) {
   // LIKE 的萬用字元要跳脫，否則使用者打 % 或 _ 會變成比對全部
   return `%${keyword.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`
 }
 
+/* 貼整條網址搜尋時，同一則內容存進 DB 的網域未必和使用者手上的一致
+ * （Twitter 是最明顯的例子：feed 給的是 twitter.com，使用者複製到的是 x.com），
+ * 所以網址欄位改用 path 去比對；不是網址就退回原字串。 */
+function urlPattern(keyword) {
+  try {
+    const { pathname } = new URL(keyword)
+    if (pathname.length > 1) return likePattern(pathname)
+  } catch { /* 不是合法網址，當一般關鍵字處理 */ }
+  return likePattern(keyword)
+}
+
 export function searchEntries(keyword, limit) {
-  const like = likePattern(keyword)
   return db.prepare(`
     SELECT e.id, e.feed_id AS feedId, e.title, e.url, e.author, e.snippet, e.image, e.media,
            e.published_at AS publishedAt, e.read, e.starred,
@@ -183,9 +193,10 @@ export function searchEntries(keyword, limit) {
     WHERE e.title LIKE ?1 ESCAPE '\\'
        OR e.snippet LIKE ?1 ESCAPE '\\'
        OR e.author LIKE ?1 ESCAPE '\\'
+       OR e.url LIKE ?2 ESCAPE '\\'
     ORDER BY (e.title LIKE ?1 ESCAPE '\\') DESC, e.published_at DESC, e.id DESC
-    LIMIT ?2
-  `).all(like, limit)
+    LIMIT ?3
+  `).all(likePattern(keyword), urlPattern(keyword), limit)
 }
 
 export function searchFeeds(keyword, limit) {
