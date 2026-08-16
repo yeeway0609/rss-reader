@@ -1,5 +1,7 @@
 // 對應 Folo modules/panel/cmdk.tsx（含 cmdk.module.css 的 status-bar / content-visually）
-// 差異：Folo 查瀏覽器端的本地 DB，這裡打後端 /api/search；搜尋類型固定「全部」，不做 Select 切換
+// 版面照 Folo：800×600 面板、無圖示的大字輸入列、掃描線、ScrollArea 包 Command.List、
+// 單行結果列（::before 做 hover/選取底色）、底部「搜尋類型 + 結果數」列。
+// 差異：Folo 用 Fuse.js 查瀏覽器端本地 DB，這裡打後端 /api/search。
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { Command } from 'cmdk'
 import { api, type Feed, type SearchEntry, type SearchResult } from '../../api'
@@ -7,14 +9,23 @@ import { cn } from '../../lib/cn'
 import { nav } from '../../lib/nav'
 import { useInputComposition } from '../../hooks/useInputComposition'
 import { FeedIcon } from '../feed/feed-icon'
-import { formatRelativeTime } from '../../components/ui/datetime'
-import { Kbd } from '../../components/ui/kbd'
-import { PaperIcon, RssIcon, SadIcon, SearchIcon, StarIcon } from '../../components/icons'
+import { ScrollArea } from '../../components/ui/scroll-area'
+import { Select } from '../../components/ui/select'
+import { Tooltip } from '../../components/ui/tooltip'
+import { PaperIcon, RssIcon, SadIcon, SearchIcon } from '../../components/icons'
 
 const EMPTY: SearchResult = { entries: [], feeds: [] }
 
 /* Folo 的分頁渲染（pageSize 16）：後端已限量 50 筆，這裡沿用同樣的漸進渲染避免一次塞滿列表 */
 const PAGE_SIZE = 16
+
+type SearchType = 'all' | 'entry' | 'feed'
+
+const TYPE_OPTIONS: { value: SearchType; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'entry', label: '文章' },
+  { value: 'feed', label: '訂閱源' },
+]
 
 export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
   onClose: () => void
@@ -23,6 +34,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 }) {
   const [keyword, setKeyword] = useState('')
   const [result, setResult] = useState<SearchResult>(EMPTY)
+  const [type, setType] = useState<SearchType>('all')
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(false)
   const [, startTransition] = useTransition()
@@ -68,7 +80,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 
   const { onCompositionStart, onCompositionEnd, isCompositionRef } = useInputComposition<HTMLInputElement>({})
 
-  /* 照 Folo：方向鍵交給 cmdk，其餘按鍵一律把焦點搶回輸入框 */
+  /* 照 Folo：方向鍵與 Enter 交給 cmdk，其餘按鍵一律把焦點搶回輸入框 */
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Escape' && !isCompositionRef.current) {
       onClose()
@@ -79,13 +91,15 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
   }, [isCompositionRef, onClose])
 
   /* Folo 的漸進渲染：先填滿文章，剩餘額度才給訂閱源 */
+  const entries = type === 'feed' ? [] : result.entries
+  const feeds = type === 'entry' ? [] : result.feeds
   const shown = (page + 1) * PAGE_SIZE
-  const renderedEntries = useMemo(() => result.entries.slice(0, shown), [result.entries, shown])
+  const renderedEntries = useMemo(() => entries.slice(0, shown), [entries, shown])
   const renderedFeeds = useMemo(
-    () => result.feeds.slice(0, Math.max(0, shown - result.entries.length)),
-    [result.feeds, result.entries.length, shown],
+    () => feeds.slice(0, Math.max(0, shown - entries.length)),
+    [feeds, entries.length, shown],
   )
-  const total = result.entries.length + result.feeds.length
+  const total = entries.length + feeds.length
   const canLoadMore = renderedEntries.length + renderedFeeds.length < total
 
   const onScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
@@ -106,70 +120,101 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
       overlayClassName="dialog-overlay fixed inset-0 z-50 bg-black/40"
       contentClassName={cn(
         'dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 outline-none',
-        'flex h-[600px] max-h-[70vh] w-[800px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden',
-        'rounded-xl border border-border bg-material-ultra-thick shadow-2xl backdrop-blur-xl',
+        'h-[600px] max-h-[80vh] w-[800px] max-w-[calc(100vw-3rem)] md:max-h-[60vh] md:max-w-[80vw]',
+        // Folo 用 bg-material-ultra-thick + backdrop-blur-background（自家 utility）；
+        // 這裡用 background/80 + blur 取得同樣的毛玻璃感，但不犧牲淺色模式的對比
+        'flex min-h-[50vh] flex-col overflow-hidden bg-background/80 shadow-2xl backdrop-blur-2xl',
+        'rounded-xl border border-border',
       )}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4">
-        <SearchIcon className="size-4 text-text-tertiary" />
-        <Command.Input
-          ref={inputRef}
-          value={keyword}
-          onValueChange={setKeyword}
-          onCompositionStart={onCompositionStart}
-          onCompositionEnd={onCompositionEnd}
-          placeholder="搜尋文章標題、摘要、作者與訂閱源…"
-          className="w-full bg-transparent py-4 text-base leading-5 outline-none placeholder:text-text-tertiary"
-        />
-      </div>
+      <Command.Input
+        ref={inputRef}
+        value={keyword}
+        onValueChange={setKeyword}
+        onCompositionStart={onCompositionStart}
+        onCompositionEnd={onCompositionEnd}
+        placeholder="搜尋文章、網址與訂閱源"
+        className="w-full shrink-0 border-b border-border bg-transparent p-4 px-5 text-lg leading-4 outline-none placeholder:text-text-tertiary"
+      />
       {/* 對應 Folo 的 status-bar：查詢中時跑一條掃描線 */}
       <div className={cn('cmdk-status-bar', loading && 'loading')} />
 
-      <Command.List
-        ref={listRef}
-        onScroll={onScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2"
-      >
-        <Command.Empty className="flex h-full flex-col items-center justify-center gap-2 py-16 text-text-secondary">
-          {hasKeyword ? (
-            <>
-              <SadIcon className="size-8 opacity-60" />
-              <span className="text-sm">找不到符合的結果</span>
-            </>
-          ) : (
-            <>
-              <SearchIcon className="size-8 opacity-40" />
-              <span className="text-sm">輸入關鍵字搜尋已下載的文章與訂閱源</span>
-            </>
-          )}
-        </Command.Empty>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ScrollArea
+          className="min-h-0 flex-1 px-5"
+          viewportRef={listRef}
+          onViewportScroll={onScroll}
+        >
+          <Command.List className="flex w-full min-w-0 flex-col">
+            <Command.Empty className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-text-secondary">
+              {hasKeyword ? (
+                <>
+                  <SadIcon className="size-8 opacity-60" />
+                  <span className="text-sm">找不到符合的結果</span>
+                </>
+              ) : (
+                <SearchIcon className="size-12 opacity-30" />
+              )}
+            </Command.Empty>
 
-        {renderedEntries.length > 0 && (
-          <Command.Group heading={<GroupHeading icon={<PaperIcon className="size-4" />} title="文章" />} className="pb-2">
-            {renderedEntries.map((entry) => (
-              <EntryItem key={`entry-${entry.id}`} entry={entry} onSelect={() => onSelectEntry(entry)} />
-            ))}
-          </Command.Group>
-        )}
+            {renderedEntries.length > 0 && (
+              <Command.Group
+                heading={<GroupHeading icon={<PaperIcon className="size-4" />} title="文章" />}
+                className="flex w-full min-w-0 flex-col py-2"
+              >
+                {renderedEntries.map((entry) => (
+                  <SearchItem
+                    key={`entry-${entry.id}`}
+                    value={`entry-${entry.id}`}
+                    title={entry.title || '（無標題）'}
+                    subtitle={entry.feedTitle}
+                    iconTitle={entry.feedTitle}
+                    siteUrl={entry.feedHtmlUrl}
+                    image={entry.feedImage}
+                    onSelect={() => onSelectEntry(entry)}
+                  />
+                ))}
+              </Command.Group>
+            )}
 
-        {renderedFeeds.length > 0 && (
-          <Command.Group heading={<GroupHeading icon={<RssIcon className="size-4 text-accent" />} title="訂閱源" />} className="pb-2">
-            {renderedFeeds.map((feed) => (
-              <FeedItem key={`feed-${feed.id}`} feed={feed} onSelect={() => onSelectFeed(feed)} />
-            ))}
-          </Command.Group>
-        )}
+            {renderedFeeds.length > 0 && (
+              <Command.Group
+                heading={<GroupHeading icon={<RssIcon className="size-4 text-accent" />} title="訂閱源" />}
+                className="flex w-full min-w-0 flex-col py-2"
+              >
+                {renderedFeeds.map((feed) => (
+                  <SearchItem
+                    key={`feed-${feed.id}`}
+                    value={`feed-${feed.id}`}
+                    title={feed.title}
+                    subtitle={feed.unread > 0 ? String(feed.unread) : undefined}
+                    iconTitle={feed.title}
+                    siteUrl={feed.htmlUrl}
+                    image={feed.image}
+                    onSelect={() => onSelectFeed(feed)}
+                  />
+                ))}
+              </Command.Group>
+            )}
 
-        {canLoadMore && <div className="py-3 text-center text-xs text-text-tertiary">捲動載入更多…</div>}
-      </Command.List>
+            {canLoadMore && (
+              <div className="py-3 text-center text-xs text-text-tertiary">捲動載入更多…</div>
+            )}
+          </Command.List>
+        </ScrollArea>
 
-      <div className="flex shrink-0 items-center justify-between border-t border-border px-4 py-2 text-xs text-text-secondary">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1"><Kbd wrapButton={false}>arrowup</Kbd><Kbd wrapButton={false}>arrowdown</Kbd> 選擇</span>
-          <span className="flex items-center gap-1"><Kbd wrapButton={false}>enter</Kbd> 開啟</span>
-          <span className="flex items-center gap-1"><Kbd wrapButton={false}>escape</Kbd> 關閉</span>
+        <div className="relative flex items-center justify-between px-3 py-2">
+          <div className="flex items-center gap-2 text-sm text-text">
+            <span className="shrink-0">搜尋類型</span>
+            <Select value={type} options={TYPE_OPTIONS} onChange={setType} />
+          </div>
+          <Tooltip label="搜尋只涵蓋已下載到本機的內容，不會連到原站">
+            <small className="flex shrink-0 items-center gap-1 opacity-80">
+              <span>{hasKeyword ? `${total} 筆結果` : '本地搜尋'}</span>
+              <span className="icon-[mingcute--question-line] size-3.5" />
+            </small>
+          </Tooltip>
         </div>
-        {hasKeyword && <span>{total} 筆結果</span>}
       </div>
     </Command.Dialog>
   )
@@ -177,44 +222,44 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 
 function GroupHeading({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
-    <div className="mb-1 flex items-center gap-2 px-1 py-1 text-xs font-semibold text-text-secondary">
+    <div className="mb-2 flex items-center gap-2">
       {icon}
-      <span>{title}</span>
+      <span className="text-sm font-semibold">{title}</span>
     </div>
   )
 }
 
-/* content-visibility：長列表捲動時跳過畫面外項目的排版（同 Folo 的 content-visually） */
-const itemClass = cn(
-  'cmdk-content-visually relative flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm',
-  'data-[selected=true]:bg-item-active',
-)
-
-function EntryItem({ entry, onSelect }: { entry: SearchEntry; onSelect: () => void }) {
+/* 照 Folo 的 SearchItem：底色走 ::before 疊層（避免蓋掉 content-visibility 的 intrinsic size），
+ * 色票換成 folo-lite 的 item-hover / item-active token */
+function SearchItem({ value, title, subtitle, iconTitle, siteUrl, image, onSelect }: {
+  value: string
+  title: string
+  subtitle?: string
+  iconTitle: string
+  siteUrl: string | null
+  image: string | null
+  onSelect: () => void
+}) {
   return (
-    <Command.Item value={`entry-${entry.id}`} onSelect={onSelect} className={itemClass}>
-      <FeedIcon title={entry.feedTitle} siteUrl={entry.feedHtmlUrl} image={entry.feedImage} size={20} noMargin />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex items-center gap-1.5">
-          {!entry.read && <span className="size-1.5 shrink-0 rounded-full bg-accent" />}
-          <span className="min-w-0 truncate font-medium">{entry.title || '（無標題）'}</span>
-          {!!entry.starred && <StarIcon className="size-3 shrink-0 text-amber-500" />}
-        </div>
-        {entry.snippet && <span className="min-w-0 truncate text-xs text-text-tertiary">{entry.snippet}</span>}
+    <Command.Item
+      value={value}
+      onSelect={onSelect}
+      className={cn(
+        'cmdk-content-visually relative flex w-full min-w-0 max-w-full cursor-pointer justify-between px-1 text-[0.9rem]',
+        'before:absolute before:inset-0 before:rounded-md before:content-[""]',
+        'hover:before:bg-item-hover',
+        'data-[selected=true]:before:bg-item-active',
+      )}
+    >
+      <div className="relative flex w-full items-center justify-between px-1 py-2">
+        <FeedIcon title={iconTitle} siteUrl={siteUrl} image={image} size={20} className="mr-2 rounded" noMargin />
+        <span className="block min-w-0 flex-1 truncate">{title}</span>
+        {subtitle && (
+          <span className="ml-2 block min-w-0 shrink-0 grow-0 text-xs font-medium text-text-secondary opacity-80">
+            {subtitle}
+          </span>
+        )}
       </div>
-      <span className="shrink-0 text-xs text-text-secondary">{entry.feedTitle}</span>
-      <span className="w-16 shrink-0 text-right text-xs text-text-tertiary">{formatRelativeTime(entry.publishedAt)}</span>
-    </Command.Item>
-  )
-}
-
-function FeedItem({ feed, onSelect }: { feed: Feed; onSelect: () => void }) {
-  return (
-    <Command.Item value={`feed-${feed.id}`} onSelect={onSelect} className={itemClass}>
-      <FeedIcon title={feed.title} siteUrl={feed.htmlUrl} image={feed.image} size={20} noMargin />
-      <span className="min-w-0 flex-1 truncate font-medium">{feed.title}</span>
-      {feed.folder && <span className="shrink-0 text-xs text-text-tertiary">{feed.folder}</span>}
-      {feed.unread > 0 && <span className="shrink-0 text-xs text-text-secondary">{feed.unread}</span>}
     </Command.Item>
   )
 }
