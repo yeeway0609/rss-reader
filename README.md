@@ -6,32 +6,56 @@
 
 ## 快速啟動
 
-日常開機後只要兩行：
+`docker-compose.yml` 內含全部三個服務（閱讀器 `web` + RSSHub + Redis），
+日常開機只要一行：
 
 ```bash
-docker compose up -d   # RSSHub + Redis（127.0.0.1:1200）
-pnpm start             # 閱讀器 → http://localhost:3456
+docker compose up -d   # 閱讀器 → http://localhost:3456
 ```
 
 關閉服務：
 
 ```bash
-Ctrl+C（或 pkill -f server/src/index.js）   # 停掉閱讀器
-docker compose down                        # 停掉 RSSHub + Redis
+docker compose down
 ```
 
-首次安裝才需要：
+首次啟動會自動建置前端與安裝依賴（見 `Dockerfile`），本機不需要先 `pnpm install`。
+匯入訂閱（可重複執行，不會重複建立）——把 `.opml` 放進 `data/`，該目錄有掛進容器：
 
 ```bash
-pnpm install
-pnpm build                                   # 建置前端（前端有改動時重跑）
-node server/src/import-opml.js <你的.opml>   # 匯入訂閱（可重複執行，不會重複建立）
+docker compose exec web node server/src/import-opml.js data/<你的.opml>
 ```
 
-開發模式（前端熱更新）：`pnpm dev`，開 http://localhost:5173。
+**改了程式碼要重建容器才會生效**：
+
+```bash
+docker compose up -d --build
+```
+
+容器裡跑的是生產建置（`Dockerfile` 在 build stage 就把前端編成靜態的 `web/dist`，
+啟動指令是 `node server/src/index.js`，原始碼也沒有 bind mount）——**沒有熱更新**。
+要邊改邊看請用開發模式。
 
 改了 `.env` 裡的 RSSHub 憑證（`TWITTER_AUTH_TOKEN` / `PIXIV_REFRESHTOKEN`）後，
-跑 `docker compose up -d` 重建容器才會生效。
+同樣跑 `docker compose up -d` 讓容器帶新環境變數重啟。
+
+### 開發模式（熱更新）
+
+```bash
+pnpm install     # 首次
+pnpm dev         # 前端 http://localhost:5173、後端 http://localhost:3456
+```
+
+`pnpm dev` 前端走 Vite HMR、後端走 `node --watch`，改檔即時生效。
+
+注意：`web` 容器已經佔用 3456，兩者**不能同時跑**（會 `EADDRINUSE`）。開發前先讓出 port：
+
+```bash
+docker compose stop web   # 保留 rsshub + redis 繼續供稿
+```
+
+不用 Docker 跑閱讀器的話，`pnpm build` 之後 `pnpm start` 也可以，
+但 `.env` 的 `RSSHUB_BASE` 要指到 `http://localhost:1200`（容器內用的是服務名 `rsshub`）。
 
 ## 前端結構（對照 Folo `apps/desktop/layer/renderer/src`）
 
@@ -48,7 +72,8 @@ web/src/
   lib/{cn.ts, nav.ts}       # cn 工具、鍵盤導航註冊表
   modules/
     app-layout/             # 三欄佈局（Folo: MainDestopLayout + AIEnhancedTimelineLayout）
-    command/entry-actions.tsx  # 文章操作註冊表（Folo: modules/command）
+    command/                # entry-actions.tsx 文章操作註冊表、SearchCmdK.tsx 搜尋面板
+                            # （Folo: modules/command + modules/panel/cmdk.tsx）
     discover/               # 發現頁
     entry-column/           # 時間軸（items/、templates/、PictureMasonry）
     entry-content/          # 閱讀面板
@@ -79,6 +104,11 @@ web/src/
 - 列表用 `@tanstack/react-virtual` 虛擬化（Folo 同款），無限捲動
 - Design tokens 照 Folo 的 colors.css / tailwind.css（accent `#FF5C00`、深色 `#121212`、
   sidebar/border HSL 值），字體同款 SN Pro，深色模式跟隨系統
+- **搜尋**（⌘K／Ctrl+K）：搬 Folo 的 `modules/panel/cmdk.tsx`，同時搜文章與訂閱源，
+  結果可直接跳到該篇（跨視圖也能跳）。差別是 Folo 用 Fuse.js 查瀏覽器端的本地 DB，
+  這裡打後端 `GET /api/search`，以 SQL `LIKE` 比對標題／摘要／作者
+  （不用 FTS5：其 unicode61 分詞器會把整串中文當成單一 token，「供應鏈」查不到
+  「npm 供應鏈攻擊」）
 - 未讀計數（tab/資料夾/訂閱源三層）、未讀篩選、整批標已讀、星標
 - 每 30 分鐘自動抓取；抓取失敗的訂閱源顯示警告（hover 看原因）
 
@@ -87,13 +117,11 @@ web/src/
 
 ## 本地自架 RSSHub（docker compose）
 
-專案內附 `docker-compose.yml`（RSSHub chromium-bundled + Redis 快取）：
+`docker-compose.yml` 的 `rsshub` 服務（chromium-bundled + Redis 快取）會跟閱讀器
+一起被上面的 `docker compose up -d` 帶起來，開在 `127.0.0.1:1200`，開機自動重啟。
 
-```bash
-docker compose up -d     # 起在 127.0.0.1:1200，開機自動重啟
-```
-
-`.env` 設 `RSSHUB_BASE=http://localhost:1200` 即可。實測：Twitter / Threads
+`web` 容器內部走服務名 `http://rsshub:1200`（compose 已設好）；**開發模式**在本機跑
+`pnpm dev` 時，`.env` 要設 `RSSHUB_BASE=http://localhost:1200`。實測：Twitter / Threads
 路由**不需要憑證**就能動（自架版走訪客 API）；只有 Pixiv 需要 refresh token。
 若 Twitter 之後被限流，再填 `TWITTER_AUTH_TOKEN`（x.com cookie 的 auth_token）。
 
@@ -137,10 +165,17 @@ docker compose up -d   # 重建容器讓新 token 生效
 
 這是一個有 SQLite 檔案與常駐排程的傳統 Node 服務，**不適合 Vercel serverless**。
 
-- Build：`pnpm install && pnpm build`
-- Start：`pnpm start`（讀 `PORT` 環境變數）
-- 掛一個 volume 到 `data/` 目錄保存資料庫
-- 部署後跑一次 `node server/src/import-opml.js follow.opml` 匯入訂閱
+兩種方式都可以，共通點是**要掛一個 volume 到 `data/` 目錄**保存資料庫（`Dockerfile`
+沒有宣告 `VOLUME`，平台端沒掛就會隨容器一起消失），並在部署後跑一次
+`node server/src/import-opml.js <你的.opml>` 匯入訂閱。
+
+- **容器**：直接用專案根目錄的 `Dockerfile`（多階段建置，最終映像只裝 server 的
+  production 依賴 + 編好的 `web/dist`），監聽 `PORT`，預設 3456
+- **Node buildpack**：Build `pnpm install && pnpm build`、Start `pnpm start`
+
+注意 `docker-compose.yml` 是為本機設計的：三個服務都綁在 `127.0.0.1`，
+且 `web` 的 `RSSHUB_BASE` 寫死成 compose 內的服務名 `rsshub`。部署到別的平台時
+這兩項都要改。
 
 注意：目前**沒有登入機制**，部署到公網請自行加一層（Zeabur 密碼保護、
 Cloudflare Access、或反代 basic auth 都可以）。
