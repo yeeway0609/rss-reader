@@ -1,9 +1,10 @@
 // 對應 Folo modules/entry-content：header（3.25rem 動作列）+ EntryTitle + 內文 + Readability
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
 import { api, proxyContentImages } from '../../api'
 import { nav } from '../../lib/nav'
+import { autolink } from '../../lib/autolink'
 import { useSettings } from '../../atoms/settings'
 import { FeedIcon } from '../feed/feed-icon'
 import { RelativeTime } from '../../components/ui/datetime'
@@ -98,8 +99,11 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
   const rawContent = readabilityOn && readabilityQuery.data
     ? readabilityQuery.data.content
     : entry?.content
-  // IG/FB CDN 圖片（CORP 擋跨站嵌入）換成 /api/img 同源代理
-  const displayContent = rawContent ? proxyContentImages(rawContent) : rawContent
+  // IG/FB CDN 圖片（CORP 擋跨站嵌入）換成 /api/img 同源代理；純文字網址補成可點的 <a>
+  const displayContent = useMemo(
+    () => (rawContent ? autolink(proxyContentImages(rawContent)) : rawContent),
+    [rawContent],
+  )
 
   /* 程式碼高亮（shiki，A6）：lang 缺失時用 flourite 猜測（guessCodeLanguage） */
   const contentElRef = useRef<HTMLDivElement | null>(null)

@@ -1,5 +1,5 @@
 // 對應 Folo Items/social-media-item.tsx + media-gallery.tsx
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '../../../lib/cn'
 import type { EntrySummary, MediaItem } from '../../../api'
 import { FeedIcon } from '../../feed/feed-icon'
@@ -9,6 +9,7 @@ import { ArrowDownIcon, StarIcon } from '../../../components/icons'
 import { useSettings } from '../../../atoms/settings'
 import { AutoResizeHeight } from '../../../components/ui/auto-resize-height'
 import { EntryActionsContext } from '../../command/entry-actions'
+import { autolink } from '../../../lib/autolink'
 
 const COLLAPSED_HEIGHT = 300
 
@@ -49,9 +50,12 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   const isRead = !!entry.read
   const social = getSocialMeta(entry)
   // 列表內容不含圖片（noMedia）：圖片交給 MediaGallery
-  const textContent = (entry.content ?? entry.snippet ?? '')
-    .replace(/<img[^>]*>/gi, '')
-    .replace(/<video[\s\S]*?<\/video>/gi, '')
+  const textContent = useMemo(
+    () => autolink((entry.content ?? entry.snippet ?? '')
+      .replace(/<img[^>]*>/gi, '')
+      .replace(/<video[\s\S]*?<\/video>/gi, '')),
+    [entry.content, entry.snippet],
+  )
 
   return (
     <div
@@ -84,7 +88,13 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
             <span className="text-zinc-500">·</span>
             <span className="text-zinc-500"><RelativeTime date={entry.publishedAt} /></span>
           </div>
-          <div className={cn('relative mt-1 text-base', !!entry.starred && 'pr-5', isRead && settings.dimRead && 'opacity-60')}>
+          <div
+            className={cn('relative mt-1 text-base', !!entry.starred && 'pr-5', isRead && settings.dimRead && 'opacity-60')}
+            // 內文連結（含自動轉出的網址）點下去只開連結，不要順便展開這篇
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('a')) e.stopPropagation()
+            }}
+          >
             {settings.autoExpandLongSocialMedia ? (
               <div
                 className="prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0"
