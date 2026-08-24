@@ -1,11 +1,11 @@
 // 對應 Folo templates/list-item-template.tsx：Articles / Audios / Notifications / All 共用
-import { cn } from '../../../lib/cn'
-import type { EntrySummary } from '../../../api'
-import { FeedIcon } from '../../feed/feed-icon'
-import { RelativeTime } from '../../../components/ui/datetime'
-import { Media } from '../../../components/ui/media/Media'
-import { StarIcon } from '../../../components/icons'
-import { useSettings } from '../../../atoms/settings'
+import { cn } from '@/lib/cn'
+import type { EntrySummary } from '@/api'
+import { FeedIcon } from '@/modules/feed/feed-icon'
+import { RelativeTime } from '@/components/ui/datetime'
+import { Media } from '@/components/ui/media/Media'
+import { StarIcon } from '@/components/icons'
+import { useSettings } from '@/atoms/settings'
 
 /* Folo 的 lineClamp 邏輯：Safari 無法跨元素 clamp，改為標題/摘要各自裁切；
  * 其他瀏覽器用「標題+摘要合併 clamp 3 行」（長標題可佔兩行、摘要自動縮一行） */

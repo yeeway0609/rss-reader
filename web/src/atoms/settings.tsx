@@ -1,7 +1,7 @@
 // 設定系統：閱讀行為/外觀存後端 SQLite（跨裝置同一份），主題與欄寬存 localStorage（裝置各自）
 import { createContext, useCallback, useContext, useEffect, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ViewName } from '../constants/views'
+import type { ViewName } from '@/constants/views'
 
 export interface Settings {
   // 閱讀行為（對應 Folo general）
@@ -204,7 +204,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   /* 介面語言 */
   useEffect(() => {
-    import('../i18n').then(({ default: i18next }) => {
+    import('@/i18n').then(({ default: i18next }) => {
       if (i18next.language !== settings.language) i18next.changeLanguage(settings.language)
     })
   }, [settings.language])

@@ -4,7 +4,7 @@
 import * as HoverCard from '@radix-ui/react-hover-card'
 import { AnimatePresence, motion } from 'motion/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { cn } from '../../lib/cn'
+import { cn } from '@/lib/cn'
 
 /* ---- CircleProgress（Folo packages/internal/components/src/icons/Progress.tsx） ---- */
 function CircleProgress({ percent, size = 14, strokeWidth = 2 }: {

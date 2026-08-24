@@ -2,7 +2,7 @@
 // img-proxy（無代理直連原圖）、blurhash（feed 資料沒有 hash，占位改 bg-border）、
 // popper 預覽（由外層 lightbox 處理）、IndexedDB 尺寸快取（改由 onLoad 回報）
 import { memo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
-import { cn } from '../../../lib/cn'
+import { cn } from '@/lib/cn'
 import { VideoPlayer, type VideoPlayerRef } from './VideoPlayer'
 
 type BaseProps = {

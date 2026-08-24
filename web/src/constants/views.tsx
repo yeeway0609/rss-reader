@@ -1,6 +1,6 @@
 // 對應 Folo packages/internal/constants/src/tabs.tsx 的視圖定義（僅保留三種）
 import type { ReactNode } from 'react'
-import { PaperIcon, PicIcon, ThoughtIcon } from '../components/icons'
+import { PaperIcon, PicIcon, ThoughtIcon } from '@/components/icons'
 
 export type ViewName = 'Articles' | 'SocialMedia' | 'Pictures'
 

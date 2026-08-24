@@ -3,7 +3,7 @@
 // confirmDialog() 可在任何地方呼叫（Promise<boolean>），由 ConfirmDialogHost 呈現。
 import { useEffect, useState } from 'react'
 import { Modal } from './index'
-import { Button } from '../button'
+import { Button } from '@/components/ui/button'
 
 export interface ConfirmOptions {
   title: string

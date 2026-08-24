@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
-import { cn } from '../../../lib/cn'
+import { cn } from '@/lib/cn'
 
 export type MenuItem =
   | { type: 'separator' }

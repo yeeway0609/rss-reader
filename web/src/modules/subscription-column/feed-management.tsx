@@ -7,12 +7,12 @@ import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { api, type Feed } from '../../api'
-import { views, type ViewName } from '../../constants/views'
-import { Modal } from '../../components/ui/modal'
-import { Select } from '../../components/ui/select'
-import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
+import { api, type Feed } from '@/api'
+import { views, type ViewName } from '@/constants/views'
+import { Modal } from '@/components/ui/modal'
+import { Select } from '@/components/ui/select'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 
 const urlSchema = z.object({
   url: z.string().min(1, '請輸入網址').refine(

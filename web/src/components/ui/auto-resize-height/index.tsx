@@ -1,8 +1,8 @@
 // 照抄 Folo ui/auto-resize-height（m → motion、cn 路徑）
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { cn } from '../../../lib/cn'
-import { Spring } from '../../../constants/spring'
+import { cn } from '@/lib/cn'
+import { Spring } from '@/constants/spring'
 
 interface AnimateChangeInHeightProps {
   children: React.ReactNode

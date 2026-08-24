@@ -1,6 +1,6 @@
 // 照抄 Folo ui/kbd/Kbd.tsx（移除 react-hotkeys-hook 按壓狀態、icon 換開源 MingCute）
-import { cn } from '../../../lib/cn'
-import { getOS } from '../../../lib/utils'
+import { cn } from '@/lib/cn'
+import { getOS } from '@/lib/utils'
 import type { FC } from "react"
 import * as React from "react"
 import { Fragment, memo } from "react"

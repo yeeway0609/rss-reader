@@ -1,5 +1,5 @@
 // 照抄 Folo ui/tabs/index.tsx（動畫底線 indicator；捨棄 TabsScrollAreaContent、token 對齊）
-import { cn } from '../../../lib/cn'
+import { cn } from '@/lib/cn'
 import type { TabsProps } from "@radix-ui/react-tabs"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
 import { cva } from "class-variance-authority"

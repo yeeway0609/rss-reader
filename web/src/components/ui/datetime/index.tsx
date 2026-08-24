@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { useSettings } from '../../../atoms/settings'
+import { useSettings } from '@/atoms/settings'
 
 /* 全域每分鐘一次的 tick：讓「剛剛／N 分鐘前」會自己更新，又不必每個實例各開 timer */
 let tick = 0

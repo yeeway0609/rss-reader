@@ -1,6 +1,6 @@
 // 對應 Folo modules/feed/feed-icon.tsx：Radix Avatar（favicon → 字母漸層 fallback，delayMs 200）
 import * as AvatarPrimitive from '@radix-ui/react-avatar'
-import { cn } from '../../lib/cn'
+import { cn } from '@/lib/cn'
 
 // Folo 用自家 icons.folo.is 代理；這裡沿用同一服務（公開端點），失敗時退回字母頭像
 function faviconSrc(siteUrl: string | null | undefined): string | null {

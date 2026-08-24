@@ -4,8 +4,8 @@
 import { useCallback, useEffect } from 'react'
 import useEmblaCarousel from 'embla-carousel-react'
 import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
-import type { MediaItem } from '../../../api'
-import { cn } from '../../../lib/cn'
+import type { MediaItem } from '@/api'
+import { cn } from '@/lib/cn'
 import { Media } from './Media'
 
 const uniqBy = <T,>(arr: T[], key: keyof T): T[] => {

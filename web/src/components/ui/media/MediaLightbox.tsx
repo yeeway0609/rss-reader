@@ -1,11 +1,11 @@
 // 媒體燈箱（對應 Folo PreviewMediaContent 的精簡版）：
 // 圖片/影片預覽、←/→ 切換、底部縮圖列、滾輪縮放、拖曳平移、雙擊切換縮放、Esc 關閉
 import { useEffect, useRef, useState } from 'react'
-import type { MediaItem } from '../../../api'
-import { cn } from '../../../lib/cn'
-import { nav } from '../../../lib/nav'
+import type { MediaItem } from '@/api'
+import { cn } from '@/lib/cn'
+import { nav } from '@/lib/nav'
 import { motion } from 'motion/react'
-import { CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon } from '../../icons'
+import { CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon } from '@/components/icons'
 
 export interface LightboxOrigin {
   x: number

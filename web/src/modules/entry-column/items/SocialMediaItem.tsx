@@ -1,15 +1,15 @@
 // 對應 Folo Items/social-media-item.tsx + media-gallery.tsx
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { cn } from '../../../lib/cn'
-import type { EntrySummary, MediaItem } from '../../../api'
-import { FeedIcon } from '../../feed/feed-icon'
-import { RelativeTime } from '../../../components/ui/datetime'
-import { Media } from '../../../components/ui/media/Media'
-import { ArrowDownIcon, StarIcon } from '../../../components/icons'
-import { useSettings } from '../../../atoms/settings'
-import { AutoResizeHeight } from '../../../components/ui/auto-resize-height'
-import { EntryActionsContext } from '../../command/entry-actions'
-import { autolink } from '../../../lib/autolink'
+import { cn } from '@/lib/cn'
+import type { EntrySummary, MediaItem } from '@/api'
+import { FeedIcon } from '@/modules/feed/feed-icon'
+import { RelativeTime } from '@/components/ui/datetime'
+import { Media } from '@/components/ui/media/Media'
+import { ArrowDownIcon, StarIcon } from '@/components/icons'
+import { useSettings } from '@/atoms/settings'
+import { AutoResizeHeight } from '@/components/ui/auto-resize-height'
+import { EntryActionsContext } from '@/modules/command/entry-actions'
+import { autolink } from '@/lib/autolink'
 
 const COLLAPSED_HEIGHT = 300
 

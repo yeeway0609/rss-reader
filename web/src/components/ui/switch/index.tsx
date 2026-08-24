@@ -4,8 +4,8 @@ import { Switch as SwitchPrimitive } from '@headlessui/react'
 import { motion } from 'motion/react'
 import * as React from 'react'
 import { useMemo } from 'react'
-import { cn } from '../../../lib/cn'
-import { Spring } from '../../../constants/spring'
+import { cn } from '@/lib/cn'
+import { Spring } from '@/constants/spring'
 
 type SwitchProps = {
   checked?: boolean

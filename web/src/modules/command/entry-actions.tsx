@@ -4,10 +4,10 @@ import { createContext, useCallback, useContext } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { api, type EntrySummary, type Feed } from '../../api'
-import { nav } from '../../lib/nav'
-import { MenuItem } from '../../components/ui/context-menu'
-import { confirmDialog } from '../../components/ui/modal/confirm'
+import { api, type EntrySummary, type Feed } from '@/api'
+import { nav } from '@/lib/nav'
+import { MenuItem } from '@/components/ui/context-menu'
+import { confirmDialog } from '@/components/ui/modal/confirm'
 
 export interface EntryActionsCtx {
   feeds: Feed[]

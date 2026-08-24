@@ -2,11 +2,11 @@
 // （收藏 / 已讀 / 原網站 / ⋯ 更多操作）。列表與圖片瀑布牆共用。
 // 外層容器需掛 group/wrapper class 才會觸發顯示。
 import { useTranslation } from 'react-i18next'
-import type { EntrySummary } from '../../api'
-import { RoundIcon, RoundOutlineIcon, StarIcon, StarOutlineIcon, WorldIcon } from '../../components/icons'
-import { DropdownMenu, type MenuItem } from '../../components/ui/context-menu'
-import { Tooltip } from '../../components/ui/tooltip'
-import { cn } from '../../lib/cn'
+import type { EntrySummary } from '@/api'
+import { RoundIcon, RoundOutlineIcon, StarIcon, StarOutlineIcon, WorldIcon } from '@/components/icons'
+import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
+import { Tooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/cn'
 
 export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, onMenuOpenChange, className }: {
   entry: EntrySummary

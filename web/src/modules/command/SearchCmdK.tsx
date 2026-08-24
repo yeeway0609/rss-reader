@@ -4,15 +4,15 @@
 // 差異：Folo 用 Fuse.js 查瀏覽器端本地 DB，這裡打後端 /api/search。
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { Command } from 'cmdk'
-import { api, type Feed, type SearchEntry, type SearchResult } from '../../api'
-import { cn } from '../../lib/cn'
-import { nav } from '../../lib/nav'
-import { useInputComposition } from '../../hooks/useInputComposition'
-import { FeedIcon } from '../feed/feed-icon'
-import { ScrollArea } from '../../components/ui/scroll-area'
-import { Select } from '../../components/ui/select'
-import { Tooltip } from '../../components/ui/tooltip'
-import { PaperIcon, RssIcon, SadIcon, SearchIcon } from '../../components/icons'
+import { api, type Feed, type SearchEntry, type SearchResult } from '@/api'
+import { cn } from '@/lib/cn'
+import { nav } from '@/lib/nav'
+import { useInputComposition } from '@/hooks/useInputComposition'
+import { FeedIcon } from '@/modules/feed/feed-icon'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Select } from '@/components/ui/select'
+import { Tooltip } from '@/components/ui/tooltip'
+import { PaperIcon, RssIcon, SadIcon, SearchIcon } from '@/components/icons'
 
 const EMPTY: SearchResult = { entries: [], feeds: [] }
 

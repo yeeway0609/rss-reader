@@ -21,10 +21,10 @@ import { CSS } from '@dnd-kit/utilities'
 import type { ReactNode } from 'react'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSettings, defaultSettings } from '../../atoms/settings'
-import { useEntryActions } from '../command/entry-actions'
-import { DialogShell } from '../../components/ui/modal'
-import { cn } from '../../lib/cn'
+import { useSettings, defaultSettings } from '@/atoms/settings'
+import { useEntryActions } from '@/modules/command/entry-actions'
+import { DialogShell } from '@/components/ui/modal'
+import { cn } from '@/lib/cn'
 
 /* 內文字級縮放 icon（mingcute 沒有 A+/A−，用 font-size icon 疊上 +/− 徽章） */
 export function FontZoomIcon({ dir, className }: { dir: 'in' | 'out'; className?: string }) {

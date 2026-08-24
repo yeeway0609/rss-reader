@@ -1,6 +1,6 @@
 // 鍵盤導航用的輕量註冊表：各元件把當下狀態掛進來，App 的全域 keydown 讀取
-import type { EntrySummary } from '../api'
-import type { ViewName } from '../constants/views'
+import type { EntrySummary } from '@/api'
+import type { ViewName } from '@/constants/views'
 
 export const nav = {
   entries: [] as EntrySummary[],
