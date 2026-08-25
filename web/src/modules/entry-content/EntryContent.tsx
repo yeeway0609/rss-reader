@@ -13,7 +13,9 @@ import {
 } from '@/components/icons'
 import { DialogShell } from '@/components/ui/modal'
 import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
-import { Tooltip } from '@/components/ui/tooltip'
+import { ActionButton } from '@/components/ui/button/action-button'
+import { Button } from '@/components/ui/button'
+import { LoadingCircle } from '@/components/ui/loading'
 import { useTranslation } from 'react-i18next'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { MediaLightbox } from '@/components/ui/media/MediaLightbox'
@@ -21,6 +23,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Kbd } from '@/components/ui/kbd'
 import { motion } from 'motion/react'
 import { cn } from '@/lib/cn'
+import { Spring } from '@/constants/spring'
 import { ContainerToc } from './ContainerToc'
 import { CustomizeToolbarModal, FontZoomIcon } from '@/modules/customize-toolbar/modal'
 
@@ -94,6 +97,15 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
     return () => { nav.readerEl = null }
   })
   useEffect(() => setReadabilityOn(false), [entryId])
+  // 對應 Folo modules/entry-content/EntryContent.tsx:117-129：切文章時閱讀區捲回頂端
+  useEffect(() => {
+    const el = scrollElRef.current
+    if (el) el.scrollTop = 0
+  }, [entryId])
+  // 對應 Folo 的 ReadabilityAutoToggleEffect：來源沒給全文時自動抓取一次
+  useEffect(() => {
+    if (entryQuery.data && !entryQuery.data.content) setReadabilityOn(true)
+  }, [entryQuery.data])
 
   const entry = entryQuery.data
   const rawContent = readabilityOn && readabilityQuery.data
@@ -104,6 +116,14 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
     () => (rawContent ? autolink(proxyContentImages(rawContent)) : rawContent),
     [rawContent],
   )
+  // 預估閱讀時間：內文純文字長度估算（中文每分鐘 500 字），<200 字不顯示
+  const readingMinutes = useMemo(() => {
+    if (!displayContent) return 0
+    const div = document.createElement('div')
+    div.innerHTML = displayContent
+    const chars = (div.textContent ?? '').replace(/\s+/g, '').length
+    return chars < 200 ? 0 : Math.max(1, Math.round(chars / 500))
+  }, [displayContent])
 
   /* 程式碼高亮（shiki，A6）：lang 缺失時用 flourite 猜測（guessCodeLanguage） */
   const contentElRef = useRef<HTMLDivElement | null>(null)
@@ -178,14 +198,25 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
           >
             <CloseIcon className="size-5" />
           </button>
+          {/* 對應 Folo EntryHeaderBreadcrumb（精簡）：feed 段恆常顯示，文章標題段捲動後淡入（恆掛載） */}
           {entry && (
-            isAtTop ? (
-              <span className="min-w-0 truncate px-1.5 py-0.5 text-sm">{entry.feedTitle}</span>
-            ) : (
-              <span className="min-w-0 truncate px-1.5 py-0.5 text-base font-bold text-text opacity-100 transition-opacity duration-200">
-                {entry.title}
+            <>
+              <span className="min-w-0 max-w-[40vw] shrink-0 truncate px-1.5 py-0.5 text-sm" title={entry.feedTitle}>
+                {entry.feedTitle}
               </span>
-            )
+              <span
+                aria-hidden={isAtTop}
+                className={cn(
+                  'flex min-w-0 items-center gap-1 transition-opacity duration-200',
+                  isAtTop ? 'opacity-0' : 'opacity-100',
+                )}
+              >
+                <span className="icon-[mingcute--line-line] size-4 shrink-0 rotate-[-25deg] text-text-tertiary" />
+                <span className="min-w-0 truncate px-1.5 py-0.5 text-sm text-text" title={entry.title}>
+                  {entry.title}
+                </span>
+              </span>
+            </>
           )}
         </div>
         <div className="relative flex shrink-0 items-center justify-end gap-2">
@@ -199,38 +230,40 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                   return (
                     <ActionButton
                       key={id}
-                      title={`${id === 'zoomIn' ? '放大' : '縮小'}內文字體（${settings.contentFontSize}px）`}
+                      tooltip={`${id === 'zoomIn' ? '放大' : '縮小'}內文字體（${settings.contentFontSize}px）`}
+                      icon={<FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />}
                       onClick={() => set('contentFontSize', next)}
-                    >
-                      <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />
-                    </ActionButton>
+                    />
                   )
                 }
                 if (id === 'readability') {
                   return (
                     <ActionButton
                       key={id}
-                      title={t('entry_content.readability', { defaultValue: '易讀性檢視' })}
-                      onClick={() => setReadabilityOn((v) => !v)}
-                    >
-                      {readabilityOn
+                      tooltip={t('entry_content.readability', { defaultValue: '易讀性檢視' })}
+                      icon={readabilityOn
                         ? <DocumentFillIcon className="size-4 text-accent" />
                         : <DocumentIcon className="size-4" />}
-                    </ActionButton>
+                      onClick={() => setReadabilityOn((v) => !v)}
+                    />
                   )
                 }
                 const action = getAction(id)
                 if (!action || (action.available && !action.available(entry))) return null
                 const isStarred = id === 'star' && !!entry.starred
                 return (
-                  <ActionButton key={id} title={action.label} onClick={() => {
-                    action.run(entry)
-                    if (id === 'markUnread') onClose()
-                  }}>
-                    {isStarred
+                  <ActionButton
+                    key={id}
+                    tooltip={action.label}
+                    shortcut={action.shortcut}
+                    icon={isStarred
                       ? <StarIcon className="size-4 text-orange-500" />
-                      : <span className={cn(action.icon, 'size-4')} />}
-                  </ActionButton>
+                      : (action.getIcon?.(entry) ?? action.icon)}
+                    onClick={() => {
+                      action.run(entry)
+                      if (id === 'markUnread') onClose()
+                    }}
+                  />
                 )
               })}
               {/* ⋯ 更多選單（照 Folo MoreActions：toolbarMore 項目 + 分隔線 + 自訂工具欄） */}
@@ -256,7 +289,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                       }
                       const a = getAction(id)
                       if (!a || (a.available && !a.available(entry))) return null
-                      return { label: a.label, icon: a.icon, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
+                      return { label: a.label, icon: a.getIcon?.(entry) ?? a.icon, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
                     })
                     .filter((x): x is MenuItem => !!x),
                   { type: 'separator' },
@@ -296,9 +329,10 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
           <motion.div
             key={entryId}
             ref={contentBoxRef}
-            initial={{ opacity: 0, y: 12 }}
+            // 對應 Folo EntryContent 的進場動畫：y 30→0、Spring.presets.smooth
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 35 }}
+            transition={Spring.presets.smooth}
             style={contentWidth ? { maxWidth: contentWidth } : undefined}
             className={clsx(
               'group/content relative mx-auto mt-1 w-full px-4',
@@ -348,6 +382,13 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                       <CalendarIcon className="size-4" />
                       <span className="text-xs tabular-nums"><RelativeTime date={entry.publishedAt} /></span>
                     </div>
+                    {/* 預估閱讀時間（對應 Folo EntryTitle 的 estimated reading time） */}
+                    {readingMinutes > 0 && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="icon-[mingcute--time-line] size-4" />
+                        <span className="text-xs tabular-nums">{readingMinutes} 分鐘</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -361,15 +402,43 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 fontFamily: settings.readerFontFamily === 'inherit' ? undefined : settings.readerFontFamily,
               }}
             >
-              {readabilityOn && readabilityQuery.isLoading && (
-                <p className="mb-4 text-sm text-text-tertiary">正在抓取原文全文…</p>
-              )}
-              {readabilityOn && readabilityQuery.isError && (
-                <p className="mb-4 text-sm text-red-500">
-                  全文抓取失敗：{(readabilityQuery.error as Error).message}
-                </p>
-              )}
-              {displayContent ? (
+              {/* Readability 三態（對應 Folo components/entry-content/ReadabilityNotice.tsx） */}
+              {readabilityOn && readabilityQuery.isLoading ? (
+                <div className="center mt-24 flex flex-col gap-3">
+                  <LoadingCircle size="large" className="text-text-tertiary" />
+                  <span className="text-center text-sm text-text-secondary">
+                    {t('entry_content.fetching_content', { defaultValue: '正在抓取原文全文…' })}
+                  </span>
+                </div>
+              ) : readabilityOn && readabilityQuery.isError ? (
+                <div className="center mt-24 flex flex-col items-center gap-3">
+                  <span className="icon-[mingcute--warning-line] text-4xl text-red-500" />
+                  <span className="text-center text-sm">
+                    {t('entry_content.fetching_content_failed', { defaultValue: '全文抓取失敗' })}
+                    ：{(readabilityQuery.error as Error).message}
+                  </span>
+                  <Button variant="outline" onClick={() => setReadabilityOn(false)}>
+                    {t('words.back', { ns: 'common', defaultValue: '返回' })}
+                  </Button>
+                </div>
+              ) : displayContent ? (
+                <>
+                {/* 成功顯示替代內容時的藍色資訊條 */}
+                {readabilityOn && readabilityQuery.data && (
+                  <p className="mb-4 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/30 p-3 text-sm text-blue-700 shadow-sm dark:border-blue-800/30 dark:bg-blue-900/10 dark:text-blue-300">
+                    <span className="icon-[mingcute--information-line] shrink-0 self-baseline text-lg" />
+                    <span className="grow">
+                      {t('entry_content.readability_notice', { defaultValue: '正在顯示自動抓取的全文' })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setReadabilityOn(false)}
+                      className="shrink-0 underline underline-offset-2 hover:opacity-80"
+                    >
+                      返回原始內容
+                    </button>
+                  </p>
+                )}
                 <div
                   // key 含 readability 狀態與程式碼主題：切換時重掛，讓 TOC 重掃、shiki 重新上色
                   // （shiki 高亮後的區塊標了 data-highlighted 不會重跑，換主題需要重建 DOM）
@@ -379,6 +448,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                   style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
                   dangerouslySetInnerHTML={{ __html: displayContent }}
                 />
+                </>
               ) : (
                 <p className="text-sm text-text-tertiary">
                   這個來源沒有提供全文，可按上方 <DocumentIcon className="inline size-3.5 align-[-2px]" /> 抓取原文，或
@@ -418,19 +488,6 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
         )
       })()}
     </div>
-  )
-}
-
-function ActionButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <Tooltip label={title}>
-      <button
-        onClick={onClick}
-        className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
-      >
-        {children}
-      </button>
-    </Tooltip>
   )
 }
 

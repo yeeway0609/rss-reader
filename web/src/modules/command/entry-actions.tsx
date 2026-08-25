@@ -25,6 +25,8 @@ export interface ActionDef {
   id: string
   label: string
   icon: string // iconify class
+  /** icon 依 entry 狀態切換時提供（優先於 icon；對應 Folo commands/entry.tsx 的 icon(props) 寫法） */
+  getIcon?: (entry: EntrySummary) => string
   shortcut?: string
   available?: (entry: EntrySummary) => boolean
   danger?: boolean
@@ -90,6 +92,8 @@ export function useEntryActions() {
       id: 'markRead',
       label: t('entry_actions.mark_as_read'),
       icon: 'icon-[mingcute--round-line]',
+      // 對應 Folo commands/entry.tsx:290-296 的 isActive 切換：已讀空心、未讀實心
+      getIcon: (entry) => (entry.read ? 'icon-[mingcute--round-line]' : 'icon-[mingcute--round-fill]'),
       shortcut: 'M',
       run: (entry) => api.setState(entry.id, { read: !entry.read }).then(invalidate),
     },

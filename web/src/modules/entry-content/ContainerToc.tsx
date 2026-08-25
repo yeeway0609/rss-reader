@@ -5,6 +5,8 @@ import * as HoverCard from '@radix-ui/react-hover-card'
 import { AnimatePresence, motion } from 'motion/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
+import { Spring } from '@/constants/spring'
+import { springScrollTo } from '@/lib/scroller'
 
 /* ---- CircleProgress（Folo packages/internal/components/src/icons/Progress.tsx） ---- */
 function CircleProgress({ percent, size = 14, strokeWidth = 2 }: {
@@ -161,34 +163,52 @@ function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | null, c
   return { currentScrollRange, handleScrollTo }
 }
 
-/* ---- TocItem（line 變體：右側橫條） ---- */
+/* ---- TocItem（line 變體：右側橫條；title-line 變體：完整標題文字，照 Folo TocItem.tsx） ---- */
 const widthMap: Record<number, number> = { 1: 66, 2: 54, 3: 42, 4: 30, 5: 18, 6: 6 }
 
-const TocItem = memo(({ heading, onClick, isScrollOut, range }: {
+const TocItem = memo(({ heading, onClick, isScrollOut, range, variant = 'line', rootDepth = 1 }: {
   heading: ITocItem
   onClick: (i: number, $el: HTMLElement | null) => void
   isScrollOut: boolean
   range: number
+  variant?: 'line' | 'title-line'
+  rootDepth?: number
 }) => {
   const { $heading, depth, index, title } = heading
+  const isTitleLine = variant === 'title-line'
   return (
     <button
       type="button"
       data-index={index}
-      className="cursor-pointer"
-      style={{ lineHeight: '24px' }}
+      className={cn('cursor-pointer', isTitleLine && 'relative flex w-full flex-col')}
+      style={isTitleLine ? { paddingLeft: `${(depth - rootDepth) * 12}px` } : { lineHeight: '24px' }}
       data-depth={depth}
       onClick={(e) => { e.preventDefault(); onClick(index, $heading) }}
       title={title}
     >
+      {isTitleLine && (
+        <span
+          className={cn(
+            'w-full min-w-0 truncate text-left text-xs',
+            range
+              ? 'text-zinc-900 dark:text-zinc-300'
+              : 'text-zinc-500 hover:text-zinc-500 dark:text-zinc-400 dark:hover:text-zinc-300',
+          )}
+        >
+          {title}
+        </span>
+      )}
       <span
         style={{ width: widthMap[depth] }}
         data-active={!!range}
         className={cn(
-          'relative inline-block h-1.5 overflow-hidden rounded-full duration-200',
-          'bg-zinc-100 hover:!bg-zinc-400 dark:bg-zinc-800/80 dark:hover:!bg-zinc-600',
+          'relative inline-block overflow-hidden rounded-full duration-200',
+          'bg-zinc-100 dark:bg-zinc-800/80',
           isScrollOut && 'bg-zinc-400/80 dark:bg-zinc-700',
           !!range && '!bg-zinc-400/50 dark:!bg-zinc-600',
+          isTitleLine
+            ? cn('my-1 h-1 bg-transparent dark:bg-transparent', range ? 'mb-3' : 'mb-0.5')
+            : 'h-1.5 hover:!bg-zinc-400 dark:hover:!bg-zinc-600',
         )}
       >
         <span
@@ -200,10 +220,12 @@ const TocItem = memo(({ heading, onClick, isScrollOut, range }: {
   )
 })
 
-/* ---- Toc（hover 顯示完整標題清單的浮出卡片，Folo TocHoverCard） ---- */
-function Toc({ contentEl, scrollEl, className }: {
+/* ---- Toc：窄空間用 hover 浮出卡片（Folo TocHoverCard）、寬空間直接列標題（Folo TocContainer） ---- */
+function Toc({ contentEl, scrollEl, wide, className }: {
   contentEl: HTMLElement | null
   scrollEl: HTMLElement | null
+  /** 右側空間夠寬時直接列出完整標題文字（照 Folo Toc.tsx 的 title-line variant） */
+  wide?: boolean
   className?: string
 }) {
   const { toc, rootDepth } = useTocItems(contentEl)
@@ -212,8 +234,39 @@ function Toc({ contentEl, scrollEl, className }: {
 
   if (toc.length === 0) return null
 
+  // 進場動畫（對應 Folo ContainerToc 的 animate-in fade-in-0 slide-in-from-bottom-12）
+  const enterMotion = {
+    initial: { opacity: 0, y: 48 },
+    animate: { opacity: 1, y: 0 },
+    transition: Spring.presets.smooth,
+  } as const
+
+  if (wide) {
+    return (
+      <motion.div
+        {...enterMotion}
+        className={cn(
+          'group relative flex w-[200px] flex-col overflow-auto px-2 opacity-60 duration-200 scrollbar-none hover:opacity-100',
+          className,
+        )}
+      >
+        {toc.map((heading, index) => (
+          <TocItem
+            key={`${heading.title}-${index}`}
+            variant="title-line"
+            rootDepth={rootDepth}
+            heading={heading}
+            onClick={handleScrollTo}
+            isScrollOut={index < currentScrollRange[0]}
+            range={index === currentScrollRange[0] ? currentScrollRange[1] : 0}
+          />
+        ))}
+      </motion.div>
+    )
+  }
+
   return (
-    <div className="flex grow flex-col scroll-smooth px-2 scrollbar-none">
+    <motion.div {...enterMotion} className="flex grow flex-col scroll-smooth px-2 scrollbar-none">
       <HoverCard.Root openDelay={100} open={hoverShow} onOpenChange={setHoverShow}>
         <HoverCard.Trigger asChild>
           <div className={cn('group flex flex-col items-end overflow-auto opacity-60 duration-200 scrollbar-none hover:opacity-100', className)}>
@@ -273,7 +326,7 @@ function Toc({ contentEl, scrollEl, className }: {
           </div>
         </HoverCard.Portal>
       </HoverCard.Root>
-    </div>
+    </motion.div>
   )
 }
 
@@ -310,7 +363,8 @@ const BackTopIndicator = memo(({ scrollEl, className }: {
       </div>
       <button
         type="button"
-        onClick={() => scrollEl?.scrollTo({ top: 0, behavior: 'smooth' })}
+        // 對應 Folo BackTopIndicator：spring 動畫捲回頂端
+        onClick={() => { if (scrollEl) springScrollTo(0, scrollEl) }}
         className={cn(
           'mt-1 flex flex-nowrap items-center gap-2 opacity-50 transition-all duration-500 hover:opacity-100',
           readPercent > 10 ? '' : 'pointer-events-none opacity-0',
@@ -328,15 +382,40 @@ export const ContainerToc = memo(({ contentEl, scrollEl }: {
   contentEl: HTMLElement | null
   scrollEl: HTMLElement | null
 }) => {
+  // 寬螢幕變體：內文右側空間 >250px 時改列完整標題文字（ResizeObserver 隨面板/內文寬度變化重新量測）
+  const [wide, setWide] = useState(false)
+  useEffect(() => {
+    if (!scrollEl || !contentEl) {
+      setWide(false)
+      return
+    }
+    const measure = () => {
+      const gap = (scrollEl.clientWidth - contentEl.offsetWidth) / 2
+      setWide(gap > 250)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(scrollEl)
+    ro.observe(contentEl)
+    return () => ro.disconnect()
+  }, [scrollEl, contentEl])
+
   return (
-    <div className="group absolute right-[-130px] top-0 hidden h-full w-[100px] @[770px]:block">
+    <div
+      className={cn(
+        'group absolute top-0 hidden h-full @[770px]:block',
+        wide ? 'right-[-230px] w-[200px]' : 'right-[-130px] w-[100px]',
+      )}
+    >
+      {/* 對應 Folo accessories/ContainerToc.tsx:115-128：TOC 在上、閱讀進度在下 */}
       <div className="sticky top-10">
-        <BackTopIndicator scrollEl={scrollEl} className="mb-2 mt-0" />
         <Toc
           contentEl={contentEl}
           scrollEl={scrollEl}
+          wide={wide}
           className="max-h-[calc(100vh-180px)]"
         />
+        <BackTopIndicator scrollEl={scrollEl} className="mt-4" />
       </div>
     </div>
   )
