@@ -192,6 +192,43 @@ function ToolLink({ icon, label, onClick }: { icon: string; label: string; onCli
 
 type PreviewData = Awaited<ReturnType<typeof api.previewFeed>>
 
+// getBackgroundGradient 的簡化版（同 feed-icon 的 hash 概念）：由標題雜湊出 145° 雙色漸層
+function thumbGradientFor(text: string): string {
+  let hash = 0
+  for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) | 0
+  const hue = Math.abs(hash) % 360
+  return `linear-gradient(145deg, hsl(${hue} 33% 65%), hsl(${hue} 33% 85%))`
+}
+
+/* 對應 DiscoverFeedCard 的 FeedCardMediaThumbnail：有圖疊漸層、無圖用標題色塊 */
+function EntryThumbnail({ title, image }: { title: string | null | undefined; image: string | null | undefined }) {
+  if (image) {
+    return (
+      <div className="relative size-full bg-fill">
+        <img src={image} alt="" loading="lazy" className="size-full object-cover" />
+        {/* hover 時由下而上疊一層暗色漸層（照 Folo :220） */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+      </div>
+    )
+  }
+  return (
+    <div className="relative size-full bg-fill">
+      <div
+        className="absolute inset-0 transition-transform duration-200 group-hover:scale-[1.01]"
+        style={{ background: thumbGradientFor(title || 'Untitled') }}
+      />
+      <div className="absolute inset-0 flex items-center justify-center">
+        {title ? (
+          <div className="text-base font-medium text-white/90">{title.slice(0, 1).toUpperCase()}</div>
+        ) : (
+          <span className="icon-[mingcute--news-line] text-xl text-white/80" />
+        )}
+      </div>
+      <div className="absolute inset-0 bg-black/0 transition-colors duration-200 group-hover:bg-black/5" />
+    </div>
+  )
+}
+
 /* 對應 DiscoverFeedCard + FollowSummary + SearchResultContent */
 function FeedResultCard({ data, isSubscribed, onSubscribe }: {
   data: PreviewData
@@ -226,16 +263,11 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
                 className="group relative flex flex-col overflow-hidden rounded-lg bg-material-medium transition-all duration-200 hover:-translate-y-px hover:shadow-md"
               >
                 <div className="aspect-[3/2] w-full overflow-hidden">
-                  {entry.image ? (
-                    <img src={entry.image} alt="" loading="lazy" className="size-full object-cover" />
-                  ) : (
-                    <div className="flex size-full items-center justify-center bg-fill text-2xl text-text-tertiary">
-                      {entry.title?.[0] ?? '📄'}
-                    </div>
-                  )}
+                  <EntryThumbnail title={entry.title} image={entry.image} />
                 </div>
                 <div className="flex flex-1 flex-col justify-between p-3">
-                  <div className="line-clamp-2 text-xs font-medium leading-4">{entry.title ?? entry.url}</div>
+                  {/* hover 標題變色（對應 Folo group-hover:text-black/white，這裡用 accent） */}
+                  <div className="line-clamp-2 text-xs font-medium leading-4 transition-colors group-hover:text-accent">{entry.title ?? entry.url}</div>
                   {entry.publishedAt && (
                     <div className="mt-1 text-xs text-text-tertiary"><RelativeTime date={entry.publishedAt} /></div>
                   )}
@@ -246,18 +278,21 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
         )}
         <div className="mt-4 flex items-center justify-between gap-4">
           <div className="text-sm text-text-secondary">{data.itemCount} 篇文章</div>
-          {/* 已跟隨也可再開表單更新（對應 Folo DiscoverFeedCard 的 Followed 按鈕） */}
-          <button
-            onClick={onSubscribe}
-            className={cn(
-              'rounded-lg px-4 py-1.5 text-sm font-medium transition-all',
-              isSubscribed
-                ? 'border border-border text-text-secondary hover:bg-fill'
-                : 'bg-accent text-white hover:opacity-90',
+          <div className="flex items-center gap-2">
+            {/* 對應 Folo FeedCardActions 的預覽鈕：lite 沒有 feed 內頁路由，改開新分頁 */}
+            {!isSubscribed && (
+              <Button
+                variant="ghost"
+                onClick={() => window.open(data.siteUrl ?? data.feedUrl, '_blank', 'noopener')}
+              >
+                預覽
+              </Button>
             )}
-          >
-            {isSubscribed ? '已跟隨' : '跟隨'}
-          </button>
+            {/* 已跟隨也可再開表單更新（對應 Folo DiscoverFeedCard 的 Followed 按鈕） */}
+            <Button variant={isSubscribed ? 'outline' : 'primary'} onClick={onSubscribe}>
+              {isSubscribed ? '已跟隨' : '跟隨'}
+            </Button>
+          </div>
         </div>
       </div>
     </div>
