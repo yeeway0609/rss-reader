@@ -1,7 +1,9 @@
 // 照抄 Folo modules/settings/tabs/feeds.tsx 的「已訂閱的 Feed」一覽
 // （store hooks → /api/feeds；追隨者/更新頻率等雲端分析欄位換成未讀數/資料夾/最後更新）
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion } from 'motion/react'
 import { toast } from 'sonner'
@@ -23,6 +25,9 @@ type FeedFilter = 'all' | 'rsshub'
 
 const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_110px_50px_90px]'
 
+/** RSSHub feed 判斷：後端把 rsshub:// 正規化成 https://rsshub.app/...（對應 Folo 的 url.startsWith("rsshub://")） */
+const isRSSHubFeed = (feed: Feed) => feed.url.startsWith('rsshub://') || feed.url.includes('rsshub.app')
+
 export function SettingFeedsTab() {
   const { t } = useTranslation('settings')
   const queryClient = useQueryClient()
@@ -35,13 +40,13 @@ export function SettingFeedsTab() {
   const [filter, setFilter] = useState<FeedFilter>('all')
 
   const rsshubFeedsCount = useMemo(
-    () => allFeeds.filter((f) => f.url.includes('rsshub.app')).length,
+    () => allFeeds.filter((f) => isRSSHubFeed(f)).length,
     [allFeeds],
   )
 
   const filteredFeeds = useMemo(() => {
     if (filter === 'all') return allFeeds
-    return allFeeds.filter((f) => f.url.includes('rsshub.app'))
+    return allFeeds.filter((f) => isRSSHubFeed(f))
   }, [allFeeds, filter])
 
   // 切換過濾器時清空勾選：否則帶著「隱藏中的勾選」按批次退訂會刪到看不見的 feed
@@ -65,6 +70,18 @@ export function SettingFeedsTab() {
     })
   }, [filteredFeeds, sortField, sortDirection])
 
+  // 找出設定視窗的捲動容器（虛擬化用）與 Radix Content（批次浮條 portal 用）
+  // — 只能改本檔，故從自身 DOM 往上找，避免動 SettingsModal / ScrollArea
+  const sectionRef = useRef<HTMLElement>(null)
+  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null)
+  const [dialogEl, setDialogEl] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const el = sectionRef.current
+    if (!el) return
+    setScrollEl(el.closest('[data-radix-scroll-area-viewport]') as HTMLElement | null)
+    setDialogEl(el.closest('[role="dialog"]') as HTMLElement | null)
+  }, [])
+
   const handleSort = useCallback((field: SortField) => {
     setSortField((prev) => {
       if (prev === field) {
@@ -75,6 +92,14 @@ export function SettingFeedsTab() {
       return field
     })
   }, [])
+
+  // 清單虛擬化（照 Folo feeds.tsx 的 useVirtualizer：estimateSize 38、overscan 5）
+  const rowVirtualizer = useVirtualizer({
+    count: sortedFeeds.length,
+    getScrollElement: () => scrollEl,
+    estimateSize: () => 38,
+    overscan: 5,
+  })
 
   const isAllSelected = filteredFeeds.length > 0 && selectedFeeds.size === filteredFeeds.length
   const toggleAll = (checked: boolean) =>
@@ -128,7 +153,7 @@ export function SettingFeedsTab() {
   )
 
   return (
-    <section className="relative mt-4 pb-8">
+    <section ref={sectionRef} className="relative mt-4 pb-8">
       <div className="mb-2 flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold">{t('feeds.subscription')}</h2>
         {allFeeds.length > 0 && (
@@ -162,21 +187,41 @@ export function SettingFeedsTab() {
             <HeaderButton field="date" className="text-nowrap text-center">最後更新</HeaderButton>
           </div>
 
-          {/* Feed List */}
-          <div className="relative">
-            {sortedFeeds.map((feed) => (
-              <FeedRow
-                key={feed.id}
-                feed={feed}
-                selected={selectedFeeds.has(feed.id)}
-                onSelect={toggleOne}
-              />
-            ))}
+          {/* Feed List（虛擬化，照 Folo feeds.tsx 的絕對定位 + translateY 版型） */}
+          <div className="relative w-full" style={{ height: `${rowVirtualizer.getTotalSize()}px` }}>
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              const feed = sortedFeeds[virtualRow.index]
+              if (!feed) return null
+              return (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                >
+                  <FeedRow
+                    feed={feed}
+                    selected={selectedFeeds.has(feed.id)}
+                    onSelect={toggleOne}
+                  />
+                </div>
+              )
+            })}
           </div>
         </div>
       )}
 
-      {/* 底部批次操作列（照 Folo 的 accent 玻璃浮條） */}
+      {/* 底部批次操作列（照 Folo 的 accent 玻璃浮條，absolute inset-x-0 bottom-3）：
+          portal 到設定視窗的 Radix Content，固定貼在視窗可視範圍底部而不隨內容捲動；
+          拿不到容器時退回 fixed 置中 */}
+      {(() => {
+        const batchBar = (
       <AnimatePresence>
         {selectedFeeds.size > 0 && (
           <motion.div
@@ -184,7 +229,10 @@ export function SettingFeedsTab() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             transition={Spring.presets.smooth}
-            className="sticky bottom-3 z-10 flex justify-center px-3"
+            className={cn(
+              'z-10 flex justify-center px-3',
+              dialogEl ? 'absolute inset-x-0 bottom-3' : 'fixed inset-x-0 bottom-6',
+            )}
           >
             <div
               className="relative overflow-hidden rounded-2xl border backdrop-blur-2xl"
@@ -219,11 +267,24 @@ export function SettingFeedsTab() {
                     className="h-4 w-px"
                     style={{ background: 'linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent, #ff5c00) 20%, transparent), transparent)' }}
                   />
+                  {/* 移動到視圖：選單帶視圖 icon，點下先二次確認（照 Folo ViewSelector 的 ask） */}
                   <DropdownMenu
-                    items={views.map((v) => ({
-                      label: t(v.i18nKey, { ns: 'common', defaultValue: v.label }),
-                      onClick: () => moveToView.mutate(v.view),
-                    }))}
+                    items={views.map((v) => {
+                      const viewLabel = t(v.i18nKey, { ns: 'common', defaultValue: v.label })
+                      return {
+                        label: viewLabel,
+                        icon: v.icon,
+                        onClick: async () => {
+                          if (await confirmDialog({
+                            title: t('feeds.tableSelected.moveToView.confirmTitle', { defaultValue: '移動到視圖' }),
+                            description: t('feeds.tableSelected.moveToView.confirm', {
+                              view: viewLabel,
+                              defaultValue: `確定要將選取的 ${selectedFeeds.size} 個 Feed 移動到「${viewLabel}」視圖嗎？`,
+                            }),
+                          })) moveToView.mutate(v.view)
+                        },
+                      }
+                    })}
                   >
                     <button className="text-xs text-accent transition-colors hover:text-accent/80" type="button">
                       {t('feeds.tableSelected.moveToView.action')}
@@ -249,6 +310,9 @@ export function SettingFeedsTab() {
           </motion.div>
         )}
       </AnimatePresence>
+        )
+        return dialogEl ? createPortal(batchBar, dialogEl) : batchBar
+      })()}
     </section>
   )
 }
@@ -261,23 +325,41 @@ function FeedRow({ feed, selected, onSelect }: {
   const { t } = useTranslation()
   const viewDef = views.find((v) => v.view === feed.group)
   return (
+    // 整列可點選切換勾選（照 Folo FeedListItem 的 role="button" onClick）
     <div
+      role="button"
+      tabIndex={-1}
+      onClick={() => onSelect(feed.id, !selected)}
       className={cn(
         'grid h-9 items-center gap-3 rounded-md px-1 text-sm transition-colors hover:bg-item-hover',
         GRID_COLS_CLASSNAME,
         selected && 'bg-item-active',
       )}
     >
-      <div className="flex items-center justify-center">
+      {/* checkbox 自己會切換，stopPropagation 避免跟列點擊互相抵銷 */}
+      <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
         <CheckboxLite checked={selected} onChange={(v) => onSelect(feed.id, v)} />
       </div>
       <div className="flex min-w-0 items-center">
         <FeedIcon title={feed.title} siteUrl={feed.htmlUrl ?? feed.url} image={feed.image} size={16} />
-        <span className="truncate">{feed.title}</span>
+        {/* 錯誤 feed 整行標題轉紅並以 tooltip 顯示錯誤訊息（照 Folo FeedListItem 的 errorAt 分支） */}
+        {feed.lastError ? (
+          <Tooltip label={feed.lastError}>
+            <span className="truncate text-red-500">{feed.title}</span>
+          </Tooltip>
+        ) : (
+          <span className="truncate">{feed.title}</span>
+        )}
         {feed.lastError && (
           <Tooltip label={feed.lastError}>
             <span><WarningIcon className="ml-1 size-3.5 shrink-0 text-red-500" /></span>
           </Tooltip>
+        )}
+        {/* RSSHub 橘色小徽章（照 Folo 的 isRSSHub badge） */}
+        {isRSSHubFeed(feed) && (
+          <span className="ml-1.5 shrink-0 rounded bg-orange-500/10 px-1.5 text-xs font-medium text-orange-500">
+            RSSHub
+          </span>
         )}
       </div>
       <div className="ml-4 truncate text-text-secondary">

@@ -24,6 +24,8 @@ import { useTranslation } from 'react-i18next'
 import { useSettings, defaultSettings } from '@/atoms/settings'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { DialogShell } from '@/components/ui/modal'
+import { Button } from '@/components/ui/button'
+import { CloseIcon } from '@/components/icons'
 import { cn } from '@/lib/cn'
 
 /* 內文字級縮放 icon（mingcute 沒有 A+/A−，用 font-size icon 疊上 +/− 徽章） */
@@ -92,7 +94,8 @@ const SortableActionButton = ({ id }: { id: UniqueIdentifier }) => {
   if (!meta) return null
   return (
     <SortableItem id={id}>
-      <div className="flex h-full flex-col items-center justify-center rounded-lg p-2 hover:bg-material-medium">
+      {/* hover 用比容器底更厚的 material，確保兩層灰能區分（對應 Folo dnd.tsx 的 hover:bg-material-opaque） */}
+      <div className="flex h-full flex-col items-center justify-center rounded-lg p-2 hover:bg-material-ultra-thick">
         <div className="flex size-8 items-center justify-center text-xl text-text">{meta.icon}</div>
         <div className="mt-1 line-clamp-2 text-center text-[11px] leading-tight text-text-secondary">{meta.label}</div>
       </div>
@@ -102,10 +105,11 @@ const SortableActionButton = ({ id }: { id: UniqueIdentifier }) => {
 
 function DroppableContainer({ id, children }: { id: string; children: ReactNode }) {
   const { setNodeRef } = useDroppable({ id })
+  // 容器底改淡（對應 Folo dnd.tsx 的 bg-material-ultra-thin），讓項目 hover 的對比更明顯
   return (
     <div
       ref={setNodeRef}
-      className="flex min-h-[120px] w-full flex-wrap items-center justify-center rounded-lg border border-border bg-material-medium/50 p-2 shadow-sm"
+      className="flex min-h-[120px] w-full flex-wrap items-center justify-center rounded-lg border border-border bg-fill/30 p-2 shadow-sm"
     >
       {children}
     </div>
@@ -187,12 +191,9 @@ function CustomizeToolbarContent() {
       </DndContext>
 
       <div className="flex justify-end">
-        <button
-          onClick={resetActionOrder}
-          className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-item-hover"
-        >
+        <Button variant="outline" onClick={resetActionOrder}>
           {t('customizeToolbar.reset_layout')}
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -205,8 +206,16 @@ export function CustomizeToolbarModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       contentClassName="flex max-h-[85vh] w-[calc(100vw-3rem)] max-w-[700px] flex-col rounded-lg border border-border bg-background shadow-2xl"
     >
-      <div className="flex h-12 shrink-0 items-center border-b border-border px-4 text-sm font-bold">
-        {t('customizeToolbar.title')}
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
+        <span className="text-sm font-bold">{t('customizeToolbar.title')}</span>
+        {/* 右上關閉鈕（樣式照 lite Modal 的 DialogPrimitive.Close） */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex size-7 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover"
+        >
+          <CloseIcon className="size-4" />
+        </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <CustomizeToolbarContent />
