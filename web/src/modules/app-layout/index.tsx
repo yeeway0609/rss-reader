@@ -18,10 +18,13 @@ import { MediaLightbox } from '@/components/ui/media/MediaLightbox'
 import { ShortcutsModal } from '@/modules/shortcuts/ShortcutsModal'
 import { SearchCmdK } from '@/modules/command/SearchCmdK'
 import { ConfirmDialogHost } from '@/components/ui/modal/confirm'
+import { Tooltip } from '@/components/ui/tooltip'
 import { MotionConfig } from 'motion/react'
 import type { EntrySummary, Feed, SearchEntry } from '@/api'
 
 /* Folo defaults.ts：feedColWidth 256（256–300）、entryColWidth 450 */
+const FEED_COL_DEFAULT = 256
+const ENTRY_COL_DEFAULT = 450
 const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
 
 export default function App() {
@@ -32,8 +35,8 @@ export default function App() {
   const [showSearch, setShowSearch] = useState(false)
   const [editFeed, setEditFeed] = useState<{ feed: Feed; mode: 'rename' | 'move' } | null>(null)
   const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
-  const [feedColWidth, setFeedColWidth] = useState(() => loadWidth('folo-lite:feedColWidth', 256))
-  const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', 450))
+  const [feedColWidth, setFeedColWidth] = useState(() => loadWidth('folo-lite:feedColWidth', FEED_COL_DEFAULT))
+  const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', ENTRY_COL_DEFAULT))
   const queryClient = useQueryClient()
   const { settings, set } = useSettings()
 
@@ -227,6 +230,10 @@ export default function App() {
         onDrag={(dx, start) => setFeedColWidth(Math.min(300, Math.max(220, start + dx)))}
         getStart={() => feedColWidth}
         onEnd={() => localStorage.setItem('folo-lite:feedColWidth', String(feedColWidth))}
+        onReset={() => {
+          setFeedColWidth(FEED_COL_DEFAULT)
+          localStorage.setItem('folo-lite:feedColWidth', String(FEED_COL_DEFAULT))
+        }}
       />
 
       <main className="flex min-w-0 flex-1 bg-background">
@@ -258,6 +265,10 @@ export default function App() {
                 onDrag={(dx, start) => setEntryColWidth(Math.min(Math.max(600, window.innerWidth / 2), Math.max(300, start + dx)))}
                 getStart={() => entryColWidth}
                 onEnd={() => localStorage.setItem('folo-lite:entryColWidth', String(entryColWidth))}
+                onReset={() => {
+                  setEntryColWidth(ENTRY_COL_DEFAULT)
+                  localStorage.setItem('folo-lite:entryColWidth', String(ENTRY_COL_DEFAULT))
+                }}
               />
               <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l border-border bg-background">
                 {selectedEntryId != null ? (
@@ -310,11 +321,14 @@ export default function App() {
   )
 }
 
-/* 對應 Folo PanelSplitter：w-0 + 絕對定位 2px 把手 */
-function Splitter({ onDrag, getStart, onEnd }: {
+/* 對應 Folo PanelSplitter：w-0 + 絕對定位 2px 把手
+ * hover 顯示 Tooltip、雙擊還原預設寬、拖曳期間全域強制 ew-resize 游標 */
+function Splitter({ onDrag, getStart, onEnd, onReset }: {
   onDrag: (dx: number, startWidth: number) => void
   getStart: () => number
   onEnd: () => void
+  /** 雙擊還原預設寬度（對應 Folo PanelSplitter 的 onDoubleClick 用法） */
+  onReset: () => void
 }) {
   const [dragging, setDragging] = useState(false)
   const state = useRef({ startX: 0, startWidth: 0 })
@@ -322,6 +336,20 @@ function Splitter({ onDrag, getStart, onEnd }: {
   // 直接呼叫會把「拖拉前」的寬度存進 localStorage
   const onEndRef = useRef(onEnd)
   onEndRef.current = onEnd
+
+  // 拖曳期間對 document 注入全域 cursor style（照 Folo PanelSplitter），
+  // 避免游標掃過其他元素時樣式亂跳
+  useEffect(() => {
+    if (!dragging) return
+    const $css = document.createElement('style')
+    $css.innerHTML = `
+      * {
+        cursor: ew-resize !important;
+      }
+    `
+    document.head.append($css)
+    return () => $css.remove()
+  }, [dragging])
 
   const onPointerDown = (e: React.PointerEvent) => {
     state.current = { startX: e.clientX, startWidth: getStart() }
@@ -341,13 +369,17 @@ function Splitter({ onDrag, getStart, onEnd }: {
 
   return (
     <div className="relative h-full w-0 shrink-0">
-      <div
-        onPointerDown={onPointerDown}
-        className={
-          'absolute inset-y-0 z-[3] w-[2px] -translate-x-1/2 cursor-ew-resize bg-transparent hover:bg-gray-400 dark:hover:bg-neutral-500' +
-          (dragging ? ' !bg-accent' : '')
-        }
-      />
+      <Tooltip label="拖曳調整寬度・雙擊還原預設">
+        <div
+          tabIndex={-1}
+          onPointerDown={onPointerDown}
+          onDoubleClick={onReset}
+          className={
+            'absolute inset-y-0 z-[3] w-[2px] -translate-x-1/2 cursor-ew-resize bg-transparent hover:bg-gray-400 dark:hover:bg-neutral-500' +
+            (dragging ? ' !bg-accent' : '')
+          }
+        />
+      </Tooltip>
     </div>
   )
 }
