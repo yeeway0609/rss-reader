@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { cn } from '@/lib/cn'
+import { Kbd } from '@/components/ui/kbd'
 
 export type MenuItem =
   | { type: 'separator' }
@@ -13,9 +14,11 @@ export type MenuItem =
       icon?: string | ReactNode
       /** 右側快捷鍵標示（如 "S"、"⇧⌘V"） */
       shortcut?: string
-      /** 右側打勾（Folo 分類/列表子選單的選中狀態） */
+      /** 左側打勾（Folo 分類/列表子選單的選中狀態；對應 Folo context-menu.tsx CheckboxItem） */
       checked?: boolean
       danger?: boolean
+      /** 停用（data-[disabled] 樣式：opacity-30 cursor-not-allowed） */
+      disabled?: boolean
       onClick: () => void
     }
   | {
@@ -33,11 +36,13 @@ const menuContentStyle = cn(
   'backdrop-blur-2xl',
   'dark:border dark:border-border/50',
 )
-const menuItemStyle = (danger?: boolean) => cn(
+const menuItemStyle = (danger?: boolean, checkable?: boolean) => cn(
   'relative flex cursor-default select-none items-center gap-2 rounded-[5px] px-2.5 py-1.5 outline-none',
   'h-[28px]',
   'data-[highlighted]:text-accent data-[highlighted]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent,#ff5c00))]',
-  'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+  'data-[disabled]:opacity-30 data-[disabled]:cursor-not-allowed',
+  // 可勾選項目左側留出打勾位（對應 Folo context-menu.tsx:156 的 px-8）
+  checkable && 'pl-8',
   danger && 'text-red-500 data-[highlighted]:text-red-500',
 )
 const menuSeparatorStyle = 'mx-1 my-1 h-px bg-border'
@@ -51,14 +56,21 @@ const MenuInnerGlow = () => (
 function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => void }> }) {
   return (
     <>
+      {/* 打勾在左側絕對定位（對應 Folo context-menu.tsx:164-168 的 ItemIndicator left-2） */}
+      {item.checked && (
+        <span className="absolute left-2 flex items-center justify-center">
+          <span className="icon-[mingcute--check-line] size-3.5" />
+        </span>
+      )}
       {item.icon && (
         typeof item.icon === 'string'
           ? <span className={cn(item.icon, '-ml-0.5 size-4 shrink-0')} />
           : <span className="-ml-0.5 inline-flex size-4 shrink-0 items-center justify-center">{item.icon}</span>
       )}
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.checked && <span className="icon-[mingcute--check-line] -mr-0.5 size-3.5 shrink-0" />}
-      {item.shortcut && <kbd className="shrink-0 font-sans text-xs opacity-50">{item.shortcut}</kbd>}
+      {/* 有 icon 時右側補等寬佔位讓文字置中對齊（對應 Folo dropdown-menu.tsx:189 的 Justify Fill） */}
+      {item.icon && <span className="size-4 shrink-0" />}
+      {item.shortcut && <Kbd wrapButton={false} className="shrink-0">{item.shortcut}</Kbd>}
     </>
   )
 }
@@ -91,7 +103,12 @@ function renderContextItems(items: MenuItem[]) {
       )
     }
     return (
-      <ContextMenuPrimitive.Item key={item.label} onSelect={item.onClick} className={menuItemStyle(item.danger)}>
+      <ContextMenuPrimitive.Item
+        key={item.label}
+        onSelect={item.onClick}
+        disabled={item.disabled}
+        className={menuItemStyle(item.danger, item.checked !== undefined)}
+      >
         <MenuItemContent item={item} />
       </ContextMenuPrimitive.Item>
     )
@@ -133,7 +150,12 @@ function renderDropdownItems(items: MenuItem[]) {
       )
     }
     return (
-      <DropdownMenuPrimitive.Item key={item.label} onSelect={item.onClick} className={menuItemStyle(item.danger)}>
+      <DropdownMenuPrimitive.Item
+        key={item.label}
+        onSelect={item.onClick}
+        disabled={item.disabled}
+        className={menuItemStyle(item.danger, item.checked !== undefined)}
+      >
         <MenuItemContent item={item} />
       </DropdownMenuPrimitive.Item>
     )

@@ -1,10 +1,15 @@
-// 媒體燈箱（對應 Folo PreviewMediaContent 的精簡版）：
-// 圖片/影片預覽、←/→ 切換、底部縮圖列、滾輪縮放、拖曳平移、雙擊切換縮放、Esc 關閉
+// 媒體燈箱（對應 Folo PreviewMediaContent）：
+// 圖片/影片預覽、←/→ 切換、底部縮圖列、Esc 關閉、下載
+// 縮放引擎用 react-zoom-pan-pinch（對應 Folo DOMImageViewer 的 TransformWrapper）：
+// 鼠標為中心縮放、雙擊定點縮放、邊界回彈；未縮放時可往下拖曳關閉
+// （拖曳距離連動 scale/opacity，對應 Folo PreviewMediaContent.tsx:27-49,102-125）
 import { useEffect, useRef, useState } from 'react'
 import type { MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
-import { motion } from 'motion/react'
+import type { PanInfo } from 'motion/react'
+import { motion, useAnimationControls } from 'motion/react'
+import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon } from '@/components/icons'
 
 export interface LightboxOrigin {
@@ -12,6 +17,15 @@ export interface LightboxOrigin {
   y: number
   width: number
   height: number
+}
+
+/* 對應 Folo PreviewMediaContent.tsx:27-39 的 calculateDragTransforms：
+ * 拖曳距離換算縮放（1.0→0.7）與透明度（1.0→0.5） */
+const calculateDragTransforms = (x: number, y: number) => {
+  const maxDistance = 300
+  const dragDistance = Math.hypot(x, y)
+  const progress = Math.min(dragDistance / maxDistance, 1)
+  return { scale: 1 - progress * 0.3, opacity: 1 - progress * 0.5 }
 }
 
 export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexChange, onOpenEntry, onClose }: {
@@ -26,14 +40,17 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
   onClose: () => void
 }) {
   const current = media[index] ?? media[0]
+  /* 縮放百分比改讀 react-zoom-pan-pinch 的 scale（onTransform 回報） */
   const [scale, setScale] = useState(1)
-  const [offset, setOffset] = useState({ x: 0, y: 0 })
-  const dragState = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null)
+  const zoomPct = Math.round(scale * 100)
+  const isZoomed = zoomPct !== 100
+  /* 拖曳關閉：外層容器由 motion controls 驅動（FLIP 進場後接手） */
+  const controls = useAnimationControls()
+  const lastDragEndAt = useRef(0)
 
-  /* 切換媒體時重置縮放 */
+  /* 切換媒體時重置縮放（TransformWrapper 以 url 為 key 重掛，這裡同步歸零顯示值） */
   useEffect(() => {
     setScale(1)
-    setOffset({ x: 0, y: 0 })
   }, [index])
 
   useEffect(() => {
@@ -50,32 +67,61 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
     }
   }, [index, media.length, onClose, onIndexChange])
 
+  /* FLIP 進場（保留 lite 的來源放大過渡）：initial 從來源卡片位置起跳，
+   * 進場後改由 controls 接手（拖曳關閉需要 controls.set 即時改 transform） */
+  useEffect(() => {
+    controls.start(
+      { x: 0, y: 0, scale: 1, opacity: 1 },
+      { type: 'spring', duration: 0.4, bounce: 0.15 },
+    )
+  }, [controls])
+
   if (!current) return null
 
-  const onWheel = (e: React.WheelEvent) => {
-    if (current.type !== 'photo') return
-    e.stopPropagation()
-    const next = Math.min(4, Math.max(1, scale - e.deltaY * 0.01))
-    setScale(next)
-    if (next === 1) setOffset({ x: 0, y: 0 })
+  /* 未縮放的圖片才能往下拖曳關閉（縮放中交給 TransformWrapper 平移；影片不啟用） */
+  const enableDragClose = current.type === 'photo' && !isZoomed
+
+  const onDrag = (_: unknown, info: PanInfo) => {
+    const t = calculateDragTransforms(info.offset.x, info.offset.y)
+    controls.set({ scale: t.scale, x: info.offset.x * 0.3, y: info.offset.y * 0.3, opacity: t.opacity })
   }
 
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (scale === 1 || current.type !== 'photo') return
-    e.preventDefault()
-    dragState.current = { startX: e.clientX, startY: e.clientY, baseX: offset.x, baseY: offset.y }
-    const onMove = (ev: PointerEvent) => {
-      const d = dragState.current
-      if (!d) return
-      setOffset({ x: d.baseX + ev.clientX - d.startX, y: d.baseY + ev.clientY - d.startY })
+  const onDragEnd = async (_: unknown, info: PanInfo) => {
+    const dragDistance = Math.hypot(info.offset.x, info.offset.y)
+    const velocityDistance = Math.hypot(info.velocity.x, info.velocity.y)
+    /* 閾值照 Folo PreviewMediaContent.tsx:122-123 */
+    const shouldClose =
+      info.offset.y > 100 || dragDistance > 150 || info.velocity.y > 300 || velocityDistance > 500
+    if (shouldClose) {
+      await controls.start(
+        { scale: 0.3, x: info.offset.x, y: info.offset.y, opacity: 0 },
+        { type: 'spring', stiffness: 400, damping: 40 },
+      )
+      onClose()
+    } else {
+      lastDragEndAt.current = performance.now()
+      controls.start({ x: 0, y: 0, scale: 1, opacity: 1 }, { type: 'spring', stiffness: 500, damping: 40 })
     }
-    const onUp = () => {
-      dragState.current = null
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
+  }
+
+  /* 下載當前媒體（fetch blob；CORS 擋下時退回開新分頁） */
+  const onDownload = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    try {
+      const res = await fetch(current.url)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const blob = await res.blob()
+      const objectUrl = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = objectUrl
+      a.download = new URL(current.url, location.href).pathname.split('/').pop() || 'media'
+      document.body.append(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(objectUrl)
+    } catch {
+      window.open(current.url, '_blank')
     }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
   }
 
   return (
@@ -84,13 +130,17 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
       animate={{ opacity: 1 }}
       transition={{ duration: 0.15 }}
       className="fixed inset-0 z-50 flex flex-col bg-black/85"
-      onClick={onClose}
+      onClick={() => {
+        // 拖曳放開瞬間瀏覽器仍會補發 click，避免誤關（對應 Folo 的 lastDragEndAt 檢查）
+        if (performance.now() - lastDragEndAt.current < 200) return
+        onClose()
+      }}
     >
       <div className="flex h-12 shrink-0 items-center justify-between px-4 text-white/80">
         <span className="min-w-0 truncate text-sm">{title}</span>
         <div className="flex items-center gap-1">
-          {scale !== 1 && (
-            <span className="mr-1 text-xs tabular-nums text-white/50">{Math.round(scale * 100)}%</span>
+          {isZoomed && (
+            <span className="mr-1 text-xs tabular-nums text-white/50">{zoomPct}%</span>
           )}
           {onOpenEntry && (
             <button
@@ -109,55 +159,79 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
               <ExternalLinkIcon className="size-4" />
             </button>
           )}
+          <button title="下載" onClick={onDownload} className="center size-8 rounded-md hover:bg-white/10">
+            <span className="icon-[mingcute--download-2-line] size-4" />
+          </button>
           <button onClick={onClose} className="center size-8 rounded-md hover:bg-white/10">
             <CloseIcon className="size-4" />
           </button>
         </div>
       </div>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4" onWheel={onWheel}>
+      {/* group：左右箭頭 hover 才浮現（對應 Folo 的 group-hover:opacity-100） */}
+      <div className="group relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
+        {/* FLIP 進場保留在外層容器；縮放（TransformWrapper）在內層，兩者不互相干擾 */}
         <motion.div
-          className="flex max-h-full max-w-full items-center justify-center"
+          className="flex size-full items-center justify-center"
           initial={origin ? {
             x: origin.x + origin.width / 2 - window.innerWidth / 2,
             y: origin.y + origin.height / 2 - window.innerHeight / 2,
             scale: Math.max(0.1, origin.width / (window.innerWidth * 0.7)),
             opacity: 0.4,
           } : { scale: 0.92, opacity: 0 }}
-          animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', duration: 0.4, bounce: 0.15 }}
+          animate={controls}
+          drag={enableDragClose}
+          dragConstraints={{ top: 0, bottom: 300, left: -200, right: 200 }}
+          dragElastic={{ top: 0, bottom: 0.3, left: 0.2, right: 0.2 }}
+          onDrag={onDrag}
+          onDragEnd={onDragEnd}
+          style={{ cursor: enableDragClose ? 'grab' : undefined }}
         >
-        {current.type === 'video' ? (
-          <video
-            key={current.url}
-            src={current.url}
-            poster={current.previewImageUrl}
-            controls
-            autoPlay
-            className="max-h-full max-w-full rounded"
-            onClick={(e) => e.stopPropagation()}
-          />
-        ) : (
-          <img
-            key={current.url}
-            src={current.url}
-            alt=""
-            draggable={false}
-            style={{
-              transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-              cursor: scale > 1 ? 'grab' : 'zoom-in',
-              transition: dragState.current ? 'none' : 'transform 150ms ease',
-            }}
-            className="max-h-full max-w-full select-none rounded object-contain"
-            onClick={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => {
-              e.stopPropagation()
-              setScale((s) => (s === 1 ? 2 : 1))
-              setOffset({ x: 0, y: 0 })
-            }}
-            onPointerDown={onPointerDown}
-          />
-        )}
+          {current.type === 'video' ? (
+            <video
+              key={current.url}
+              src={current.url}
+              poster={current.previewImageUrl}
+              controls
+              autoPlay
+              className="max-h-full max-w-full rounded"
+              onClick={(e) => e.stopPropagation()}
+            />
+          ) : (
+            /* 對應 Folo DOMImageViewer 的 TransformWrapper 配置 */
+            <TransformWrapper
+              key={current.url}
+              initialScale={1}
+              minScale={1}
+              maxScale={4}
+              wheel={{ step: 0.1 }}
+              pinch={{ step: 0.5 }}
+              doubleClick={{ step: 2, mode: 'toggle', animationTime: 200, animationType: 'easeInOutCubic' }}
+              limitToBounds
+              centerOnInit
+              centerZoomedOut
+              smooth
+              /* 未縮放時停用平移，讓外層「往下拖曳關閉」接手 */
+              panning={{ disabled: !isZoomed }}
+              onTransform={(_, state) => setScale(state.scale)}
+            >
+              <TransformComponent
+                wrapperClass="!size-full"
+                contentClass="!size-full flex items-center justify-center"
+              >
+                <img
+                  src={current.url}
+                  alt=""
+                  draggable={false}
+                  className={cn(
+                    'max-h-full max-w-full select-none rounded object-contain',
+                    isZoomed ? 'cursor-grab' : 'cursor-zoom-in',
+                  )}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </TransformComponent>
+            </TransformWrapper>
+          )}
         </motion.div>
         {index > 0 && (
           <NavArrow side="left" onClick={(e) => { e.stopPropagation(); onIndexChange(index - 1) }}>
@@ -200,6 +274,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
   )
 }
 
+/* 左右箭頭：hover 才浮現（對應 Folo GlassButton 的 opacity-0 group-hover:opacity-100） */
 function NavArrow({ side, onClick, children }: {
   side: 'left' | 'right'
   onClick: (e: React.MouseEvent) => void
@@ -209,7 +284,8 @@ function NavArrow({ side, onClick, children }: {
     <button
       onClick={onClick}
       className={cn(
-        'absolute top-1/2 center size-10 -translate-y-1/2 rounded-full bg-white/10 text-white hover:bg-white/20',
+        'absolute top-1/2 center size-10 -translate-y-1/2 rounded-full bg-white/10 text-white',
+        'opacity-0 transition-opacity duration-200 hover:bg-white/20 group-hover:opacity-100',
         side === 'left' ? 'left-4' : 'right-4',
       )}
     >

@@ -226,6 +226,18 @@ body {
     0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
+/* 對應 Folo ScrollArea 的 animate-in/out fade：捲軸依 Radix data-state 淡入淡出
+ * （Radix 會等 CSS 動畫跑完才卸載，hidden 動畫結束前保持可見） */
+@keyframes scrollbar-fade-in { from { opacity: 0 } }
+@keyframes scrollbar-fade-out { to { opacity: 0 } }
+.scrollbar-fade[data-state="visible"] { animation: scrollbar-fade-in 150ms ease }
+.scrollbar-fade[data-state="hidden"] { animation: scrollbar-fade-out 150ms ease; opacity: 0 }
+
+/* 對應 Folo 選單的 motion-scale-in lg:animate-none：桌機（lg 以上）關閉縮放進場動畫 */
+@media (min-width: 1024px) {
+  .menu-content[data-state="open"] { animation: none }
+}
+
 /* 減少動態（appearance.reduceMotion） */
 [data-reduce-motion="true"] *,
 [data-reduce-motion="true"] *::before,

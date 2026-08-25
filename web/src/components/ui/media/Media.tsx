@@ -1,6 +1,7 @@
 // 照抄 Folo components/ui/media/Media.tsx，去除單機版用不到的部分：
 // img-proxy（無代理直連原圖）、blurhash（feed 資料沒有 hash，占位改 bg-border）、
 // popper 預覽（由外層 lightbox 處理）、IndexedDB 尺寸快取（改由 onLoad 回報）
+// 有 width/height 時用 AspectRatio 佔位防版面跳動（對應 Folo Media.tsx:394-421）
 import { memo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
 import { VideoPlayer, type VideoPlayerRef } from './VideoPlayer'
@@ -99,13 +100,31 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
     )
   }
 
+  const numWidth = Number.parseInt((props as { width?: number | string }).width as string)
+  const numHeight = Number.parseInt((props as { height?: number | string }).height as string)
+
   return (
     <span
       data-state={type !== 'video' ? mediaLoadState : undefined}
       className={cn('relative overflow-hidden rounded', inline ? 'inline' : 'block', className)}
       style={style}
     >
-      {InnerContent}
+      {numWidth > 0 && numHeight > 0 ? (
+        <AspectRatio width={numWidth} height={numHeight} fitContent={fitContent} fitContainer={fitContainer}>
+          {/* 佔位底（Folo 用 blurhash；lite 的 feed 沒有 hash，改純色 bg-border，載入後淡出） */}
+          <span
+            className={cn(
+              'pointer-events-none absolute inset-0 overflow-hidden rounded bg-border transition-opacity duration-200',
+              mediaLoadState === 'loaded' && 'opacity-0',
+            )}
+          />
+          <span className="absolute inset-0 flex items-center justify-center overflow-hidden rounded">
+            {InnerContent}
+          </span>
+        </AspectRatio>
+      ) : (
+        InnerContent
+      )}
     </span>
   )
 }
@@ -125,8 +144,48 @@ const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...
     >
       <span className="icon-[mingcute--close-line] text-xl text-red-500" />
       <p className="text-xs text-text-secondary">媒體載入失敗</p>
+      {/* 對應 Folo FallbackMedia 的 original media url 連結 */}
+      {props.src && (
+        <a
+          href={props.src}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="center gap-0.5 text-xs text-text-secondary underline underline-offset-2 hover:text-accent"
+        >
+          開啟原始媒體
+          <span className="icon-[mingcute--external-link-line] size-3 shrink-0" />
+        </a>
+      )}
     </div>
   </div>
+)
+
+/* 對應 Folo Media.tsx:453-498 的 AspectRatio：以 scaleFactor 邏輯決定內容寬度。
+ * 差異：Folo 用 JS 量測 containerWidth 算 scaleFactor，lite 改用等價的 CSS——
+ * fitContent＝可放大到容器寬（scaleFactor = containerWidth / width）；
+ * 預設＝只縮不放（scaleFactor = min(1, containerWidth / width)，即 width 上限 + max-w-full）；
+ * fitContainer＝直接撐滿容器。高度以 CSS aspect-ratio 隨寬度推算，載入前就佔好版面 */
+const AspectRatio: FC<{
+  width: number
+  height: number
+  fitContent?: boolean
+  fitContainer?: boolean
+  children: React.ReactNode
+}> = ({ width, height, fitContent, fitContainer, children }) => (
+  <span
+    className="relative block max-w-full"
+    style={
+      fitContainer
+        ? { width: '100%', height: '100%' }
+        : {
+            width: fitContent ? '100%' : `${width}px`,
+            aspectRatio: `${width} / ${height}`,
+          }
+    }
+  >
+    {children}
+  </span>
 )
 
 /* 對應 Folo 的 VideoPreview：hover 進入才初始化播放器並自動播放，離開暫停 */
