@@ -13,13 +13,13 @@ import {
 import { ContextMenu } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { LoadingCircle } from '@/components/ui/loading'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { FontZoomIcon } from '@/modules/customize-toolbar/modal'
 import { EntryHoverActions } from './EntryHoverActions'
+import { EntryItemSkeleton } from './EntryItemSkeleton'
 import { ListItem } from './templates/ListItemTemplate'
 import { SocialMediaItem } from './items/SocialMediaItem'
 import { PictureMasonry } from './PictureMasonry'
@@ -93,6 +93,48 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     mutationFn: () => api.markAllRead(selection),
     onSuccess: () => queryClient.invalidateQueries(),
   })
+
+  /* 「全部標為已讀」3 秒倒數＋Undo（對應 Folo components/mark-all-button.tsx:52-84）：
+   * 點擊不立即執行，先出 toast；3 秒倒數結束（onAutoClose）才真正 mutate；
+   * 期間按 Undo / ⌘Z / 主動關掉 toast（onDismiss）都算取消。
+   * sonner 的語意：計時到期只觸發 onAutoClose，使用者關閉只觸發 onDismiss，兩者可區分 */
+  const markAllPendingRef = useRef(false)
+  const confirmMarkAll = () => {
+    if (markAllPendingRef.current) return // 倒數中再點不重複排程
+    markAllPendingRef.current = true
+    let cancel = false
+    const undo = () => {
+      cancel = true
+      toast.dismiss(toastId)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        undo()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    const finish = () => {
+      window.removeEventListener('keydown', onKeyDown)
+      markAllPendingRef.current = false
+    }
+    const toastId = toast(t('mark_all_read_button.confirm_mark_all_info'), {
+      duration: 3000,
+      onAutoClose: () => {
+        finish()
+        if (!cancel) markAllMutation.mutate()
+      },
+      onDismiss: () => {
+        // 使用者主動關閉（含 Undo 造成的 dismiss）→ 取消，不執行
+        finish()
+        cancel = true
+      },
+      action: {
+        label: `${t('mark_all_read_button.undo')} ⌘Z`,
+        onClick: undo,
+      },
+    })
+  }
   const refreshMutation = useMutation({
     mutationFn: api.refresh,
     // 後端背景抓取，輪詢進度，完成後刷新列表（原 sidebar 重新獲取鈕的邏輯搬過來）
@@ -236,7 +278,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             >
               {unreadOnly ? <RoundIcon className="size-4" /> : <RoundOutlineIcon className="size-4" />}
             </HeaderButton>
-            <HeaderButton title={t('sidebar.feed_actions.mark_all_as_read')} onClick={() => markAllMutation.mutate()}>
+            <HeaderButton title={t('sidebar.feed_actions.mark_all_as_read')} onClick={confirmMarkAll}>
               <CheckCircleIcon className="size-4" />
             </HeaderButton>
           </div>
@@ -261,9 +303,12 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           </motion.button>
         )}
       </AnimatePresence>
-      {/* 載入與空狀態不進捲動區，直接在 flex-1 容器置中（空狀態 h-full 在捲動內容裡撐不起來） */}
+      {/* 首次載入顯示 10 筆骨架屏（對應 Folo EntryItemSkeleton，依 view 有不同形狀）；
+          空狀態不進捲動區，直接在 flex-1 容器置中（空狀態 h-full 在捲動內容裡撐不起來） */}
       {entriesQuery.isLoading ? (
-        <div className="center flex-1"><LoadingCircle size="large" className="text-text-tertiary" /></div>
+        <div className="flex-1 overflow-hidden">
+          <EntryItemSkeleton view={selection.view} count={10} />
+        </div>
       ) : entries.length === 0 || (unreadOnly && entries.every((e) => e.read)) ? (
         /* 全部已讀（照 Folo list.tsx 的 zero unread 畫面：celebrate icon + entry_list.zero_unread） */
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-text-tertiary">
@@ -293,9 +338,12 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
               entries={entries}
               onOpen={onSelectEntry}
               scrollElement={scrollEl}
+              selectedEntryId={selectedEntryId}
               onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
               onRendered={settings.renderMarkUnread[selection.view] ? markScrolledPast : undefined}
             />
+            {/* 載入下一頁：清單尾補幾張骨架卡 */}
+            {entriesQuery.isFetchingNextPage && <EntryItemSkeleton view={selection.view} count={4} />}
             {entries.length > 0 && <FooterMarkItem view={selection.view} entries={entries} />}
           </>
         ) : (
@@ -313,6 +361,8 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
               groupByDate={settings.groupByDate}
               hoverMarkUnread={settings.hoverMarkUnread[selection.view]}
             />
+            {/* 載入下一頁：清單尾顯示 4 筆骨架屏（對應 Folo isFetchingNextPage 的 EntryItemSkeleton） */}
+            {entriesQuery.isFetchingNextPage && <EntryItemSkeleton view={selection.view} count={4} />}
             {entries.length > 0 && <FooterMarkItem view={selection.view} entries={entries} />}
           </>
         )}
@@ -499,7 +549,14 @@ function EntryList({
   const [menuOpenId, setMenuOpenId] = useState<number | null>(null)
 
   return (
-    <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+    <div
+      className="relative w-full select-none"
+      // 對應 Folo list.tsx:80-84：攔下 ArrowUp/ArrowDown 的原生捲動，方向鍵交給自家 j/k 導航
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') e.preventDefault()
+      }}
+      style={{ height: virtualizer.getTotalSize() }}
+    >
       {virtualItems.map((vi) => {
         const row = rows[vi.index]
         if (!row) return null
@@ -521,6 +578,12 @@ function EntryList({
               <div
                 data-active={row.entry.id === selectedEntryId}
                 onClick={() => onSelectEntry(row.entry.id)}
+                // 對應 Folo layouts/EntryItemWrapper.tsx:114-125：雙擊列項直接開原文
+                onDoubleClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  if (row.entry.url) window.open(row.entry.url, '_blank', 'noopener,noreferrer')
+                }}
                 onMouseEnter={() => {
                   setHoverBarId(row.entry.id)
                   if (!hoverMarkUnread || row.entry.read) return
@@ -544,16 +607,20 @@ function EntryList({
                 {view === 'SocialMedia'
                   ? <SocialMediaItem entry={row.entry} />
                   : <ListItem entry={row.entry} />}
-                {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列，hover 才掛載） */}
-                {(hoverBarId === row.entry.id || menuOpenId === row.entry.id) && (
-                  <EntryHoverActions
-                    entry={row.entry}
-                    toggleState={toggleState}
-                    moreItems={buildEntryMenu(row.entry)}
-                    isFirstItem={vi.index === 0}
-                    onMenuOpenChange={(open) => setMenuOpenId(open ? row.entry.id : null)}
-                  />
-                )}
+                {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列，hover 才掛載）；
+                    AnimatePresence 讓進出有 opacity＋位移動畫 */}
+                <AnimatePresence>
+                  {(hoverBarId === row.entry.id || menuOpenId === row.entry.id) && (
+                    <EntryHoverActions
+                      key="hover-actions"
+                      entry={row.entry}
+                      toggleState={toggleState}
+                      moreItems={buildEntryMenu(row.entry)}
+                      isFirstItem={vi.index === 0}
+                      onMenuOpenChange={(open) => setMenuOpenId(open ? row.entry.id : null)}
+                    />
+                  )}
+                </AnimatePresence>
               </div>
               </ContextMenu>
             )}

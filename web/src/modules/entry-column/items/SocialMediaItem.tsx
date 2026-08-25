@@ -1,15 +1,16 @@
 // 對應 Folo Items/social-media-item.tsx + media-gallery.tsx
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
-import type { EntrySummary, MediaItem } from '@/api'
+import type { EntrySummary } from '@/api'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
-import { Media } from '@/components/ui/media/Media'
 import { ArrowDownIcon, StarIcon } from '@/components/icons'
 import { useSettings } from '@/atoms/settings'
 import { AutoResizeHeight } from '@/components/ui/auto-resize-height'
 import { EntryActionsContext } from '@/modules/command/entry-actions'
 import { autolink } from '@/lib/autolink'
+import { MediaGallery } from '@/modules/entry-column/media-gallery'
 
 const COLLAPSED_HEIGHT = 300
 
@@ -102,9 +103,11 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
                 dangerouslySetInnerHTML={{ __html: textContent }}
               />
             ) : (
-              <CollapsedContent>
+              <CollapsedContent entryId={entry.id}>
                 <div
                   className="prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0"
+                  // 摺疊分支也要套字級（先前只有自動展開分支有套，字級縮放鈕在摺疊模式下沒反應）
+                  style={{ fontSize: settings.socialMediaFontSize }}
                   dangerouslySetInnerHTML={{ __html: textContent }}
                 />
               </CollapsedContent>
@@ -139,11 +142,33 @@ function SocialAvatar({ entry, social }: { entry: EntrySummary; social: SocialMe
   return <FeedIcon title={entry.author ?? entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} size={32} className="mt-1" />
 }
 
+/* 對應 Folo social-media-item.tsx 的 collapsedItemCache：LRUCache(100) 以 entryId 記住
+ * 「顯示更多」展開狀態，虛擬列表回收重掛後仍保持展開（自寫 Map 版簡易 LRU，不裝套件） */
+class SimpleLRU<K, V> {
+  private map = new Map<K, V>()
+  constructor(private capacity: number) {}
+  get(key: K): V | undefined {
+    if (!this.map.has(key)) return undefined
+    const value = this.map.get(key)!
+    // Map 迭代順序＝插入順序：取用時重插到最後，最舊的自然排最前
+    this.map.delete(key)
+    this.map.set(key, value)
+    return value
+  }
+  set(key: K, value: V) {
+    if (this.map.has(key)) this.map.delete(key)
+    else if (this.map.size >= this.capacity) this.map.delete(this.map.keys().next().value!)
+    this.map.set(key, value)
+  }
+}
+const collapsedItemCache = new SimpleLRU<number, boolean>(100)
+
 /* 對應 CollapsedSocialMediaItem：超過 300px 摺疊 + 底部漸淡 + 展開更多 */
-function CollapsedContent({ children }: { children: React.ReactNode }) {
+function CollapsedContent({ entryId, children }: { entryId: number; children: React.ReactNode }) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [isOverflow, setIsOverflow] = useState(false)
-  const [showMore, setShowMore] = useState(false)
+  const [showMore, setShowMore] = useState(() => collapsedItemCache.get(entryId) ?? false)
 
   useEffect(() => {
     if (ref.current) setIsOverflow(ref.current.scrollHeight > COLLAPSED_HEIGHT)
@@ -161,87 +186,13 @@ function CollapsedContent({ children }: { children: React.ReactNode }) {
         <div className="absolute inset-x-0 -bottom-2 flex select-none justify-center py-2 duration-200">
           <button
             className="flex items-center justify-center text-xs text-text-secondary duration-200 hover:text-text"
-            onClick={(e) => { e.stopPropagation(); setShowMore(true) }}
+            onClick={(e) => { e.stopPropagation(); setShowMore(true); collapsedItemCache.set(entryId, true) }}
           >
             <ArrowDownIcon className="size-3.5" />
-            <span className="ml-2">顯示更多</span>
+            <span className="ml-2">{t('words.show_more', { ns: 'common' })}</span>
           </button>
         </div>
       )}
     </AutoResizeHeight>
-  )
-}
-
-/* 對應 media-gallery.tsx：
- * 多張媒體用「橫向長條可捲動」佈局（2 張對半、3 張以上各佔 1/3，同 Folo 同比例模式）；
- * 單張圖自然比例；影片走 Media（hover 播放） */
-function MediaGallery({ media, onPreview }: {
-  media: MediaItem[]
-  onPreview: (index: number) => void
-}) {
-  if (media.length === 0) return null
-
-  if (media.length === 1) {
-    const m = media[0]
-    return (
-      <div className="mt-4">
-        {m.type === 'photo' ? (
-          <img
-            src={m.url}
-            alt=""
-            loading="lazy"
-            className="max-h-[50vh] w-auto max-w-full cursor-zoom-in rounded"
-            onClick={(e) => { e.stopPropagation(); onPreview(0) }}
-          />
-        ) : (
-          <div className="aspect-video w-full max-w-md overflow-hidden rounded" onClick={(e) => e.stopPropagation()}>
-            <Media
-              src={m.url}
-              type="video"
-              previewImageUrl={m.previewImageUrl}
-              thumbnail
-              className="size-full"
-              mediaContainerClassName="rounded object-cover"
-              onClick={() => onPreview(0)}
-            />
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  const itemWidth = media.length === 2 ? 'w-[calc((100%-0.5rem)/2)]' : 'w-[calc((100%-1rem)/3)]'
-  return (
-    <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-      {media.slice(0, 9).map((m, i) => (
-        <div
-          key={m.url}
-          className={cn('aspect-square shrink-0 cursor-zoom-in overflow-hidden rounded', itemWidth)}
-          onClick={(e) => { e.stopPropagation(); onPreview(i) }}
-        >
-          {m.type === 'photo' ? (
-            <Media
-              src={m.url}
-              type="photo"
-              thumbnail
-              loading="lazy"
-              showFallback
-              className="size-full"
-              mediaContainerClassName="size-full rounded object-cover"
-            />
-          ) : (
-            <Media
-              src={m.url}
-              type="video"
-              previewImageUrl={m.previewImageUrl}
-              thumbnail
-              showFallback
-              className="size-full"
-              mediaContainerClassName="size-full rounded object-cover"
-            />
-          )}
-        </div>
-      ))}
-    </div>
   )
 }

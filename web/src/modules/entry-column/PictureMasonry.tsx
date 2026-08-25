@@ -3,6 +3,7 @@
 // （Folo 在 packages/internal/components 也是 vendor 了 masonic 來綁自訂 ScrollArea）
 // 媒體用 SwipeMedia（embla 滾輪切換、影片 hover 播放）；支援網格模式（pictureViewMasonry off）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, type EntrySummary, type MediaItem } from '@/api'
@@ -25,15 +26,20 @@ const breakpoints: [number, number][] = [
 const getCurrentColumn = (w: number) => breakpoints.find(([bp]) => w >= bp)?.[1] ?? 2
 const GUTTER = 24
 
+/* 對應 Folo picture-masonry.tsx 的 FirstScreenReadyCountDown：首屏 150ms 淡入 */
+const FIRST_SCREEN_READY_COUNTDOWN = 150
+
 interface Props {
   entries: EntrySummary[]
   onOpen: (id: number) => void
   scrollElement?: HTMLDivElement | null
+  /** 目前選取的文章 id：選中卡片加 ring 視覺（對應 Folo picture-item.tsx 的 isActive） */
+  selectedEntryId?: number | null
   onScrolledPast?: (ids: number[]) => void
   onRendered?: (ids: number[]) => void
 }
 
-export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast, onRendered }: Props) {
+export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId, onScrolledPast, onRendered }: Props) {
   const { settings } = useSettings()
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -41,6 +47,13 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
   const [lightbox, setLightbox] = useState<{ entry: EntrySummary; index: number; origin: LightboxOrigin | null } | null>(null)
   const imageOnly = settings.pictureViewImageOnly
   const masonry = settings.pictureViewMasonry
+
+  /* 首屏淡入（對應 Folo picture-masonry.tsx:259-268）：掛載 150ms 後才把卡片轉為可見 */
+  const [firstScreenReady, setFirstScreenReady] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setFirstScreenReady(true), FIRST_SCREEN_READY_COUNTDOWN)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     const el = containerRef.current
@@ -181,9 +194,11 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
       onReportRatio={reportRatio}
       onPreview={(_media, index) => openLightbox(entry, index ?? 0)}
       imageOnly={imageOnly}
+      isActive={entry.id === selectedEntryId}
+      className={cn(firstScreenReady ? 'opacity-100' : 'opacity-0', 'transition-opacity duration-200')}
       registerRef={registerRef(entry.id)}
     />
-  ), [ratios, reportRatio, openLightbox, imageOnly, registerRef])
+  ), [ratios, reportRatio, openLightbox, imageOnly, registerRef, selectedEntryId, firstScreenReady])
 
   const masonryElement = useMasonry<EntrySummary>({
     positioner,
@@ -206,7 +221,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
   }, [entries, columnCount, masonry])
 
   return (
-    <div ref={containerRef} className="mx-4 pt-4">
+    <div ref={containerRef} className="mx-4 select-none pt-4">
       {width > 0 && masonry && masonryElement}
       {width > 0 && !masonry && (
         <div className="flex items-start" style={{ gap: GUTTER }}>
@@ -222,6 +237,8 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
                   onReportRatio={reportRatio}
                   onPreview={(_media, index) => openLightbox(entry, index ?? 0)}
                   imageOnly={imageOnly}
+                  isActive={entry.id === selectedEntryId}
+                  className={cn(firstScreenReady ? 'opacity-100' : 'opacity-0', 'transition-opacity duration-200')}
                   registerRef={registerRef(entry.id)}
                 />
               ))}
@@ -246,7 +263,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, onScrolledPast,
 }
 
 /* 對應 picture-item.tsx 的 PictureWaterFallItem：SwipeMedia + GridItemFooter */
-function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onPreview, imageOnly, registerRef }: {
+function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onPreview, imageOnly, isActive, className, registerRef }: {
   entry: EntrySummary
   itemWidth: number
   masonry: boolean
@@ -254,6 +271,9 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
   onReportRatio: (url: string, ratio: number) => void
   onPreview: (media: MediaItem[], index?: number) => void
   imageOnly: boolean
+  /** 目前選取（對應 Folo picture-item.tsx:73,111-113 的 isActive 視覺） */
+  isActive?: boolean
+  className?: string
   registerRef: (el: HTMLElement | null) => void
 }) {
   const media = entry.media.length ? entry.media : (entry.image ? [{ url: entry.image, type: 'photo' as const }] : [])
@@ -277,7 +297,12 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
     <div
       ref={registerRef}
       data-entry-id={entry.id}
-      className="group group/wrapper relative rounded-md"
+      className={cn(
+        'group group/wrapper relative select-none rounded-md',
+        // 選取中的卡片加 ring（對應 Folo picture-item.tsx 的 isActive 視覺精神）
+        isActive && 'ring-2 ring-accent ring-offset-2 ring-offset-background',
+        className,
+      )}
       onMouseEnter={() => setShowAction(true)}
       onMouseLeave={(e) => {
         // 滑進工具列（是自己的子節點）不算離開（Folo 同款 relatedTarget 判斷）
@@ -306,14 +331,17 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
               {slide + 1}/{media.length}
             </div>
           )}
-          {(showAction || menuOpen) && (
-            <EntryHoverActions
-              entry={entry}
-              toggleState={toggleState}
-              moreItems={buildEntryMenu(entry)}
-              onMenuOpenChange={setMenuOpen}
-            />
-          )}
+          <AnimatePresence>
+            {(showAction || menuOpen) && (
+              <EntryHoverActions
+                key="hover-actions"
+                entry={entry}
+                toggleState={toggleState}
+                moreItems={buildEntryMenu(entry)}
+                onMenuOpenChange={setMenuOpen}
+              />
+            )}
+          </AnimatePresence>
         </div>
       ) : (
         <div className="center aspect-video flex-col gap-1 rounded-md bg-material-medium text-xs text-text-secondary">
