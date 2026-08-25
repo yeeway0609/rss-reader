@@ -10,7 +10,8 @@ import { RelativeTime } from '@/components/ui/datetime'
 import { Modal } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { AddFeedModal } from '@/modules/subscription-column/feed-management'
+import { Select } from '@/components/ui/select'
+import { FeedFormModal } from './FeedForm'
 import { useQuery } from '@tanstack/react-query'
 import {
   buildRouteUrl, parseRouteParams, routePath, NAMESPACES,
@@ -141,7 +142,6 @@ export function DiscoverPage({ feeds, onClose }: Props) {
             <div className="flex items-center gap-1.5 text-sm font-medium text-text-secondary">
               <span className="icon-[mingcute--grid-line] size-4" />
               <span>{t('words.categories', { ns: 'common' })}</span>
-              <span className="ml-2 text-xs font-normal text-text-tertiary">（只顯示你訂閱中使用的平台）</span>
             </div>
             <div className="min-h-[400px] space-y-4 rounded-2xl border border-border bg-background/70 p-4 shadow-sm">
               {NAMESPACES.map((meta) => (
@@ -167,7 +167,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
         />
       )}
       {subscribeUrl && (
-        <AddFeedModal feeds={feeds} defaultView="Articles" initialUrl={subscribeUrl} onClose={() => setSubscribeUrl(null)} />
+        <FeedFormModal feeds={feeds} url={subscribeUrl} onClose={() => setSubscribeUrl(null)} />
       )}
       {showImport && <ImportOpmlModal onClose={() => setShowImport(false)} />}
     </div>
@@ -246,17 +246,17 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
         )}
         <div className="mt-4 flex items-center justify-between gap-4">
           <div className="text-sm text-text-secondary">{data.itemCount} 篇文章</div>
+          {/* 已跟隨也可再開表單更新（對應 Folo DiscoverFeedCard 的 Followed 按鈕） */}
           <button
             onClick={onSubscribe}
-            disabled={isSubscribed}
             className={cn(
               'rounded-lg px-4 py-1.5 text-sm font-medium transition-all',
               isSubscribed
-                ? 'cursor-default border border-border text-text-tertiary'
+                ? 'border border-border text-text-secondary hover:bg-fill'
                 : 'bg-accent text-white hover:opacity-90',
             )}
           >
-            {isSubscribed ? '已訂閱' : '訂閱'}
+            {isSubscribed ? '已跟隨' : '跟隨'}
           </button>
         </div>
       </div>
@@ -345,18 +345,46 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
   onPreview: (url: string) => void
 }) {
   const params = useMemo(() => parseRouteParams(route, namespace), [route, namespace])
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(params.filter((p) => p.defaultValue).map((p) => [p.key, p.defaultValue!])))
+  const defaults = useMemo(
+    () => Object.fromEntries(params.filter((p) => p.defaultValue).map((p) => [p.key, p.defaultValue!])),
+    [params],
+  )
+  const [values, setValues] = useState<Record<string, string>>(defaults)
+  const [copied, setCopied] = useState(false)
   const builtUrl = useMemo(() => buildRouteUrl(namespace, route, values), [namespace, route, values])
   const valid = params.every((p) => p.optional || (values[p.key] ?? '').trim())
-  const inputStyle = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-material-medium'
+  // 對應 Folo 的 setClickOutSideToDismiss(!form.formState.isDirty)
+  const isDirty = useMemo(
+    () => params.some((p) => (values[p.key] ?? '') !== (defaults[p.key] ?? '')),
+    [params, values, defaults],
+  )
+
+  const copyUrl = () => {
+    navigator.clipboard.writeText(builtUrl)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
 
   return (
-    <Modal title={`${nsName} - ${route.name}`} onClose={onClose}>
+    <Modal title={`${nsName} - ${route.name}`} onClose={onClose} clickOutsideToDismiss={!isDirty}>
       <form
         className="space-y-5"
         onSubmit={(e) => { e.preventDefault(); if (valid) onPreview(builtUrl) }}
       >
+        {/* 預覽 URL 置頂 + hover 複製鈕（對應 Folo DiscoverFeedForm 的 PreviewUrl） */}
+        <div className="group relative">
+          <pre className="w-full whitespace-pre-line break-words rounded bg-material-medium p-2 pr-8 text-xs text-text-secondary">
+            {builtUrl}
+          </pre>
+          <button
+            type="button"
+            onClick={copyUrl}
+            title="複製"
+            className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded text-text-tertiary opacity-0 transition-opacity hover:bg-fill hover:text-text group-hover:opacity-100"
+          >
+            <span className={cn('size-3.5', copied ? 'icon-[mingcute--check-line] text-green-500' : 'icon-[mingcute--copy-2-line]')} />
+          </button>
+        </div>
         {route.description && (
           <p className="whitespace-pre-line text-xs text-text-secondary">{route.description}</p>
         )}
@@ -370,16 +398,15 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
               {!p.optional && <sup className="ml-1 align-sub text-red-500">*</sup>}
             </label>
             {p.options?.length ? (
-              <select
-                value={values[p.key] ?? p.defaultValue ?? ''}
-                onChange={(e) => setValues((v) => ({ ...v, [p.key]: e.target.value }))}
-                className={inputStyle}
-              >
-                {p.optional && <option value="">（預設）</option>}
-                {p.options.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              /* 自家 Select 對齊 Folo DiscoverFeedForm（Radix Select 不接受空字串 value，用 sentinel 表示預設） */
+              <Select
+                value={(values[p.key] ?? p.defaultValue) || '__default__'}
+                options={[
+                  ...(p.optional ? [{ value: '__default__', label: '（預設）' }] : []),
+                  ...p.options.map((o) => ({ value: o.value, label: o.label })),
+                ]}
+                onChange={(v) => setValues((s) => ({ ...s, [p.key]: v === '__default__' ? '' : v }))}
+              />
             ) : (
               <Input
                 value={values[p.key] ?? ''}
@@ -393,9 +420,6 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
             )}
           </div>
         ))}
-        <pre className="w-full whitespace-pre-line break-words rounded bg-material-medium p-2 text-xs text-text-secondary">
-          {builtUrl}
-        </pre>
         <Button type="submit" disabled={!valid} className="w-full">
           預覽
         </Button>

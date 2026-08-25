@@ -13,11 +13,13 @@ export function useOverlayFlag() {
   }, [])
 }
 
-export function Modal({ title, onClose, children, wide }: {
+export function Modal({ title, onClose, children, wide, clickOutsideToDismiss = true }: {
   title: string
   onClose: () => void
   children: ReactNode
   wide?: boolean
+  /** 對應 Folo setClickOutSideToDismiss：表單 dirty 時設 false 防誤關（Esc 仍可關） */
+  clickOutsideToDismiss?: boolean
 }) {
   useOverlayFlag()
   return (
@@ -25,6 +27,7 @@ export function Modal({ title, onClose, children, wide }: {
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-black/40" />
         <DialogPrimitive.Content
+          onInteractOutside={(e) => { if (!clickOutsideToDismiss) e.preventDefault() }}
           className={cn(
             'dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
             'flex max-h-[85vh] w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-lg border border-border bg-background shadow-2xl',
