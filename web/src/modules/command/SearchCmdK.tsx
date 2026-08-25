@@ -117,7 +117,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
       loop
       label="搜尋"
       onKeyDown={handleKeyDown}
-      overlayClassName="dialog-overlay fixed inset-0 z-50 bg-black/40"
+      overlayClassName="dialog-overlay pointer-events-none fixed inset-0 z-50 bg-black/40"
       contentClassName={cn(
         'dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 outline-none',
         'h-[600px] max-h-[80vh] w-[800px] max-w-[calc(100vw-3rem)] md:max-h-[60vh] md:max-w-[80vw]',

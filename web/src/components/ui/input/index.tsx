@@ -11,7 +11,8 @@ export const Input = ({
 }: Omit<DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, 'ref'> & {
   ref?: React.Ref<HTMLInputElement | null>
 }) => {
-  const inputProps = useInputComposition(props)
+  // isCompositionRef 是給呼叫端用的 ref，不能漏進 DOM（React unknown prop 警告）
+  const { isCompositionRef: _, ...inputProps } = useInputComposition(props)
   return (
     <input
       onContextMenu={(e) => e.stopPropagation()}

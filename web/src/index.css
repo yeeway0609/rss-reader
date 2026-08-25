@@ -104,6 +104,10 @@ body {
 @keyframes dialog-content-hide {
   to { opacity: 0; scale: 0.96 }
 }
+/* 照 Folo overlay 的 !pointer-events-none：陰影永不攔截點擊。
+ * Radix 會 inline pointerEvents:auto，需 !important 蓋回；
+ * 點外關閉不受影響（modal 模式由 DismissableLayer 的 document 監聽處理） */
+.dialog-overlay { pointer-events: none !important }
 .dialog-overlay[data-state="open"] { animation: dialog-overlay-show 200ms ease }
 .dialog-overlay[data-state="closed"] { animation: dialog-overlay-hide 150ms ease }
 .dialog-content[data-state="open"] { animation: dialog-content-show 200ms cubic-bezier(0.16, 1, 0.3, 1) }

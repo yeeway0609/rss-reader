@@ -1,5 +1,5 @@
 // 對應 Folo ui/modal：Radix Dialog（進出場動畫見 index.css 的 dialog-* keyframes）
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
@@ -13,6 +13,14 @@ export function useOverlayFlag() {
   }, [])
 }
 
+/** 對應 Folo modal stack 的疊層管理：依開啟當下的浮層數取 z-index，
+ *  後開的彈窗（overlay＋content 整組）永遠墊在先開的之上，
+ *  彼此交接或共存時不會出現「舊彈窗被新 overlay 陰影蓋住」 */
+export function useOverlayZIndex() {
+  const [zIndex] = useState(() => 50 + nav.overlayCount * 2)
+  return zIndex
+}
+
 export function Modal({ title, onClose, children, wide, clickOutsideToDismiss = true }: {
   title: string
   onClose: () => void
@@ -22,14 +30,18 @@ export function Modal({ title, onClose, children, wide, clickOutsideToDismiss = 
   clickOutsideToDismiss?: boolean
 }) {
   useOverlayFlag()
+  const zIndex = useOverlayZIndex()
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-black/40" />
+        {/* overlay 照 Folo 加 pointer-events-none：陰影永不攔截點擊
+            （Radix modal 模式下 body 已是 pointer-events:none，點外關閉由 DismissableLayer 處理） */}
+        <DialogPrimitive.Overlay style={{ zIndex }} className="dialog-overlay pointer-events-none fixed inset-0 bg-black/40" />
         <DialogPrimitive.Content
+          style={{ zIndex: zIndex + 1 }}
           onInteractOutside={(e) => { if (!clickOutsideToDismiss) e.preventDefault() }}
           className={cn(
-            'dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
+            'dialog-content fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2',
             'flex max-h-[85vh] w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-lg border border-border bg-background shadow-2xl',
             wide ? 'max-w-2xl' : 'max-w-md',
           )}
@@ -54,13 +66,15 @@ export function DialogShell({ onClose, children, contentClassName }: {
   contentClassName?: string
 }) {
   useOverlayFlag()
+  const zIndex = useOverlayZIndex()
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-black/40" />
+        <DialogPrimitive.Overlay style={{ zIndex }} className="dialog-overlay pointer-events-none fixed inset-0 bg-black/40" />
         <DialogPrimitive.Content
+          style={{ zIndex: zIndex + 1 }}
           className={cn(
-            'dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 overflow-hidden outline-none',
+            'dialog-content fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden outline-none',
             contentClassName,
           )}
         >

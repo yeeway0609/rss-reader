@@ -11,7 +11,7 @@ import { CloseIcon, PaletteIcon, SettingsGearIcon } from '@/components/icons'
 import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '@/atoms/settings'
 import { views as viewsList } from '@/constants/views'
 import { CustomizeToolbarModal } from '@/modules/customize-toolbar/modal'
-import { useOverlayFlag } from '@/components/ui/modal'
+import { useOverlayFlag, useOverlayZIndex } from '@/components/ui/modal'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { confirmDialog } from '@/components/ui/modal/confirm'
@@ -32,6 +32,7 @@ type TabKey = (typeof TABS)[number]['key']
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   useOverlayFlag()
+  const zIndex = useOverlayZIndex()
   const { t } = useTranslation('settings')
   const [tab, setTab] = useState<TabKey>('general')
   const activeTab = TABS.find((x) => x.key === tab)!
@@ -39,10 +40,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-black/40" />
+        <DialogPrimitive.Overlay style={{ zIndex }} className="dialog-overlay pointer-events-none fixed inset-0 bg-black/40" />
         <DialogPrimitive.Content
+          style={{ zIndex: zIndex + 1 }}
           className={clsx(
-            'dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
+            'dialog-content fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2',
             'flex h-[800px] max-h-[90vh] w-[950px] max-w-[90vw] overflow-hidden rounded-xl border border-border shadow-2xl',
           )}
         >

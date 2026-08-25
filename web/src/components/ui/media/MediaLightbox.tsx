@@ -11,6 +11,7 @@ import type { PanInfo } from 'motion/react'
 import { motion, useAnimationControls } from 'motion/react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon } from '@/components/icons'
+import { useOverlayZIndex } from '@/components/ui/modal'
 
 export interface LightboxOrigin {
   x: number
@@ -42,6 +43,8 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
   const current = media[index] ?? media[0]
   /* 縮放百分比改讀 react-zoom-pan-pinch 的 scale（onTransform 回報） */
   const [scale, setScale] = useState(1)
+  // 疊層管理：燈箱與其他彈窗共存時，後開的在上
+  const lightboxZIndex = useOverlayZIndex()
   const zoomPct = Math.round(scale * 100)
   const isZoomed = zoomPct !== 100
   /* 拖曳關閉：外層容器由 motion controls 驅動（FLIP 進場後接手） */
@@ -53,8 +56,13 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
     setScale(1)
   }, [index])
 
+  // overlayCount 只在掛載期間 ++ 一次（原本跟著 index 反覆 ++/-- 會讓疊層計數抖動）
   useEffect(() => {
     nav.overlayCount++
+    return () => { nav.overlayCount-- }
+  }, [])
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); onClose() }
       if (e.key === 'ArrowLeft' && index > 0) onIndexChange(index - 1)
@@ -62,7 +70,6 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
     }
     window.addEventListener('keydown', onKey, { capture: true })
     return () => {
-      nav.overlayCount--
       window.removeEventListener('keydown', onKey, { capture: true })
     }
   }, [index, media.length, onClose, onIndexChange])
@@ -129,7 +136,8 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-50 flex flex-col bg-black/85"
+      style={{ zIndex: lightboxZIndex }}
+      className="fixed inset-0 flex flex-col bg-black/85"
       onClick={() => {
         // 拖曳放開瞬間瀏覽器仍會補發 click，避免誤關（對應 Folo 的 lastDragEndAt 檢查）
         if (performance.now() - lastDragEndAt.current < 200) return
