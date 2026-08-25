@@ -41,7 +41,8 @@ export function Select<T extends string>({ value, options, onChange }: {
                 value={o.value}
                 className={cn(
                   'relative flex h-7 w-full cursor-pointer select-none items-center rounded-[5px] px-2.5 py-1 pr-8 text-sm outline-none',
-                  'data-[highlighted]:bg-accent/90 data-[highlighted]:text-white',
+                  // 淡色高亮照 Folo 的 selection-hover（與 context-menu 同款 color-mix）
+                  'data-[highlighted]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent))]',
                 )}
               >
                 <span className="absolute right-2 flex size-3.5 items-center justify-center">

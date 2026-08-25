@@ -39,6 +39,8 @@
     "react-hook-form": "^7.85.0",
     "react-i18next": "^17.0.11",
     "react-router-dom": "^7.18.2",
+    "react-selecto": "^1.26.3",
+    "react-zoom-pan-pinch": "^4.0.4",
     "shiki": "^4.4.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.6.0",

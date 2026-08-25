@@ -18,6 +18,10 @@ type SwitchProps = {
   onCheckedChange?: (checked: boolean) => void
   onChange?: (checked: boolean) => void
   size?: 'sm' | 'md'
+  /** id/name/aria-* 等原生屬性透傳（label htmlFor 連動、無障礙標籤，同 Folo） */
+  id?: string
+  name?: string
+  'aria-label'?: string
 }
 
 const THUMB_PADDING = 3
@@ -67,6 +71,9 @@ function Switch({
   return (
     <SwitchPrimitive
       data-slot="switch"
+      id={props.id}
+      name={props.name}
+      aria-label={props['aria-label']}
       checked={isChecked}
       onChange={handleChange}
       disabled={props.disabled}

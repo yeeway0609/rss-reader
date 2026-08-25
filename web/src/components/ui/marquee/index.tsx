@@ -8,6 +8,8 @@ export const TitleMarquee = ({
   children,
   speed = 30,
   className,
+  // 解構掉 play 避免外部覆蓋 hover 行為（同 Folo）
+  play: _,
   ...rest
 }: PropsWithChildren &
   MarqueeProps & {

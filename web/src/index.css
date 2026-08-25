@@ -159,16 +159,31 @@ body {
 .menu-content[data-state="closed"] { animation: menu-out 100ms ease }
 .tooltip-surface[data-state="delayed-open"],
 .tooltip-surface[data-state="instant-open"] { animation: menu-in 150ms cubic-bezier(0.16, 1, 0.3, 1) }
+.tooltip-surface[data-state="closed"] { animation: menu-out 100ms ease }
 
 /* Folo tooltip 的 accent 光暈容器（tooltipStyles.container） */
 .tooltip-surface {
-  background: var(--c-background);
+  background: linear-gradient(
+    to bottom right,
+    color-mix(in srgb, var(--c-background) 98%, transparent),
+    color-mix(in srgb, var(--c-background) 95%, transparent)
+  );
   border: 1px solid color-mix(in srgb, var(--accent, #ff5c00) 20%, transparent);
   box-shadow:
     0 4px 16px color-mix(in srgb, var(--accent, #ff5c00) 8%, transparent),
     0 2px 8px color-mix(in srgb, var(--accent, #ff5c00) 6%, transparent),
     0 1px 4px rgb(0 0 0 / 0.1);
 }
+/* Folo tooltipStyles.innerGlow / arrow */
+.tooltip-glow {
+  background: linear-gradient(
+    to bottom right,
+    color-mix(in srgb, var(--accent, #ff5c00) 1%, transparent),
+    transparent,
+    color-mix(in srgb, var(--accent, #ff5c00) 1%, transparent)
+  );
+}
+.tooltip-arrow { fill: color-mix(in srgb, var(--accent, #ff5c00) 20%, transparent) }
 
 /* 隱藏捲軸（Folo 的 scrollbar-none，TOC 用） */
 @utility scrollbar-none {
