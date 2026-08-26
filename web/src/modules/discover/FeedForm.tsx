@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LoadingCircle } from '@/components/ui/loading'
 import { RelativeTime } from '@/components/ui/datetime'
+import { Autocomplete } from '@/components/ui/auto-completion'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 
 type PreviewData = Awaited<ReturnType<typeof api.previewFeed>>
@@ -161,15 +162,25 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose 
             <label className="text-sm font-semibold" htmlFor="feed-form-category">{t('feed_form.category')}</label>
             <p className="text-xs text-text-secondary">{t('feed_form.category_description')}</p>
           </div>
-          <Input id="feed-form-category" list="feed-form-category-options" {...form.register('category')} />
-          <datalist id="feed-form-category-options">
-            {categories.map((c) => <option key={c} value={c} />)}
-          </datalist>
+          {/* 對應 Folo 的 Autocomplete：聚焦即展開既有資料夾建議，也可自由輸入新名稱 */}
+          <Autocomplete
+            id="feed-form-category"
+            suggestions={categories.map((c) => ({ name: c, value: c }))}
+            value={form.watch('category')}
+            onChange={(v) => form.setValue('category', v)}
+            onSuggestionSelected={(s) => { if (s) form.setValue('category', s.value) }}
+            maxHeight={window.innerHeight < 600 ? 120 : 240}
+          />
         </div>
 
         <div className="mb-4 space-y-2">
           <label className="text-sm font-semibold">{t('feed_form.view', { defaultValue: '視圖' })}</label>
-          <ViewSelectorRadioGroup register={form.register('view')} entries={feed.items} />
+          <ViewSelectorRadioGroup
+            register={form.register('view')}
+            view={form.watch('view')}
+            feed={feed}
+            entries={feed.items}
+          />
         </div>
       </form>
       <div className="flex items-center justify-end gap-4 pt-2">
@@ -229,8 +240,10 @@ const peerCheckedClass: Record<ViewName, string> = {
   Pictures: 'peer-checked:text-green-600 dark:peer-checked:text-green-500',
 }
 
-function ViewSelectorRadioGroup({ register, entries }: {
+function ViewSelectorRadioGroup({ register, view, feed, entries }: {
   register: ReturnType<ReturnType<typeof useForm<FormValues>>['register']>
+  view: ViewName
+  feed: PreviewData
   entries: PreviewData['items']
 }) {
   const { t } = useTranslation('common')
@@ -260,17 +273,93 @@ function ViewSelectorRadioGroup({ register, entries }: {
           </div>
         ))}
       </div>
+      {/* 對應 Folo ViewSelectorRadioGroup 的 CardContent：預覽版型跟著選中的視圖切換，
+          gridMode（Pictures）為 grid-cols-3，其餘直列 */}
       {entries.length > 0 && (
-        <div className="flex w-full flex-col gap-2 border-t border-border p-3">
+        <div
+          className={cn(
+            'w-full border-t border-border p-3',
+            view === 'Pictures' ? 'grid grid-cols-3 gap-2' : 'flex flex-col gap-1',
+          )}
+        >
           {entries.slice(0, 3).map((entry, i) => (
-            <div key={i} className="flex min-w-0 items-baseline gap-2 text-sm">
-              <span className="truncate">{entry.title ?? entry.url}</span>
-              {entry.publishedAt && (
-                <span className="shrink-0 text-xs text-text-tertiary"><RelativeTime date={entry.publishedAt} /></span>
-              )}
-            </div>
+            <EntryPreviewItem key={entry.url ?? i} entry={entry} view={view} feed={feed} />
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+/* 對應 Folo modules/entry-column/item-stateless：依視圖切換的預覽項
+   （lite 的 preview 資料只有 title/url/image/publishedAt，取各版型的可用子集） */
+function EntryPreviewItem({ entry, view, feed }: {
+  entry: PreviewData['items'][number]
+  view: ViewName
+  feed: PreviewData
+}) {
+  if (view === 'Pictures') {
+    // PictureItemStateLess：圖卡；無圖用灰底＋首字
+    return (
+      <div className="relative w-full select-none overflow-hidden rounded">
+        {entry.image ? (
+          <img src={entry.image} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+        ) : (
+          <div className="flex aspect-square w-full items-center justify-center bg-fill text-2xl text-text-tertiary">
+            {entry.title?.[0] ?? '🖼'}
+          </div>
+        )}
+        <div className="mt-1 line-clamp-1 text-xs text-text-secondary">{entry.title}</div>
+      </div>
+    )
+  }
+
+  if (view === 'SocialMedia') {
+    // SocialMediaItemStateLess：頭像＋作者·時間＋內文＋媒體橫排
+    return (
+      <div className="relative flex py-2">
+        <FeedIcon title={feed.title} siteUrl={feed.siteUrl ?? feed.feedUrl} size={32} className="mt-1" />
+        <div className="min-w-0 flex-1 text-sm">
+          <div className="flex select-none flex-wrap items-center gap-x-1 leading-6">
+            <span className="min-w-0 truncate text-base font-semibold">{feed.title}</span>
+            {entry.publishedAt && (
+              <>
+                <span className="text-text-tertiary">·</span>
+                <span className="text-text-tertiary"><RelativeTime date={entry.publishedAt} /></span>
+              </>
+            )}
+          </div>
+          <div className="mt-1 truncate text-sm leading-relaxed text-text/90">{entry.title ?? entry.url}</div>
+          {entry.image && (
+            <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+              <img src={entry.image} alt="" loading="lazy" className="size-28 shrink-0 rounded object-cover" />
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // ArticleItemStateLess：icon＋feed 名·時間／標題，右側縮圖
+  return (
+    <div className="group relative flex py-2">
+      <FeedIcon title={feed.title} siteUrl={feed.siteUrl ?? feed.feedUrl} size={20} />
+      <div className="-mt-0.5 min-w-0 flex-1 text-sm leading-tight">
+        <div className="flex gap-1 text-[10px] font-bold text-text-secondary">
+          <span className="truncate">{feed.title}</span>
+          {entry.publishedAt && (
+            <>
+              <span>·</span>
+              <span className="shrink-0"><RelativeTime date={entry.publishedAt} /></span>
+            </>
+          )}
+        </div>
+        <div className="relative my-0.5 truncate break-words font-medium text-text">
+          {entry.title ?? entry.url}
+        </div>
+      </div>
+      {entry.image && (
+        <img src={entry.image} alt="" loading="lazy" className="ml-2 size-14 shrink-0 rounded object-cover" />
       )}
     </div>
   )
