@@ -11,7 +11,8 @@ import {
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
-import { importOpml } from './opml.js'
+import { importOpml, buildOpml } from './opml.js'
+import { startBackupSchedule } from './backup.js'
 import { tmpdir } from 'node:os'
 import { createReadStream, unlink } from 'node:fs'
 
@@ -102,31 +103,9 @@ app.get('/api/data/backup', (_req, reply) => {
 
 /* ---- OPML 匯出 ---- */
 app.get('/api/export-opml', (_req, reply) => {
-  const feeds = listFeeds()
-  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
-  const groups = new Map()
-  for (const f of feeds) {
-    if (!groups.has(f.group)) groups.set(f.group, new Map())
-    const folders = groups.get(f.group)
-    const key = f.folder ?? ''
-    if (!folders.has(key)) folders.set(key, [])
-    folders.get(key).push(f)
-  }
-  const feedXml = (f) =>
-    `<outline text="${esc(f.title)}" title="${esc(f.title)}" xmlUrl="${esc(f.url)}"${f.htmlUrl ? ` htmlUrl="${esc(f.htmlUrl)}"` : ''} type="rss"></outline>`
-  let body = ''
-  for (const [group, folders] of groups) {
-    body += `<outline text="${esc(group)}">`
-    for (const [folder, list] of folders) {
-      if (folder) body += `<outline text="${esc(folder)}">${list.map(feedXml).join('')}</outline>`
-      else body += list.map(feedXml).join('')
-    }
-    body += '</outline>'
-  }
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><dateCreated>${new Date().toISOString()}</dateCreated><title>Folo Lite</title></head><body>${body}</body></opml>`
   reply.header('Content-Type', 'text/x-opml; charset=utf-8')
   reply.header('Content-Disposition', 'attachment; filename="folo-lite.opml"')
-  return xml
+  return buildOpml()
 })
 
 app.post('/api/refresh', (req, reply) => {
@@ -244,3 +223,6 @@ console.log(`folo-lite server: http://localhost:${port}`)
 // 啟動時補抓超過 30 分鐘沒更新的 feed，之後每 30 分鐘輪詢一次
 refreshFeeds({ staleMinutes: 30 }).catch(() => {})
 setInterval(() => refreshFeeds({ staleMinutes: 30 }).catch(() => {}), 30 * 60 * 1000)
+
+// 每日備份到 BACKUP_DIR（compose 把 Google Drive 掛在 /backup）
+startBackupSchedule()
