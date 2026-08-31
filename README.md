@@ -48,14 +48,95 @@ pnpm dev         # 前端 http://localhost:5173、後端 http://localhost:3456
 
 `pnpm dev` 前端走 Vite HMR、後端走 `node --watch`，改檔即時生效。
 
-注意：`web` 容器已經佔用 3456，兩者**不能同時跑**（會 `EADDRINUSE`）。開發前先讓出 port：
-
-```bash
-docker compose stop web   # 保留 rsshub + redis 繼續供稿
-```
+> [!WARNING]
+> **開發前務必先停掉 `web` 容器**，否則會弄壞資料庫：
+>
+> ```bash
+> docker compose stop web   # 保留 rsshub + redis 繼續供稿
+> ```
+>
+> 別指望 port 衝突會擋下你——**它不會**。容器綁的是 `127.0.0.1:3456`、`pnpm dev` 綁的是
+> `*:3456`，bind address 不同，作業系統不判定衝突，兩個 server 會同時跑起來，
+> 各自以為獨佔 `data/folo.db`。
+>
+> 而 SQLite 的 WAL 模式靠 POSIX advisory lock 和 `-shm` 共享記憶體協調寫入，
+> 容器那一側是穿過 Docker 的檔案分享層看到同一個檔，**兩邊的鎖完全不互通**。
+> 結果就是兩個 writer 同時改 B-tree，資料庫會損毀（rowid 亂序、索引筆數對不上、
+> `NOT NULL` 欄位跑出 NULL），而且是慢慢壞、不會立刻報錯。
+>
+> 2026-08-31 就這樣壞過一次：`pnpm dev` 開著忘了關，和容器並存五天。
+> 資料靠 `sqlite3 .recover` 救回，但別再來一次。開發結束記得 Ctrl-C，
+> 偶爾用 `lsof -nP -iTCP:3456 -sTCP:LISTEN` 確認沒有殘留的 server。
 
 不用 Docker 跑閱讀器的話，`pnpm build` 之後 `pnpm start` 也可以，
 但 `.env` 的 `RSSHUB_BASE` 要指到 `http://localhost:1200`（容器內用的是服務名 `rsshub`）。
+
+## 備份
+
+server 內建每日備份排程（`server/src/backup.js`），**台北時間 03:00 自動備份**，
+預設保留最新 3 份，寫進 compose 掛在容器 `/backup` 的 Google Drive 目錄。
+不需要設定 cron，`docker compose up -d` 之後就在運作。
+
+每次備份產生**成對的兩個檔案**，同一個時戳：
+
+| 檔案 | 內容 |
+| --- | --- |
+| `folo-<時戳>.db` | 完整資料庫（訂閱、文章、已讀狀態、設定） |
+| `folo-<時戳>.opml` | 只有訂閱清單，純文字幾十 KB |
+
+`.opml` 是刻意的冗餘：`.db` 若損毀到 `.recover` 都救不回，訂閱清單至少能一鍵匯入重建。
+2026-08-31 的兩次損毀都是 feeds 表整段蒸發，當時就是靠手邊的 OPML 才補得回來。
+輪替以 `.db` 為準，同時戳的 `.opml` 一起淘汰。
+
+想立刻備份一份：
+
+```bash
+./scripts/backup.sh
+```
+
+還原：備份檔就是一個完整的 SQLite 檔，停掉服務後蓋回去即可。
+
+```bash
+docker compose stop web
+cp "<備份檔>.db" data/folo.db
+rm -f data/folo.db-wal data/folo.db-shm   # 舊的 WAL 對不上新檔，要一起清掉
+docker compose up -d web
+```
+
+可在 `.env` 覆寫的設定（改完 `docker compose up -d` 重啟生效）：
+
+| 變數 | 預設 | 說明 |
+| --- | --- | --- |
+| `BACKUP_DIR` | Google Drive 的 `Backup/folo-lite` | 備份目的地，掛進容器的 `/backup` |
+| `BACKUP_HOUR` | `3` | 每天幾點備份（容器 `TZ`，預設 `Asia/Taipei`） |
+| `BACKUP_KEEP` | `3` | 保留份數，超過就淘汰最舊的（`.db` 與 `.opml` 成對） |
+
+幾個設計上的取捨，改動前先看一眼：
+
+- **備份用 `VACUUM INTO`，不要用 `cp`。** 前者走 SQLite 自己的鎖，不停機也能拿到一致的快照，
+  順便壓實檔案；直接複製 bind mount 上的檔案則可能拿到寫到一半的撕裂檔。
+- **備份前先 `PRAGMA integrity_check`。** 來源已損毀就中止，免得壞檔把輪替視窗內僅存的好備份擠掉。
+  這很要緊：資料庫損毀往往好幾天後才被發現，沒有這道驗傷，你手上會是一整排壞檔。
+- **排程跑在容器內，不是 host 的 cron。** repo 和 `~/Library/CloudStorage` 都是 macOS TCC 保護目錄，
+  `/usr/sbin/cron` 沒有「完全取硬碟存取權」會直接 `Operation not permitted`，而且是靜默失敗。
+  容器不受 TCC 管轄，排程放這裡才不會哪天默默停擺。
+- **每小時檢查「今天備份了沒」，而不是固定 24 小時計時。** Mac 半夜會睡、容器也可能重啟，
+  固定計時碰上這些就整天空窗；檢查式的做法錯過 03:00 也能在下次醒來補上。
+
+注意備份的來源和目的地都在同一台機器上，**要等 Google Drive 同步完成才算異地備份**。
+另外只留 3 份等於只有約三天的回溯空間，足以應付檔案損毀，但誤刪 feed 這類邏輯性失誤
+若超過三天才發現就救不回來，介意的話把 `BACKUP_KEEP` 調大。
+
+> [!IMPORTANT]
+> **不要從 host 直接用 `sqlite3` 開 `data/folo.db`**，即使只是讀取、只是數一下筆數。
+> 理由和上面開發模式那條警告一模一樣：容器內的 server 正持有這個檔案，
+> 而 host 與容器的 SQLite 鎖跨不過 Docker 的檔案分享層。WAL 模式下讀取者也要
+> 更新 `-shm` 並參與鎖協調，照樣能把資料庫弄壞——2026-08-31 第二次損毀就是這樣來的，
+> 全程只有 `SELECT`。
+>
+> 要查資料庫請走 API（`curl localhost:3456/api/...`），或先 `docker compose stop web`
+> 確認沒有其他 process 持有檔案後再用 `sqlite3`。一次性的維護指令可以用
+> `docker compose run --rm web node ...`，它只會有單一 writer。
 
 ## 前端結構（對照 Folo `apps/desktop/layer/renderer/src`）
 
