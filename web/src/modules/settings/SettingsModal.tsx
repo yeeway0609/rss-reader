@@ -1,6 +1,6 @@
 // 對應 Folo modules/settings/modal/layout.tsx：內部 sidebar 導航的設定彈窗
 // （預設尺寸 950×800、左側 bg-sidebar 導航欄、右側內容區）
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type ChangeEvent } from 'react'
 import clsx from 'clsx'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,7 @@ import { SectionTitle, SettingRow } from './control'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { CloseIcon, PaletteIcon, SettingsGearIcon } from '@/components/icons'
-import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode } from '@/atoms/settings'
+import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode, type S3Settings } from '@/atoms/settings'
 import { views as viewsList } from '@/constants/views'
 import { CustomizeToolbarModal } from '@/modules/customize-toolbar/modal'
 import { useOverlayFlag, useOverlayZIndex } from '@/components/ui/modal'
@@ -195,6 +195,8 @@ function DataTab() {
         <Button variant="outline" onClick={() => window.open('/api/export-opml', '_blank')}>匯出</Button>
       </SettingRow>
 
+      <S3BackupSection />
+
       <SectionTitle>清理</SectionTitle>
       <SettingRow label="清理舊文章" description="刪除超過指定天數的已讀文章（收藏保留），並壓縮資料庫">
         <div className="flex items-center gap-2">
@@ -266,6 +268,155 @@ function MarkReadMatrix() {
         ))}
       </div>
     </div>
+  )
+}
+
+/* 物件儲存備份（S3 / R2）。設定是多欄位且含金鑰，用本地草稿 + 明確「儲存」，
+ * 不像其他設定那樣改一個字就 PUT 一次 */
+function S3BackupSection() {
+  const { settings, set } = useSettings()
+  const [draft, setDraft] = useState<S3Settings>(settings.s3)
+  const [dirty, setDirty] = useState(false)
+
+  const field = (key: keyof S3Settings) => ({
+    value: draft[key] == null ? '' : String(draft[key]),
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      setDraft((d) => ({ ...d, [key]: e.target.value }))
+      setDirty(true)
+    },
+  })
+
+  const configured = Boolean(draft.endpoint && draft.bucket && draft.accessKeyId
+    && (draft.secretAccessKey || draft.hasSecret))
+
+  const listQuery = useQuery({
+    queryKey: ['backup-list'],
+    queryFn: api.backupList,
+    enabled: settings.s3.enabled && configured && !dirty,
+    retry: false,
+  })
+
+  const save = () => {
+    set('s3', draft)
+    setDirty(false)
+    toast.success('已儲存物件儲存設定')
+  }
+
+  const test = useMutation({
+    mutationFn: api.backupTest,
+    onSuccess: (r) => toast.success(`連線成功，該前綴下目前有 ${r.objects} 個物件`),
+    onError: (e: Error) => toast.error(e.message),
+  })
+  const runNow = useMutation({
+    mutationFn: api.backupRun,
+    onSuccess: (r) => {
+      toast.success(`已備份 ${r.file}（${(r.bytes / 1048576).toFixed(1)} MB）→ ${r.target}`)
+      void listQuery.refetch()
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const input = 'w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm'
+
+  return (
+    <>
+      <SectionTitle>物件儲存備份（S3 / R2）</SectionTitle>
+      <SettingRow
+        label="啟用"
+        description="每天備份資料庫與 OPML 上傳到物件儲存，成功後不留本機副本；上傳失敗會保留本機暫存，下次重試"
+      >
+        <Switch
+          checked={draft.enabled}
+          onChange={(v) => { const next = { ...draft, enabled: v }; setDraft(next); set('s3', next); setDirty(false) }}
+        />
+      </SettingRow>
+
+      {draft.enabled && (
+        <div className="mb-3 space-y-2 rounded-lg border border-border p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="col-span-2 block">
+              <span className="mb-1 block text-xs text-text-secondary">Endpoint</span>
+              <input {...field('endpoint')} className={input} spellCheck={false}
+                placeholder="https://<account>.r2.cloudflarestorage.com" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-text-secondary">Bucket</span>
+              <input {...field('bucket')} className={input} spellCheck={false} placeholder="folo-backup" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-text-secondary">Region（R2 填 auto）</span>
+              <input {...field('region')} className={input} spellCheck={false} placeholder="auto" />
+            </label>
+            <label className="col-span-2 block">
+              <span className="mb-1 block text-xs text-text-secondary">路徑前綴</span>
+              <input {...field('prefix')} className={input} spellCheck={false} placeholder="folo-lite/" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-text-secondary">Access Key ID</span>
+              <input {...field('accessKeyId')} className={input} spellCheck={false} autoComplete="off" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-text-secondary">Secret Access Key</span>
+              <div className="flex gap-1">
+                <input
+                  {...field('secretAccessKey')}
+                  type="password"
+                  className={input}
+                  autoComplete="new-password"
+                  placeholder={draft.hasSecret ? '已設定，留空則不變更' : ''}
+                />
+                {draft.hasSecret && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setDraft((d) => ({ ...d, secretAccessKey: null, hasSecret: false }))
+                      setDirty(true)
+                    }}
+                  >
+                    清除
+                  </Button>
+                )}
+              </div>
+            </label>
+          </div>
+
+          <small className="block leading-snug text-text-secondary">
+            金鑰存在資料庫裡，但寫進備份檔前會被抽掉——備份檔本身要送上這個 bucket，
+            金鑰跟著走等於把鑰匙鎖在它保護的箱子裡。用備份還原後要重新填一次。
+          </small>
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button onClick={save} disabled={!dirty}>儲存</Button>
+            <Button variant="outline" isLoading={test.isPending} disabled={dirty || !configured}
+              onClick={() => test.mutate()}>測試連線</Button>
+            <Button variant="outline" isLoading={runNow.isPending} disabled={dirty || !configured}
+              onClick={() => runNow.mutate()}>立即備份</Button>
+          </div>
+          {dirty && <small className="block text-text-secondary">有未儲存的變更，先儲存才能測試或備份</small>}
+
+          {listQuery.data && (
+            <div className="pt-2">
+              <div className="mb-1 text-xs text-text-secondary">遠端備份（{listQuery.data.length}）</div>
+              {listQuery.data.length === 0
+                ? <div className="text-sm text-text-secondary">尚無備份</div>
+                : (
+                  <ul className="space-y-1">
+                    {listQuery.data.map((o) => (
+                      <li key={o.key} className="flex justify-between gap-2 text-sm tabular-nums">
+                        <span className="truncate">{o.key}</span>
+                        <span className="shrink-0 text-text-secondary">{(o.size / 1048576).toFixed(1)} MB</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </div>
+          )}
+          {listQuery.error && (
+            <div className="text-sm text-red-500">讀取遠端清單失敗：{(listQuery.error as Error).message}</div>
+          )}
+        </div>
+      )}
+    </>
   )
 }
 

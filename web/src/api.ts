@@ -65,6 +65,14 @@ async function json<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>
 }
 
+/** 同 json()，但失敗時優先用後端回的 error 訊息——S3 的失敗原因都在 body 裡，
+ *  只顯示狀態碼等於把「AccessDenied」「NoSuchBucket」這種關鍵資訊丟掉 */
+async function jsonOrError<T>(res: Response): Promise<T> {
+  const body = await res.json().catch(() => null)
+  if (!res.ok) throw new Error((body as { error?: string })?.error ?? `${res.status} ${res.statusText}`)
+  return body as T
+}
+
 function parseMedia(raw: unknown): MediaItem[] {
   if (typeof raw !== 'string' || !raw) return []
   try { return JSON.parse(raw) as MediaItem[] } catch { return [] }
@@ -241,6 +249,16 @@ export const api = {
   dataClearReadability: () =>
     fetch('/api/data/clear-readability', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => json<{ ok: boolean; cleared: number }>(r)),
+
+  backupTest: () =>
+    fetch('/api/backup/test', { method: 'POST' }).then((r) => jsonOrError<{ ok: boolean; objects: number }>(r)),
+
+  backupRun: () =>
+    fetch('/api/backup/run', { method: 'POST' })
+      .then((r) => jsonOrError<{ ok: boolean; file: string; bytes: number; opml: string; target: string }>(r)),
+
+  backupList: () =>
+    fetch('/api/backup/list').then((r) => jsonOrError<{ key: string; size: number; lastModified: string }[]>(r)),
 
   rsshubNamespace: (ns: string) =>
     fetch(`/api/rsshub/namespace/${ns}`).then(async (r) => {

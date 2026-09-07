@@ -45,9 +45,34 @@ export interface Settings {
   /** 閱讀面板工具欄順序（A1 自訂工具欄；id 見 entry-actions.tsx） */
   toolbarMain: string[]
   toolbarMore: string[]
+  /** 物件儲存備份（S3 / R2）。secretAccessKey 不會隨 GET 回傳，只有 hasSecret 表示設過沒 */
+  s3: S3Settings
+}
+
+export interface S3Settings {
+  enabled: boolean
+  endpoint: string
+  region: string
+  bucket: string
+  prefix: string
+  accessKeyId: string
+  /** 空字串＝不變更（沿用後端既有的金鑰）；null＝明確清除 */
+  secretAccessKey: string | null
+  hasSecret?: boolean
+}
+
+export const defaultS3Settings: S3Settings = {
+  enabled: false,
+  endpoint: '',
+  region: 'auto',
+  bucket: '',
+  prefix: 'folo-lite/',
+  accessKeyId: '',
+  secretAccessKey: '',
 }
 
 export const defaultSettings: Settings = {
+  s3: defaultS3Settings,
   unreadOnly: false,
   scrollMarkUnread: { Articles: true, SocialMedia: true, Pictures: true },
   hoverMarkUnread: { Articles: false, SocialMedia: false, Pictures: false },
@@ -162,6 +187,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }
   const settings: Settings = {
     ...raw,
+    // 後端回的 s3 缺欄位（舊設定、或 secret 被遮蔽）時補回預設值，避免 undefined 灌進 input
+    s3: { ...defaultS3Settings, ...(raw.s3 ?? {}) },
     toolbarMain,
     scrollMarkUnread: normalizePerView(raw.scrollMarkUnread as never, defaultSettings.scrollMarkUnread),
     hoverMarkUnread: normalizePerView(raw.hoverMarkUnread as never, defaultSettings.hoverMarkUnread),

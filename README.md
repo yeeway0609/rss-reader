@@ -103,11 +103,38 @@ rm -f data/folo.db-wal data/folo.db-shm   # 舊的 WAL 對不上新檔，要一�
 docker compose up -d web
 ```
 
+### 備份到物件儲存（S3 / R2）
+
+設定頁「資料」分頁最下方可以填 S3 相容的物件儲存，填好啟用後，每日排程改成把
+`.db` 與 `.opml` 上傳到 bucket，不再留本機副本。Cloudflare R2 的 region 填 `auto`。
+
+| 欄位 | 說明 |
+| --- | --- |
+| Endpoint | R2 是 `https://<account>.r2.cloudflarestorage.com`；S3 是 `https://s3.<region>.amazonaws.com` |
+| Bucket / 路徑前綴 | 前綴用來和同 bucket 的其他備份分開，例如 `folo-lite/` |
+| Access Key ID / Secret | R2 在儀表板的 R2 API Token 建立 |
+
+介面上有「測試連線」和「立即備份」可以驗證設定，底下會列出遠端現有的備份。
+
+幾件值得知道的事：
+
+- **金鑰不會進備份檔。** 備份檔含 `settings` 表，而它本身要送上同一個 bucket——
+  金鑰跟著走等於把鑰匙鎖在它保護的箱子裡。上傳前會把 secret 抽掉，用備份還原後
+  要重新填一次金鑰。
+- **金鑰也不會隨 `GET /api/settings` 回傳**，前端只拿得到 `hasSecret`。存設定時
+  留空表示沿用舊金鑰，要移除請按欄位旁的「清除」。
+- **上傳失敗會把該次備份留在 `BACKUP_DIR`**，不會因為物件儲存出問題就變成當天
+  完全沒有備份。錯誤訊息會帶上 S3 回的原因（`AccessDenied`、簽章不符等）。
+- **上傳前的暫存放在容器內的 `/tmp`**，不是 `BACKUP_DIR`——後者可能是雲端硬碟的
+  同步目錄，在那裡生一個 25 MB 檔案再刪掉只會白白觸發一輪同步。
+- S3 客戶端是自己簽 SigV4（`server/src/s3.js`，約 100 行，只用 `node:crypto` 與
+  `fetch`），沒有引入 AWS SDK。
+
 可在 `.env` 覆寫的設定（改完 `docker compose up -d` 重啟生效）：
 
 | 變數 | 預設 | 說明 |
 | --- | --- | --- |
-| `BACKUP_DIR` | Google Drive 的 `Backup/folo-lite` | 備份目的地，掛進容器的 `/backup` |
+| `BACKUP_DIR` | `./data/backups` | 本機備份目的地，掛進容器的 `/backup`。設物件儲存後只在上傳失敗時用到 |
 | `BACKUP_HOUR` | `3` | 每天幾點備份（容器 `TZ`，預設 `Asia/Taipei`） |
 | `BACKUP_KEEP` | `3` | 保留份數，超過就淘汰最舊的（`.db` 與 `.opml` 成對） |
 

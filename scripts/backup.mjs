@@ -2,5 +2,5 @@
 // 日常備份由 server 內建的排程負責，見 server/src/backup.js。
 import { runBackup } from '../server/src/backup.js'
 
-const { file, bytes, opml } = runBackup()
-console.log(`已備份 → ${file} (${(bytes / 1048576).toFixed(1)} MB) + ${opml}`)
+const { file, bytes, opml, target } = await runBackup()
+console.log(`已備份 → ${target} ${file} (${(bytes / 1048576).toFixed(1)} MB) + ${opml}`)

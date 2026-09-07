@@ -12,7 +12,8 @@ import {
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
 import { importOpml, buildOpml } from './opml.js'
-import { startBackupSchedule } from './backup.js'
+import { startBackupSchedule, runBackup, s3Config } from './backup.js'
+import { testConnection, listObjects } from './s3.js'
 import { tmpdir } from 'node:os'
 import { createReadStream, unlink } from 'node:fs'
 
@@ -125,10 +126,62 @@ app.post('/api/refresh', (req, reply) => {
 app.get('/api/refresh/status', () => refreshStatus)
 
 /* ---- 設定（單列 JSON） ---- */
-app.get('/api/settings', () => getSettings())
+// S3 secret 不回傳給前端，只告訴它「有沒有設過」。前端顯示成佔位符，
+// 存檔時原樣送回空字串，這裡再把舊值接上——避免金鑰在每次讀設定時往外送。
+const maskSettings = (s) => {
+  if (!s.s3) return s
+  const { secretAccessKey, ...rest } = s.s3
+  return { ...s, s3: { ...rest, hasSecret: Boolean(secretAccessKey) } }
+}
+
+app.get('/api/settings', () => maskSettings(getSettings()))
+
 app.put('/api/settings', (req) => {
-  saveSettings(req.body ?? {})
+  const next = req.body ?? {}
+  if (next.s3) {
+    const { hasSecret, ...s3 } = next.s3
+    // 空字串＝沒填新的，沿用舊金鑰（每次存設定都要求重打一次不合理）；
+    // null＝明確要求清除，否則金鑰一旦設定就再也拿不掉
+    if (s3.secretAccessKey === null) s3.secretAccessKey = ''
+    else if (!s3.secretAccessKey) s3.secretAccessKey = getSettings().s3?.secretAccessKey ?? ''
+    next.s3 = s3
+  }
+  saveSettings(next)
   return { ok: true }
+})
+
+/* ---- 備份（物件儲存） ---- */
+app.post('/api/backup/test', async (_req, reply) => {
+  const cfg = s3Config()
+  if (!cfg) return reply.code(400).send({ error: '物件儲存設定不完整' })
+  try {
+    return await testConnection(cfg)
+  } catch (err) {
+    return reply.code(400).send({ error: err.message })
+  }
+})
+
+app.post('/api/backup/run', async (_req, reply) => {
+  try {
+    const { file, bytes, opml, target } = await runBackup()
+    return { ok: true, file, bytes, opml, target }
+  } catch (err) {
+    return reply.code(500).send({ error: err.message })
+  }
+})
+
+app.get('/api/backup/list', async (_req, reply) => {
+  const cfg = s3Config()
+  if (!cfg) return reply.code(400).send({ error: '物件儲存設定不完整' })
+  try {
+    const objects = await listObjects(cfg, cfg.prefix)
+    return objects
+      .filter((o) => o.key.endsWith('.db'))
+      .sort((a, b) => b.key.localeCompare(a.key))
+      .map((o) => ({ key: o.key, size: o.size, lastModified: o.lastModified }))
+  } catch (err) {
+    return reply.code(400).send({ error: err.message })
+  }
 })
 
 /* ---- 批次標已讀（滾動即標已讀用） ---- */
