@@ -212,7 +212,9 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
               initialScale={1}
               minScale={1}
               maxScale={4}
-              wheel={{ step: 0.1 }}
+              /* smooth 開啟時實際幅度是 step × |deltaY|，觸控板兩指縮放的 deltaY 很大，
+               * step 0.1 會一下就衝到 maxScale。壓到 0.012（略低於套件預設 0.015）才跟得上手感 */
+              wheel={{ step: 0.012 }}
               pinch={{ step: 0.5 }}
               doubleClick={{ step: 2, mode: 'toggle', animationTime: 200, animationType: 'easeInOutCubic' }}
               limitToBounds

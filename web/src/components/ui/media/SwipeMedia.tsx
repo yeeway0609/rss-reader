@@ -1,12 +1,19 @@
 // 照抄 Folo components/ui/media/SwipeMedia.tsx：
-// embla-carousel（loop）+ WheelGesturesPlugin 滾輪左右切換 + hover 顯示左右箭頭
-// 差異：proxy 移除（直連原圖）、新增 onMediaLoad 回報首圖比例（供瀑布牆排版）
-import { useCallback, useEffect } from 'react'
+// embla-carousel（loop）+ WheelGesturesPlugin 滾輪左右切換
+// 差異：proxy 移除（直連原圖）、新增 onMediaLoad 回報首圖比例（供瀑布牆排版）、
+// 移除 hover 左右箭頭（觸控板滾輪手勢已能切換，箭頭只是遮住圖）、
+// 只掛載目前與左右相鄰的 slide（見下方 SLIDE_WINDOW）
+import { useEffect, useState } from 'react'
 import useEmblaCarousel from 'embla-carousel-react'
 import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
 import type { MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
 import { Media } from './Media'
+
+/* 目前 slide 前後各掛載幾張。Folo 全部 5 張一起掛，但它的 <Media> 走 proxy
+ * 取 600px 縮圖；lite 沒有 proxy，直連原圖時 5 張全開會把解碼後的點陣圖
+ * 乘上卡片數量吃掉記憶體（捲久了新圖就解不出來），所以只掛視窗內的 */
+const SLIDE_WINDOW = 1
 
 const uniqBy = <T,>(arr: T[], key: keyof T): T[] => {
   const seen = new Set()
@@ -32,27 +39,27 @@ export function SwipeMedia({
   onSlideChange?: (index: number) => void
 }) {
   const uniqMedia = media ? uniqBy(media, 'url') : []
+  const slides = uniqMedia.slice(0, 5)
 
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true }, [WheelGesturesPlugin()])
+  const [current, setCurrent] = useState(0)
 
   useEffect(() => {
-    if (!emblaApi || !onSlideChange) return
-    const report = () => onSlideChange(emblaApi.selectedScrollSnap())
+    if (!emblaApi) return
+    const report = () => {
+      const index = emblaApi.selectedScrollSnap()
+      setCurrent(index)
+      onSlideChange?.(index)
+    }
     emblaApi.on('select', report)
     return () => { emblaApi.off('select', report) }
   }, [emblaApi, onSlideChange])
 
-  const scrollPrev = useCallback((e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    emblaApi?.scrollPrev()
-  }, [emblaApi])
-
-  const scrollNext = useCallback((e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    emblaApi?.scrollNext()
-  }, [emblaApi])
+  /* loop 開著，所以第一張的「前一張」是最後一張：距離要繞環計算 */
+  const isNearCurrent = (i: number) => {
+    const raw = Math.abs(i - current)
+    return Math.min(raw, slides.length - raw) <= SLIDE_WINDOW
+  }
 
   if (!media) return null
 
@@ -61,9 +68,12 @@ export function SwipeMedia({
       {uniqMedia.length ? (
         <div ref={emblaRef} className="size-full overflow-hidden">
           <div className="flex size-full">
-            {uniqMedia.slice(0, 5).map((med, i) => (
+            {slides.map((med, i) => (
               <div className="mr-2 size-full flex-none" key={med.url}>
-                {med.type === 'photo' ? (
+                {!isNearCurrent(i) ? (
+                  /* 視窗外：留空的 slide 佔位，embla 的分頁數與寬度不變 */
+                  <span className="block size-full bg-material-ultra-thick" />
+                ) : med.type === 'photo' ? (
                   <Media
                     className="size-full rounded-none"
                     mediaContainerClassName={cn('object-cover', imgClassName)}
@@ -110,26 +120,6 @@ export function SwipeMedia({
               </div>
             ))}
           </div>
-          {emblaApi?.canScrollPrev() && (
-            <button
-              type="button"
-              className="center absolute left-2 top-1/2 size-8 -translate-y-1/2 invisible rounded-full border border-border bg-material-medium text-white opacity-0 backdrop-blur-xl transition-[opacity,visibility] duration-200 group-hover:visible group-hover:opacity-100"
-              onClick={scrollPrev}
-              onDoubleClick={(e) => e.stopPropagation()}
-            >
-              <span className="icon-[mingcute--left-line]" />
-            </button>
-          )}
-          {emblaApi?.canScrollNext() && (
-            <button
-              type="button"
-              className="center absolute right-2 top-1/2 size-8 -translate-y-1/2 invisible rounded-full border border-border bg-material-medium text-white opacity-0 backdrop-blur-xl transition-[opacity,visibility] duration-200 group-hover:visible group-hover:opacity-100"
-              onClick={scrollNext}
-              onDoubleClick={(e) => e.stopPropagation()}
-            >
-              <span className="icon-[mingcute--right-line]" />
-            </button>
-          )}
         </div>
       ) : (
         <div className="relative flex aspect-video w-full items-center overflow-hidden rounded-t-2xl border-b">
