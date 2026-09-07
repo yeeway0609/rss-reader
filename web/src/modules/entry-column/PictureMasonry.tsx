@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, type EntrySummary, type MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
@@ -55,10 +56,15 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     return () => clearTimeout(timer)
   }, [])
 
+  /* containerTop：容器在捲動內容裡的起點，網格模式的列虛擬化要用它當 scrollMargin */
+  const [containerTop, setContainerTop] = useState(0)
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    const observer = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
+    const observer = new ResizeObserver(([e]) => {
+      setWidth(e.contentRect.width)
+      setContainerTop(el.offsetTop)
+    })
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -212,24 +218,46 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     render: renderCard,
   })
 
-  /* 網格模式（pictureViewMasonry off）：固定方形、無虛擬化 */
-  const gridColumns = useMemo(() => {
+  /* 網格模式（pictureViewMasonry off）：固定方形卡片，照 Folo grid.tsx 的 VirtualGrid
+   * 做列虛擬化——原本是把整份 entries 一次渲染，無限捲動累積下來幾千個 <img> 全在
+   * DOM 裡，會把瀏覽器的圖片記憶體與影片解碼器吃光（後面的圖就再也解不出來）。
+   * 差異：Folo 連欄也開 horizontal virtualizer；lite 最多 9 欄且全在視野內，
+   * 橫向虛擬化沒有收益，欄位直接用 flex 排 */
+  const gridRows = useMemo(() => {
     if (masonry) return []
-    const cols: EntrySummary[][] = Array.from({ length: columnCount }, () => [])
-    entries.forEach((e, i) => cols[i % columnCount].push(e))
-    return cols
-  }, [entries, columnCount, masonry])
+    const out: EntrySummary[][] = []
+    for (let i = 0; i < entries.length; i += columnCount) out.push(entries.slice(i, i + columnCount))
+    return out
+  }, [masonry, entries, columnCount])
+
+  // 照 Folo grid.tsx:153 的 estimatedRowHeight：方形圖 + footer 58px（imageOnly 時沒 footer）
+  const gridRowHeight = (itemWidth || 1) + (imageOnly ? 0 : 58)
+  const gridVirtualizer = useVirtualizer({
+    count: gridRows.length,
+    getScrollElement: () => scrollElement ?? null,
+    estimateSize: () => gridRowHeight,
+    overscan: 5,
+    gap: GUTTER,
+    scrollMargin: containerTop,
+  })
 
   return (
     <div ref={containerRef} className="mx-4 select-none pt-4">
       {width > 0 && masonry && masonryElement}
       {width > 0 && !masonry && (
-        <div className="flex items-start" style={{ gap: GUTTER }}>
-          {gridColumns.map((col, i) => (
-            <div key={i} className="flex min-w-0 flex-1 flex-col" style={{ gap: GUTTER }}>
-              {col.map((entry) => (
+        <div className="relative w-full" style={{ height: gridVirtualizer.getTotalSize() }}>
+          {gridVirtualizer.getVirtualItems().map((vi) => (
+            <div
+              key={vi.key}
+              className="absolute left-0 top-0 flex w-full items-start"
+              style={{
+                gap: GUTTER,
+                transform: `translateY(${vi.start - gridVirtualizer.options.scrollMargin}px)`,
+              }}
+            >
+              {gridRows[vi.index]?.map((entry) => (
+                <div key={entry.id} className="min-w-0 shrink-0" style={{ width: itemWidth }}>
                 <PictureWaterFallItem
-                  key={entry.id}
                   entry={entry}
                   itemWidth={itemWidth}
                   masonry={false}
@@ -241,6 +269,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
                   className={cn(firstScreenReady ? 'opacity-100' : 'opacity-0', 'transition-opacity duration-200')}
                   registerRef={registerRef(entry.id)}
                 />
+                </div>
               ))}
             </div>
           ))}

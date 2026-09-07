@@ -72,22 +72,58 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
   }, [])
   const unreadOnly = settings.unreadOnly
 
+  const entriesQueryKey = useMemo(
+    () => ['entries', selection, unreadOnly] as const,
+    [selection, unreadOnly],
+  )
+  const entriesFetchOpts = useMemo(
+    () => ({ unreadOnly, withContent: selection.view === 'SocialMedia', limit: PAGE_SIZE }),
+    [unreadOnly, selection.view],
+  )
+
   const entriesQuery = useInfiniteQuery({
-    queryKey: ['entries', selection, unreadOnly],
-    queryFn: ({ pageParam }) =>
-      api.entries(selection, {
-        unreadOnly,
-        withContent: selection.view === 'SocialMedia',
-        limit: PAGE_SIZE,
-      }, pageParam),
+    queryKey: entriesQueryKey,
+    queryFn: ({ pageParam }) => api.entries(selection, entriesFetchOpts, pageParam),
     initialPageParam: undefined as { before: number; beforeId: number } | undefined,
     getNextPageParam: (lastPage) => {
       if (lastPage.length < PAGE_SIZE) return undefined
       const last = lastPage[lastPage.length - 1]
       return { before: last.publishedAt, beforeId: last.id }
     },
-    refetchInterval: 120_000,
+    // 照 Folo store/entry/hooks.ts:128-131：列表不自動整份重抓。
+    // infinite query 的重抓會把已累積的每一頁都重打一次，捲得越深越貴，
+    // 而且整批 entry 物件換新會讓卡片重掛、圖片重載。新文章改由下面只補第一頁
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
+
+  /* 新文章輪詢：只抓第一頁，把「比目前最新一筆更新」的項目補進 page 0 的最前面。
+   * Folo 是靠 feedUnreadDirty 判斷該不該重抓整個 query；lite 沒有那套 dirty 追蹤，
+   * 改成這個增量版本——成本固定是一次請求，跟已捲多深無關。
+   * 只往前補、不改動既有頁面，所以不會和 getNextPageParam 的 cursor 打架產生破洞 */
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return
+      const cached = queryClient.getQueryData<{ pages: EntrySummary[][]; pageParams: unknown[] }>(entriesQueryKey)
+      const head = cached?.pages[0]?.[0]
+      if (!head) return
+      let firstPage: EntrySummary[]
+      try {
+        firstPage = await api.entries(selection, entriesFetchOpts)
+      } catch {
+        return // 網路暫時不通就等下一輪
+      }
+      // 後端排序是 published_at DESC, id DESC（db.js:159），用同一組鍵判斷「更新」
+      const fresh = firstPage.filter((e) =>
+        e.publishedAt > head.publishedAt || (e.publishedAt === head.publishedAt && e.id > head.id))
+      if (!fresh.length) return
+      queryClient.setQueryData<{ pages: EntrySummary[][]; pageParams: unknown[] }>(
+        entriesQueryKey,
+        (data) => data && { ...data, pages: [[...fresh, ...data.pages[0]], ...data.pages.slice(1)] },
+      )
+    }, 120_000)
+    return () => clearInterval(timer)
+  }, [queryClient, entriesQueryKey, entriesFetchOpts, selection])
 
   const markAllMutation = useMutation({
     mutationFn: () => api.markAllRead(selection),
