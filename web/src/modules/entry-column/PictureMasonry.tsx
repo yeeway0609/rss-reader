@@ -355,8 +355,8 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
             onSlideChange={setSlide}
           />
           {media.length > 1 && (
-            // hover 時淡出，避免和工具列重疊
-            <div className="absolute right-2 top-2 z-[2] rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white duration-200 group-hover/wrapper:opacity-0">
+            // 放左上角：右上角是 hover 工具列（EntryHoverActions）的位置
+            <div className="absolute left-2 top-2 z-[2] rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
               {slide + 1}/{media.length}
             </div>
           )}
