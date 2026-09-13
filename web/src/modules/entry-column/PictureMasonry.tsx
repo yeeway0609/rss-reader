@@ -38,9 +38,15 @@ interface Props {
   selectedEntryId?: number | null
   onScrolledPast?: (ids: number[]) => void
   onRendered?: (ids: number[]) => void
+  /* ---- 多選模式（工具列的「選取」鈕開啟）----
+   * 只加一顆角落勾選鈕，卡片其餘互動一律不動：照樣捲動、照樣左右滑看下一張、
+   * 照樣點開 lightbox。選取不是一個把瀏覽鎖住的模式 */
+  selectMode?: boolean
+  selectedIds?: Set<number>
+  onToggleSelect?: (id: number) => void
 }
 
-export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId, onScrolledPast, onRendered }: Props) {
+export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId, onScrolledPast, onRendered, selectMode = false, selectedIds, onToggleSelect }: Props) {
   const { settings } = useSettings()
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -201,10 +207,13 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       onPreview={(_media, index) => openLightbox(entry, index ?? 0)}
       imageOnly={imageOnly}
       isActive={entry.id === selectedEntryId}
+      selectMode={selectMode}
+      isSelected={!!selectedIds?.has(entry.id)}
+      onToggleSelect={onToggleSelect}
       className={cn(firstScreenReady ? 'opacity-100' : 'opacity-0', 'transition-opacity duration-200')}
       registerRef={registerRef(entry.id)}
     />
-  ), [ratios, reportRatio, openLightbox, imageOnly, registerRef, selectedEntryId, firstScreenReady])
+  ), [ratios, reportRatio, openLightbox, imageOnly, registerRef, selectedEntryId, firstScreenReady, selectMode, selectedIds, onToggleSelect])
 
   const masonryElement = useMasonry<EntrySummary>({
     positioner,
@@ -266,6 +275,9 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
                   onPreview={(_media, index) => openLightbox(entry, index ?? 0)}
                   imageOnly={imageOnly}
                   isActive={entry.id === selectedEntryId}
+                  selectMode={selectMode}
+                  isSelected={!!selectedIds?.has(entry.id)}
+                  onToggleSelect={onToggleSelect}
                   className={cn(firstScreenReady ? 'opacity-100' : 'opacity-0', 'transition-opacity duration-200')}
                   registerRef={registerRef(entry.id)}
                 />
@@ -292,7 +304,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
 }
 
 /* 對應 picture-item.tsx 的 PictureWaterFallItem：SwipeMedia + GridItemFooter */
-function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onPreview, imageOnly, isActive, className, registerRef }: {
+function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onPreview, imageOnly, isActive, selectMode, isSelected, onToggleSelect, className, registerRef }: {
   entry: EntrySummary
   itemWidth: number
   masonry: boolean
@@ -302,6 +314,10 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
   imageOnly: boolean
   /** 目前選取（對應 Folo picture-item.tsx:73,111-113 的 isActive 視覺） */
   isActive?: boolean
+  /** 多選模式：角落常駐勾選鈕 */
+  selectMode?: boolean
+  isSelected?: boolean
+  onToggleSelect?: (id: number) => void
   className?: string
   registerRef: (el: HTMLElement | null) => void
 }) {
@@ -328,8 +344,9 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
       data-entry-id={entry.id}
       className={cn(
         'group group/wrapper relative select-none rounded-md',
-        // 選取中的卡片加 ring（對應 Folo picture-item.tsx 的 isActive 視覺精神）
-        isActive && 'ring-2 ring-accent ring-offset-2 ring-offset-background',
+        // 選取中的卡片加 ring（對應 Folo picture-item.tsx 的 isActive 視覺精神）；
+        // 多選勾起來的卡片共用同一套視覺
+        (isActive || isSelected) && 'ring-2 ring-accent ring-offset-2 ring-offset-background',
         className,
       )}
       onMouseEnter={() => setShowAction(true)}
@@ -355,10 +372,20 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
             onSlideChange={setSlide}
           />
           {media.length > 1 && (
-            // 放左上角：右上角是 hover 工具列（EntryHoverActions）的位置
-            <div className="absolute left-2 top-2 z-[2] rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
+            // 放左上角：右上角是 hover 工具列（EntryHoverActions）的位置。
+            // 選取模式時左上角讓給勾選鈕，張數改掛左下角
+            <div className={cn(
+              'absolute left-2 z-[2] rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white',
+              selectMode ? 'bottom-2' : 'top-2',
+            )}>
               {slide + 1}/{media.length}
             </div>
+          )}
+          {selectMode && (
+            <SelectCheckbox
+              checked={!!isSelected}
+              onToggle={() => onToggleSelect?.(entry.id)}
+            />
           )}
           <AnimatePresence>
             {(showAction || menuOpen) && (
@@ -397,5 +424,31 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
       )}
     </div>
     </ContextMenu>
+  )
+}
+
+/* 卡片左上角的勾選鈕。刻意只佔角落一小塊：底下的 SwipeMedia 要能繼續左右滑，
+ * 所以不能把整張卡片變成一個大的「點擊即選取」熱區 */
+function SelectCheckbox({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={(e) => {
+        // 不讓事件冒到卡片（會開 lightbox），也不讓 embla 當成拖曳起手式
+        e.stopPropagation()
+        e.preventDefault()
+        onToggle()
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={cn(
+        'absolute left-2 top-2 z-[3] flex size-6 items-center justify-center rounded-full border-2 transition-colors',
+        checked
+          ? 'border-accent bg-accent text-white'
+          : 'border-white/90 bg-black/30 text-transparent hover:bg-black/50',
+      )}
+    >
+      <span className="icon-[mingcute--check-line] size-3.5" />
+    </button>
   )
 }

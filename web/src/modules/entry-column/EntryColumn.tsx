@@ -19,6 +19,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { FontZoomIcon } from '@/modules/customize-toolbar/modal'
 import { EntryHoverActions } from './EntryHoverActions'
+import { SelectionBar } from './SelectionBar'
 import { EntryItemSkeleton } from './EntryItemSkeleton'
 import { ListItem } from './templates/ListItemTemplate'
 import { SocialMediaItem } from './items/SocialMediaItem'
@@ -238,6 +239,31 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     )
   }, [readBatcher, queryClient])
 
+  /* 多選模式（只有圖片視圖有；工具列「選取」鈕開關）。
+   * 狀態放這裡而不是 PictureMasonry，因為底部的 SelectionBar 也要用同一份 */
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
+  const toggleSelect = useCallback((id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }, [])
+  const exitSelectMode = useCallback(() => {
+    setSelectMode(false)
+    setSelectedIds(new Set())
+  }, [])
+  /* 換訂閱源 / 換視圖就退出選取：留著的選取集合會指向已經不在畫面上的文章 */
+  useEffect(() => { exitSelectMode() }, [scrollKey, exitSelectMode])
+  /* Esc 結束選取 */
+  useEffect(() => {
+    if (!selectMode) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') exitSelectMode() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectMode, exitSelectMode])
+
   const headerTitle = selection.starred
     ? t('words.starred', { ns: 'common' })
     : selection.feedId
@@ -305,6 +331,18 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
                 <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />
               </HeaderButton>
             ))}
+            {/* 選取：只在圖片視圖出現（其他視圖沒有可挑的圖卡） */}
+            {view.gridMode && (
+              <HeaderButton
+                title={selectMode
+                  ? t('entry_list_header.selection.exit', { defaultValue: '結束選取（Esc）' })
+                  : t('entry_list_header.selection.enter', { defaultValue: '選取' })}
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+                active={selectMode}
+              >
+                <span className={clsx(selectMode ? 'icon-[mingcute--multiselect-fill]' : 'icon-[mingcute--multiselect-line]', 'size-4')} />
+              </HeaderButton>
+            )}
             <HeaderButton title={t('entry_list_header.refresh')} onClick={() => refreshMutation.mutate()}>
               <RefreshIcon className={clsx('size-4', refreshMutation.isPending && 'animate-spin')} />
             </HeaderButton>
@@ -377,6 +415,9 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
               selectedEntryId={selectedEntryId}
               onScrolledPast={settings.scrollMarkUnread[selection.view] ? markScrolledPast : undefined}
               onRendered={settings.renderMarkUnread[selection.view] ? markScrolledPast : undefined}
+              selectMode={selectMode}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelect}
             />
             {/* 載入下一頁：清單尾補幾張骨架卡 */}
             {entriesQuery.isFetchingNextPage && <EntryItemSkeleton view={selection.view} count={4} />}
@@ -405,6 +446,19 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
         </motion.div>
       </ScrollArea>
       )}
+
+      <AnimatePresence>
+        {selectMode && (
+          <SelectionBar
+            key="selection-bar"
+            entries={entries}
+            selectedIds={selectedIds}
+            onSelectAll={() => setSelectedIds(new Set(entries.map((e) => e.id)))}
+            onClear={() => setSelectedIds(new Set())}
+            onExit={exitSelectMode}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -465,12 +519,15 @@ function FooterMarkItem({ view, entries }: { view: string; entries: EntrySummary
   )
 }
 
-function HeaderButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
+function HeaderButton({ title, onClick, active, children }: { title: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
   return (
     <Tooltip label={title}>
       <button
         onClick={onClick}
-        className="flex size-8 items-center justify-center rounded-md hover:bg-item-hover hover:text-text"
+        className={clsx(
+          'flex size-8 items-center justify-center rounded-md hover:bg-item-hover hover:text-text',
+          active && 'bg-item-hover text-accent hover:text-accent',
+        )}
       >
         {children}
       </button>
