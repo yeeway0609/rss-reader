@@ -6,6 +6,7 @@ import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/rea
 import { api, type EntrySummary, type Feed, type Selection } from '@/api'
 import { getView, readableContentMaxWidth } from '@/constants/views'
 import { nav } from '@/lib/nav'
+import { scrollRangeIntoView } from './scroll-into-view'
 import { useSettings } from '@/atoms/settings'
 import {
   CheckCircleIcon, RefreshIcon, RoundIcon, RoundOutlineIcon,
@@ -613,6 +614,20 @@ function EntryList({
     const last = virtualItems[virtualItems.length - 1]
     if (last && last.index >= rows.length - 5 && hasNextPage && !isFetchingNextPage) fetchNextPage()
   }, [virtualItems, rows.length, hasNextPage, isFetchingNextPage, fetchNextPage])
+
+  /* 鍵盤切換文章時，把選中列帶進視野（見 scroll-into-view.ts） */
+  const prevSelectedRef = useRef<number | null | undefined>(undefined)
+  useEffect(() => {
+    const prev = prevSelectedRef.current
+    prevSelectedRef.current = selectedEntryId
+    // 首次掛載不捲：那一刻要留給捲動位置記憶還原
+    if (prev === undefined || prev === selectedEntryId || selectedEntryId == null || !scrollElement) return
+    const index = rows.findIndex((r) => r.type === 'entry' && r.entry.id === selectedEntryId)
+    const m = index >= 0 ? virtualizer.measurementsCache[index] : undefined
+    if (!m) return
+    // 日期分組時上緣要多留一個 sticky 日期標題的高度，否則會被壓住
+    scrollRangeIntoView(scrollElement, m.start, m.end, groupByDate ? 44 : 8)
+  }, [selectedEntryId, rows, virtualizer, scrollElement, groupByDate])
 
   /* 滾動即標已讀：捲出視野頂端的未讀項目 */
   useEffect(() => {

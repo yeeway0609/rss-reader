@@ -19,6 +19,7 @@ import { TitleMarquee } from '@/components/ui/marquee'
 import { ContextMenu } from '@/components/ui/context-menu'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { EntryHoverActions } from './EntryHoverActions'
+import { scrollElementIntoView } from './scroll-into-view'
 
 /* packages/internal/components/src/ui/masonry/utils.ts 的欄數斷點 */
 const breakpoints: [number, number][] = [
@@ -249,6 +250,19 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     gap: GUTTER,
     scrollMargin: containerTop,
   })
+
+  /* 鍵盤切換文章時，把選中的卡片帶進視野（見 scroll-into-view.ts）。
+   * 瀑布牆／網格都用已掛載的節點量位置：兩種佈局的 overscan 都涵蓋鄰近項目，
+   * 而 masonic 的排版位置只對「已排過版」的項目有效，量 DOM 比較可靠 */
+  const prevSelectedRef = useRef<number | null | undefined>(undefined)
+  useEffect(() => {
+    const prev = prevSelectedRef.current
+    prevSelectedRef.current = selectedEntryId
+    // 首次掛載不捲：那一刻要留給捲動位置記憶還原
+    if (prev === undefined || prev === selectedEntryId || selectedEntryId == null || !scrollElement) return
+    const el = itemRefs.current.get(selectedEntryId)
+    if (el) scrollElementIntoView(scrollElement, el, GUTTER / 2)
+  }, [selectedEntryId, scrollElement])
 
   return (
     <div ref={containerRef} className="mx-4 select-none pt-4">
