@@ -123,13 +123,25 @@ export function listFeeds() {
   `).all()
 }
 
+/* 回傳的 changes 只計新增：呼叫端靠它算新文章數 */
 export function insertEntry(e) {
-  return db.prepare(`
+  const media = e.media?.length ? JSON.stringify(e.media) : null
+  const result = db.prepare(`
     INSERT INTO entries (feed_id, guid, title, url, author, content, snippet, image, published_at, media, read)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(feed_id, guid) DO NOTHING
   `).run(e.feedId, e.guid, e.title, e.url, e.author, e.content, e.snippet, e.image, e.publishedAt,
-    e.media?.length ? JSON.stringify(e.media) : null, e.read ? 1 : 0)
+    media, e.read ? 1 : 0)
+  // 已存在的文章：IG/FB CDN 媒體網址帶簽章（oe= 到期時間），約 1～6 天失效回 403，
+  // 重抓時把 feed 給的新網址寫回去（內文 <img> 也是同一批網址）
+  if (result.changes === 0) {
+    db.prepare(`
+      UPDATE entries SET content = ?, image = ?, media = ?
+      WHERE feed_id = ? AND guid = ?
+        AND (content IS NOT ? OR image IS NOT ? OR media IS NOT ?)
+    `).run(e.content, e.image, media, e.feedId, e.guid, e.content, e.image, media)
+  }
+  return result
 }
 
 export function queryEntries({ group, folder, feedId, feedIds, unread, starred, before, beforeId, limit, withContent }) {
