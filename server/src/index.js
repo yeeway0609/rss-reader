@@ -14,6 +14,7 @@ import { fetchReadability } from './readability.js'
 import { importOpml, buildOpml } from './opml.js'
 import { startBackupSchedule, runBackup, s3Config } from './backup.js'
 import { testConnection, listObjects } from './s3.js'
+import { IMG_PROXY_ALLOW, readCachedImage, fetchAndCacheImage, pruneImageCache } from './img-cache.js'
 import { tmpdir } from 'node:os'
 import { createReadStream, unlink } from 'node:fs'
 
@@ -65,17 +66,16 @@ app.post('/api/mark-all-read', (req) => {
 
 /* ---- 圖片代理 ----
  * IG/FB CDN（Threads 頭貼與貼圖）回應帶 Cross-Origin-Resource-Policy: same-origin，
- * 瀏覽器拒絕跨站嵌入，必須由後端轉一手變成同源。白名單限定網域，避免變成 SSRF 開放代理 */
-const IMG_PROXY_ALLOW = /^https:\/\/[^/]+\.(cdninstagram\.com|fbcdn\.net)\//
+ * 瀏覽器拒絕跨站嵌入，必須由後端轉一手變成同源。先讀快取（網址過期後只剩快取可用） */
 app.get('/api/img', async (req, reply) => {
   const url = String(req.query.url ?? '')
   if (!IMG_PROXY_ALLOW.test(url)) return reply.code(400).send({ error: '不支援的圖片來源' })
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
-    if (!res.ok) return reply.code(res.status).send()
-    reply.header('Content-Type', res.headers.get('content-type') ?? 'image/jpeg')
+    const img = readCachedImage(url) ?? await fetchAndCacheImage(url)
+    if (!img.buf) return reply.code(img.status).send()
+    reply.header('Content-Type', img.type)
     reply.header('Cache-Control', 'public, max-age=21600')
-    return reply.send(Buffer.from(await res.arrayBuffer()))
+    return reply.send(img.buf)
   } catch (err) {
     return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
   }
@@ -87,7 +87,9 @@ app.get('/api/data/stats', () => getDataStats())
 app.post('/api/data/cleanup', (req, reply) => {
   const days = Number(req.body?.days)
   if (!Number.isInteger(days) || days < 1) return reply.code(400).send({ error: 'days 需為正整數' })
-  return { ok: true, deleted: cleanupOldEntries(days) }
+  const deleted = cleanupOldEntries(days)
+  pruneImageCache()
+  return { ok: true, deleted }
 })
 
 app.post('/api/data/clear-readability', () => ({ ok: true, cleared: clearReadabilityCache() }))

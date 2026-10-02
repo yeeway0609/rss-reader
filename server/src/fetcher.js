@@ -1,6 +1,7 @@
 import Parser from 'rss-parser'
 import sanitizeHtml from 'sanitize-html'
 import { allFeedRows, insertEntry, setFeedFetchResult } from './db.js'
+import { prefetchImages } from './img-cache.js'
 
 const parser = new Parser({
   timeout: 20000,
@@ -113,15 +114,19 @@ export async function fetchFeed(feed) {
     // 非首次抓取時，超過 7 天的舊文以「已讀」寫入：
     // 否則資料清理刪掉的舊文（feed 裡還列著）下次抓取會復活成未讀
     const staleCutoff = Date.now() - 7 * 86400000
+    const imageUrls = []
     for (const item of parsed.items ?? []) {
       const entry = toEntry(feed.id, item)
       if (feed.lastFetchedAt && entry.publishedAt < staleCutoff) entry.read = true
       const result = insertEntry(entry)
       if (result.changes > 0) added++
+      for (const m of entry.media) imageUrls.push(m.type === 'photo' ? m.url : m.previewImageUrl)
     }
     // 頻道圖（社群 feed 的用戶頭貼）；fbcdn 網址會過期，每次抓取都更新
     const channelImage = parsed.image?.url ? decodeEntities(parsed.image.url) : null
     setFeedFetchResult(feed.id, { image: channelImage })
+    // 簽章網址過期前先存進圖片快取（只處理 IG/FB CDN，已快取的會略過）
+    prefetchImages([...imageUrls, channelImage])
     return { ok: true, added }
   } catch (err) {
     setFeedFetchResult(feed.id, { error: String(err.message ?? err).slice(0, 300) })

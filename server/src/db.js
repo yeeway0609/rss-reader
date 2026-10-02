@@ -285,6 +285,19 @@ export function getDataStats() {
   }
 }
 
+/** 文章媒體與訂閱源頭貼的所有網址；圖片快取清理時，不在這裡的檔案就是沒用的 */
+export function allImageUrls() {
+  const urls = []
+  for (const { media } of db.prepare('SELECT media FROM entries WHERE media IS NOT NULL').all()) {
+    for (const m of JSON.parse(media)) {
+      if (m.type === 'photo') urls.push(m.url)
+      if (m.previewImageUrl) urls.push(m.previewImageUrl)
+    }
+  }
+  for (const { image } of db.prepare('SELECT image FROM feeds WHERE image IS NOT NULL').all()) urls.push(image)
+  return urls
+}
+
 /** 清理 N 天前的已讀文章（星標保留） */
 export function cleanupOldEntries(days) {
   const cutoff = Date.now() - days * 86400000
