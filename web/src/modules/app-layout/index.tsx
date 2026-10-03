@@ -13,7 +13,7 @@ import { EntryColumn } from '@/modules/entry-column/EntryColumn'
 import { EntryContent, EntryContentPlaceholder, EntryModal } from '@/modules/entry-content/EntryContent'
 import { DiscoverPage } from '@/modules/discover/DiscoverPage'
 import { EntryActionsContext } from '@/modules/command/entry-actions'
-import { EditFeedModal } from '@/modules/subscription-column/feed-management'
+import { MoveFeedModal } from '@/modules/subscription-column/feed-management'
 import { MediaLightbox } from '@/components/ui/media/MediaLightbox'
 import { ShortcutsModal } from '@/modules/shortcuts/ShortcutsModal'
 import { SearchCmdK } from '@/modules/command/SearchCmdK'
@@ -33,7 +33,9 @@ export default function App() {
   const navigate = useNavigate()
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
-  const [editFeed, setEditFeed] = useState<{ feed: Feed; mode: 'rename' | 'move' } | null>(null)
+  const [moveFeed, setMoveFeed] = useState<Feed | null>(null)
+  // sidebar 就地改名中的 feed（sidebar 右鍵、文章選單、E 快捷鍵共用）
+  const [renamingFeedId, setRenamingFeedId] = useState<number | null>(null)
   const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
   const [feedColWidth, setFeedColWidth] = useState(() => loadWidth('folo-lite:feedColWidth', FEED_COL_DEFAULT))
   const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', ENTRY_COL_DEFAULT))
@@ -99,6 +101,16 @@ export default function App() {
     setShowSearch(false)
     navigate(selectionToPath({ view: feed.group, feedId: feed.id }))
   }, [navigate])
+
+  /* 在 sidebar 就地改名：feed 不在目前視圖就先切過去（sidebar 只渲染目前視圖） */
+  const renameFeed = useCallback((feed: Feed) => {
+    if (feed.group !== selection.view) changeSelection({ view: feed.group })
+    setRenamingFeedId(feed.id)
+  }, [selection.view, changeSelection])
+  const renameFeedRef = useRef(renameFeed)
+  renameFeedRef.current = renameFeed
+  const feedsRef = useRef(feedsQuery.data)
+  feedsRef.current = feedsQuery.data
 
   const closeEntry = useCallback(() => {
     navigate(selectionToPath(selection))
@@ -194,6 +206,17 @@ export default function App() {
         case 'u':
           set('unreadOnly', !settings.unreadOnly)
           return
+        case 'e': {
+          // 重新命名目前文章所屬的 feed；沒開文章時用目前選中的 feed
+          const entry = nav.entries.find((en) => en.id === nav.selectedId)
+          const feedId = entry?.feedId ?? selection.feedId
+          const feed = feedsRef.current?.find((f) => f.id === feedId)
+          if (feed) {
+            e.preventDefault() // 不然 e 會被打進剛 focus 的改名輸入框
+            renameFeedRef.current(feed)
+          }
+          return
+        }
         case '1':
         case '2':
         case '3': {
@@ -205,7 +228,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [queryClient, set, settings.unreadOnly, showDiscover, closeDiscover, closeEntry])
+  }, [queryClient, set, settings.unreadOnly, showDiscover, closeDiscover, closeEntry, selection.feedId])
 
   const showRightColumn = !wideMode
 
@@ -214,7 +237,8 @@ export default function App() {
     <EntryActionsContext.Provider
       value={{
         feeds: feedsQuery.data ?? [],
-        openEditFeed: (feed, mode) => setEditFeed({ feed, mode }),
+        renameFeed,
+        openMoveFeed: setMoveFeed,
         openGallery: (entry, index = 0) => setGallery({ entry, index }),
       }}
     >
@@ -225,6 +249,8 @@ export default function App() {
         onSelect={changeSelection}
         onOpenDiscover={() => navigate('/discover')}
         width={feedColWidth}
+        renamingFeedId={renamingFeedId}
+        onRenamingFeedIdChange={setRenamingFeedId}
       />
       <Splitter
         onDrag={(dx, start) => setFeedColWidth(Math.min(300, Math.max(220, start + dx)))}
@@ -288,12 +314,11 @@ export default function App() {
         <EntryModal entryId={selectedEntryId} onClose={closeEntry} />
       )}
 
-      {editFeed && (
-        <EditFeedModal
-          feed={editFeed.feed}
-          mode={editFeed.mode}
+      {moveFeed && (
+        <MoveFeedModal
+          feed={moveFeed}
           feeds={feedsQuery.data ?? []}
-          onClose={() => setEditFeed(null)}
+          onClose={() => setMoveFeed(null)}
         />
       )}
       {gallery && (

@@ -82,6 +82,12 @@ const subTriggerContent = (label: string) => (
   </>
 )
 
+/* Radix 關閉選單時會把 focus 還原到開啟前的位置；選單項目若已把 focus 移到別處
+ * （例如 sidebar 就地改名的輸入框），就不要搶回來，否則輸入框收不到 Enter／Esc */
+const keepMovedFocus = (e: Event) => {
+  if (document.activeElement && document.activeElement !== document.body) e.preventDefault()
+}
+
 function renderContextItems(items: MenuItem[]) {
   return items.map((item, i) => {
     if (!('label' in item)) {
@@ -120,7 +126,7 @@ export function ContextMenu({ items, children }: { items: MenuItem[]; children: 
     <ContextMenuPrimitive.Root>
       <ContextMenuPrimitive.Trigger asChild>{children}</ContextMenuPrimitive.Trigger>
       <ContextMenuPrimitive.Portal>
-        <ContextMenuPrimitive.Content className={menuContentStyle}>
+        <ContextMenuPrimitive.Content className={menuContentStyle} onCloseAutoFocus={keepMovedFocus}>
           <MenuInnerGlow />
           <div className="relative">{renderContextItems(items)}</div>
         </ContextMenuPrimitive.Content>
@@ -172,7 +178,7 @@ export function DropdownMenu({ items, children, onOpenChange }: {
     <DropdownMenuPrimitive.Root onOpenChange={onOpenChange}>
       <DropdownMenuPrimitive.Trigger asChild>{children}</DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>
-        <DropdownMenuPrimitive.Content sideOffset={4} align="end" className={menuContentStyle}>
+        <DropdownMenuPrimitive.Content sideOffset={4} align="end" className={menuContentStyle} onCloseAutoFocus={keepMovedFocus}>
           <MenuInnerGlow />
           <div className="relative">{renderDropdownItems(items)}</div>
         </DropdownMenuPrimitive.Content>

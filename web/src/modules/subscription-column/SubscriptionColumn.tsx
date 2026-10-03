@@ -13,7 +13,6 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useSettings } from '@/atoms/settings'
 import { SettingsModal } from '@/modules/settings/SettingsModal'
-import { EditFeedModal } from './feed-management'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { toast } from 'sonner'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -74,7 +73,7 @@ const itemStyle = clsx(
   'data-[active=true]:bg-item-active',
 )
 
-/* 側欄多選／拖放／右鍵高亮／資料夾就地改名的共享狀態
+/* 側欄多選／拖放／右鍵高亮／資料夾與 feed 就地改名的共享狀態
  * （對應 Folo atoms/selected-feed + DraggableItemWrapper + FeedCategory isCategoryEditing 的精簡版） */
 interface SidebarDndValue {
   selectedFeedIds: number[]
@@ -89,6 +88,8 @@ interface SidebarDndValue {
   dropToFolder: (folderName: string) => void
   renamingFolder: string | null
   setRenamingFolder: (name: string | null) => void
+  renamingFeedId: number | null
+  setRenamingFeedId: (id: number | null) => void
 }
 const SidebarDndContext = createContext<SidebarDndValue>(null!)
 
@@ -98,14 +99,16 @@ interface Props {
   onSelect: (sel: Selection) => void
   onOpenDiscover: () => void
   width: number
+  /** 就地改名中的 feed（狀態放 app-layout，文章欄選單與 E 快捷鍵也會觸發） */
+  renamingFeedId: number | null
+  onRenamingFeedIdChange: React.Dispatch<React.SetStateAction<number | null>>
 }
 
-export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width }: Props) {
+export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width, renamingFeedId, onRenamingFeedIdChange }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { settings } = useSettings()
   const [showSettings, setShowSettings] = useState(false)
-  const [editFeed, setEditFeed] = useState<{ feed: Feed; mode: 'rename' | 'move' } | null>(null)
 
   const unreadByView = useMemo(() => {
     const map = new Map<ViewName, number>()
@@ -116,9 +119,10 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
   const feedsOfView = useCallback((view: ViewName) => {
     let list = feeds.filter((f) => f.group === view)
     // Folo useHideAllReadSubscriptions：hideAllReadSubscriptions && unreadOnly
-    if (settings.hideAllReadSubscriptions && settings.unreadOnly) list = list.filter((f) => f.unread > 0)
+    // 改名中的 feed 即使已讀完也要留著，否則從文章欄觸發改名會找不到列
+    if (settings.hideAllReadSubscriptions && settings.unreadOnly) list = list.filter((f) => f.unread > 0 || f.id === renamingFeedId)
     return list
-  }, [feeds, settings.hideAllReadSubscriptions, settings.unreadOnly])
+  }, [feeds, settings.hideAllReadSubscriptions, settings.unreadOnly, renamingFeedId])
 
   const { buildMoveToCategorySubmenu } = useEntryActions()
 
@@ -141,10 +145,14 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
   }, [])
 
   /* 切換視圖時清掉多選（對應 Folo setActive 內的 resetSelectedFeedIds） */
+  const feedsRef = useRef(feeds)
+  feedsRef.current = feeds
   useEffect(() => {
     setSelectedFeedIds([])
     setRenamingFolder(null)
-  }, [selection.view])
+    // 文章欄觸發改名時會先切到該 feed 的視圖，這種情況要保留改名狀態
+    onRenamingFeedIdChange((id) => (feedsRef.current.find((f) => f.id === id)?.group === selection.view ? id : null))
+  }, [selection.view, onRenamingFeedIdChange])
 
   /* 右鍵選單開啟時保持該列高亮（對應 Folo FeedItem.tsx:229-233 的 isContextMenuOpen）：
    * lite 的 ContextMenu 封裝沒暴露 onOpenChange，改用列上的 contextmenu 事件記錄最近被右鍵的列，
@@ -252,17 +260,20 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     dropToFolder,
     renamingFolder,
     setRenamingFolder,
-  }), [selectedFeedIds, clearSelection, ctxMenuKey, dropTarget, onFeedDragStart, onFeedDragEnd, dropToFolder, renamingFolder])
+    renamingFeedId,
+    setRenamingFeedId: onRenamingFeedIdChange,
+  }), [selectedFeedIds, clearSelection, ctxMenuKey, dropTarget, onFeedDragStart, onFeedDragEnd, dropToFolder, renamingFolder, renamingFeedId, onRenamingFeedIdChange])
 
   /* 照 Folo useFeedActions 的 feed 選單（選項/順序/樣式一致；列表功能為雲端限定故略過）：
-   * 全部標記為已讀 ／ --- ／ 編輯 (E)、取消跟隨 (⌘⌫) ／ --- ／ 移動到資料夾 ▸ ／ --- ／
+   * 全部標記為已讀 ／ --- ／ 重新命名 (E)、取消跟隨 (⌘⌫) ／ --- ／ 移動到資料夾 ▸ ／ --- ／
    * 在新分頁開啟 Feed、在新分頁開啟網站、複製 Feed ID (⌘⇧C) */
   const buildFeedMenu = (feed: Feed): MenuItem[] => {
     const whichTab = t('words.newTab', { ns: 'common', defaultValue: '新分頁' })
     return [
       { label: t('sidebar.feed_actions.mark_all_as_read'), onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
       { type: 'separator' },
-      { label: t('sidebar.feed_actions.edit'), shortcut: 'E', onClick: () => setEditFeed({ feed, mode: 'rename' }) },
+      // lite 的 feed 只能改標題，「編輯」改成「重新命名」並比照資料夾就地編輯
+      { label: t('sidebar.feed_actions.rename'), shortcut: 'E', onClick: () => onRenamingFeedIdChange(feed.id) },
       {
         label: t('sidebar.feed_actions.unfollow'),
         shortcut: '⌘⌫',
@@ -515,7 +526,6 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       />
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-      {editFeed && <EditFeedModal feed={editFeed.feed} mode={editFeed.mode} feeds={feeds} onClose={() => setEditFeed(null)} />}
     </aside>
     </SidebarDndContext.Provider>
   )
@@ -649,6 +659,11 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
   const isActive = selection.folder === folderName
   const isRenaming = dnd.renamingFolder === folderName
   const isDropOver = dnd.dropTarget === `folder-${folderName}`
+  // 資料夾裡的 feed 要改名時自動展開，不然看不到輸入框
+  const containsRenamingFeed = feeds.some((f) => f.id === dnd.renamingFeedId)
+  useEffect(() => {
+    if (containsRenamingFeed) setOpen(true)
+  }, [containsRenamingFeed])
 
   return (
     <div>
@@ -711,9 +726,10 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
             </button>
           )}
           {isRenaming ? (
-            <RenameCategoryForm
-              folderName={folderName}
-              feeds={feeds}
+            <InlineRenameForm
+              initialValue={folderName}
+              save={(name) => Promise.all(feeds.map((f) => api.updateFeed(f.id, { folder: name })))}
+              successMessage="資料夾已重新命名"
               onFinished={() => dnd.setRenamingFolder(null)}
             />
           ) : (
@@ -744,22 +760,31 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
   )
 }
 
-/* 資料夾列內就地改名（對應 Folo FeedCategory.tsx 的 RenameCategoryForm）：
- * autoFocus、Enter 送出、Esc 取消；送出走既有的批次改名 mutation */
-function RenameCategoryForm({ folderName, feeds, onFinished }: {
-  folderName: string
-  feeds: Feed[]
+/* 資料夾／feed 列內就地改名（對應 Folo FeedCategory.tsx 的 RenameCategoryForm）：
+ * 掛上後自動 focus 並全選、Enter 送出、Esc 取消；空白或未變更直接結束 */
+function InlineRenameForm({ initialValue, save: saveFn, successMessage, onFinished }: {
+  initialValue: string
+  save: (name: string) => Promise<unknown>
+  successMessage: string
   onFinished: () => void
 }) {
   const queryClient = useQueryClient()
-  const [value, setValue] = useState(folderName)
+  const [value, setValue] = useState(initialValue)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // 不用 autoFocus：從右鍵選單觸發時，Radix 選單關閉的那次 commit 裡 focus trap 還在，
+  // 會把 focus 拉回選單；延到下一個 tick（trap 已解除）再 focus
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      inputRef.current?.focus()
+      inputRef.current?.select()
+    })
+    return () => clearTimeout(timer)
+  }, [])
   const save = useMutation({
-    mutationFn: async (name: string) => {
-      await Promise.all(feeds.map((f) => api.updateFeed(f.id, { folder: name })))
-    },
+    mutationFn: saveFn,
     onSuccess: () => {
       queryClient.invalidateQueries()
-      toast.success('資料夾已重新命名')
+      toast.success(successMessage)
       onFinished()
     },
     onError: (err) => toast.error(`儲存失敗：${err.message}`),
@@ -772,7 +797,7 @@ function RenameCategoryForm({ folderName, feeds, onFinished }: {
       onSubmit={(e) => {
         e.preventDefault()
         const name = value.trim()
-        if (!name || name === folderName) {
+        if (!name || name === initialValue) {
           onFinished()
           return
         }
@@ -780,7 +805,7 @@ function RenameCategoryForm({ folderName, feeds, onFinished }: {
       }}
     >
       <input
-        autoFocus
+        ref={inputRef}
         value={value}
         disabled={save.isPending}
         onChange={(e) => setValue(e.target.value)}
@@ -806,13 +831,23 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
 }) {
   const dnd = useContext(SidebarDndContext)
   const isSelected = dnd.selectedFeedIds.includes(feed.id)
+  const isRenaming = dnd.renamingFeedId === feed.id
+  const rowRef = useRef<HTMLDivElement>(null)
+  // 從文章欄觸發時這列可能在畫面外，等資料夾展開動畫跑完再捲進可視範圍
+  useEffect(() => {
+    if (!isRenaming) return
+    const timer = setTimeout(() => rowRef.current?.scrollIntoView({ block: 'nearest' }), 300)
+    return () => clearTimeout(timer)
+  }, [isRenaming])
   return (
     <ContextMenu items={menu}>
       <div
+        ref={rowRef}
         data-feed-id={feed.id}
         /* 右鍵選單開啟時保持高亮（照 Folo FeedItem.tsx:229-233 isActive || isContextMenuOpen） */
         data-active={selection.feedId === feed.id || dnd.ctxMenuKey === `feed-${feed.id}`}
-        draggable
+        // 改名中關掉拖曳，否則在輸入框內拖選文字會變成拖動整列
+        draggable={!isRenaming}
         onDragStart={(e) => dnd.onFeedDragStart(e, feed.id)}
         onDragEnd={dnd.onFeedDragEnd}
         onContextMenu={() => dnd.setCtxMenuKey(`feed-${feed.id}`)}
@@ -825,18 +860,41 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
           isSelected && 'bg-accent/10',
         )}
         onClick={(e) => {
+          if (isRenaming) return
           // ⌘/Ctrl/Shift 點擊交給 Selecto 做多選，不切換路由
           if (e.metaKey || e.ctrlKey || e.shiftKey) return
           dnd.clearSelection()
           onSelect({ view: selection.view, feedId: feed.id })
         }}
       >
-        <div className={clsx('flex min-w-0 items-center', feed.lastError && 'text-red-500')}>
-          <FeedIcon title={feed.title} siteUrl={feed.htmlUrl ?? feed.url} image={feed.image} size={16} />
-          <span className="truncate">{feed.title}</span>
-          {feed.lastError && <WarningIcon className="ml-1 size-3.5 shrink-0" />}
-        </div>
-        <UnreadNumber unread={feed.unread} className="ml-2" />
+        {isRenaming ? (
+          <div className="flex w-full min-w-0 items-center">
+            {/* 改名中：icon 位置換成紅色取消鈕（同資料夾改名） */}
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => { e.stopPropagation(); dnd.setRenamingFeedId(null) }}
+              className="-ml-0.5 mr-1.5 flex size-5 shrink-0 items-center justify-center rounded-lg hover:bg-item-hover"
+            >
+              <span className="icon-[mingcute--close-line] text-red-500" />
+            </button>
+            <InlineRenameForm
+              initialValue={feed.title}
+              save={(title) => api.updateFeed(feed.id, { title })}
+              successMessage="已更新標題"
+              onFinished={() => dnd.setRenamingFeedId(null)}
+            />
+          </div>
+        ) : (
+          <>
+            <div className={clsx('flex min-w-0 items-center', feed.lastError && 'text-red-500')}>
+              <FeedIcon title={feed.title} siteUrl={feed.htmlUrl ?? feed.url} image={feed.image} size={16} />
+              <span className="truncate">{feed.title}</span>
+              {feed.lastError && <WarningIcon className="ml-1 size-3.5 shrink-0" />}
+            </div>
+            <UnreadNumber unread={feed.unread} className="ml-2" />
+          </>
+        )}
       </div>
     </ContextMenu>
   )

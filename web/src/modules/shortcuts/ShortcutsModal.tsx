@@ -24,6 +24,7 @@ const GROUPS: { title: string; items: { keys: string[]; labelKey: string; fallba
       { keys: ['M'], labelKey: 'keys.entry.toggleRead', fallback: '標記為已讀／未讀' },
       // V／O／B 實際行為相同：都是在新分頁打開原文（app-layout onKey 的 'b' 與 'v'/'o' 分支）
       { keys: ['V', 'O', 'B'], labelKey: 'keys.entry.openInBrowser', fallback: '在新分頁打開原文' },
+      { keys: ['E'], labelKey: 'keys.feed.rename', fallback: '重新命名所屬 Feed' },
       { keys: ['Esc'], labelKey: 'keys.entry.close', fallback: '關閉閱讀面板' },
     ],
   },

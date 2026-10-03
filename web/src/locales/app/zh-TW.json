@@ -458,6 +458,8 @@
   "sidebar.feed_actions.open_feed_in_browser": "在{{which}}開啟 Feed",
   "sidebar.feed_actions.open_list_in_browser": "在{{which}}開啟列表",
   "sidebar.feed_actions.open_site_in_browser": "在{{which}}開啟網站",
+  "sidebar.feed_actions.rename": "重新命名",
+  "sidebar.feed_actions.rename_feed": "重新命名 Feed",
   "sidebar.feed_actions.reset_feed": "重置 Feed",
   "sidebar.feed_actions.reset_feed_error": "重置 Feed失敗。",
   "sidebar.feed_actions.reset_feed_success": "Feed重置成功。",

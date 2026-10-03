@@ -11,13 +11,16 @@ import { confirmDialog } from '@/components/ui/modal/confirm'
 
 export interface EntryActionsCtx {
   feeds: Feed[]
-  openEditFeed: (feed: Feed, mode: 'rename' | 'move') => void
+  /** 在 sidebar 就地重新命名 feed */
+  renameFeed: (feed: Feed) => void
+  openMoveFeed: (feed: Feed) => void
   openGallery: (entry: EntrySummary, index?: number) => void
 }
 
 export const EntryActionsContext = createContext<EntryActionsCtx>({
   feeds: [],
-  openEditFeed: () => {},
+  renameFeed: () => {},
+  openMoveFeed: () => {},
   openGallery: () => {},
 })
 
@@ -148,13 +151,14 @@ export function useEntryActions() {
       run: (entry) => copy(String(entry.id), '條目 ID'),
     },
     {
+      // id 沿用 editFeed：已存進使用者的工具欄設定（settings.toolbarMore）
       id: 'editFeed',
-      label: t('sidebar.feed_actions.edit_feed'),
+      label: t('sidebar.feed_actions.rename_feed'),
       icon: 'icon-[mingcute--edit-line]',
       shortcut: 'E',
       run: (entry) => {
         const feed = findFeed(entry)
-        if (feed) ctx.openEditFeed(feed, 'rename')
+        if (feed) ctx.renameFeed(feed)
       },
     },
     {
@@ -163,7 +167,7 @@ export function useEntryActions() {
       icon: 'icon-[mingcute--folder-transfer-line]',
       run: (entry) => {
         const feed = findFeed(entry)
-        if (feed) ctx.openEditFeed(feed, 'move')
+        if (feed) ctx.openMoveFeed(feed)
       },
     },
     {
@@ -214,7 +218,7 @@ export function useEntryActions() {
         {
           label: t('sidebar.feed_column.context_menu.create_category', { defaultValue: '新增資料夾' }),
           icon: 'icon-[mingcute--add-line]',
-          onClick: () => ctx.openEditFeed(feed, 'move'),
+          onClick: () => ctx.openMoveFeed(feed),
         },
       ],
     }
