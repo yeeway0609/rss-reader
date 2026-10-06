@@ -233,7 +233,7 @@ export default function App() {
   const showRightColumn = !wideMode
 
   return (
-    <MotionConfig reducedMotion={settings.reduceMotion ? 'always' : 'never'}>
+    <MotionConfig reducedMotion={settings.reduceMotion ? 'always' : 'user'}>
     <EntryActionsContext.Provider
       value={{
         feeds: feedsQuery.data ?? [],

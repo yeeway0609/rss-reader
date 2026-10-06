@@ -346,7 +346,7 @@ export const Kbd: FC<{
   const KbdElement = (
     <kbd
       className={cn(
-        "kbd box-border h-5 space-x-1 font-sans text-[0.7rem] tabular-nums text-text transition-all duration-200",
+        "kbd box-border h-5 space-x-1 font-sans text-[0.7rem] tabular-nums text-text transition-[scale,opacity] duration-200",
         wrapButton && isKeyPressed && "scale-95 opacity-80",
         className,
       )}

@@ -260,7 +260,7 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
                 href={entry.url ?? '#'}
                 target="_blank"
                 rel="noreferrer"
-                className="group relative flex flex-col overflow-hidden rounded-lg bg-material-medium transition-all duration-200 hover:-translate-y-px hover:shadow-md"
+                className="group relative flex flex-col overflow-hidden rounded-lg bg-material-medium transition-[translate,box-shadow] duration-200 hover:-translate-y-px hover:shadow-md"
               >
                 <div className="aspect-[3/2] w-full overflow-hidden">
                   <EntryThumbnail title={entry.title} image={entry.image} />

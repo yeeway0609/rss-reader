@@ -110,8 +110,8 @@ body {
 .dialog-overlay { pointer-events: none !important }
 .dialog-overlay[data-state="open"] { animation: dialog-overlay-show 200ms ease }
 .dialog-overlay[data-state="closed"] { animation: dialog-overlay-hide 150ms ease }
-.dialog-content[data-state="open"] { animation: dialog-content-show 200ms cubic-bezier(0.16, 1, 0.3, 1) }
-.dialog-content[data-state="closed"] { animation: dialog-content-hide 150ms ease }
+.dialog-content[data-state="open"] { animation: dialog-content-show var(--duration-fast) var(--ease-smooth-out) }
+.dialog-content[data-state="closed"] { animation: dialog-content-hide var(--duration-quick) var(--ease-smooth-out) }
 
 /* 照抄 Folo modules/panel/cmdk.module.css：搜尋面板的查詢進度掃描線與長列表最佳化 */
 .cmdk-status-bar {
@@ -151,19 +151,27 @@ body {
   background-color: var(--shiki-dark-bg) !important;
 }
 
-/* Radix 浮層（選單/下拉/select/tooltip）進出場動畫（對應 Folo 的 animate-in fade-in zoom-in-95） */
+/* Radix 浮層（選單/下拉/select/tooltip）進出場動畫，參數照 transitions.dev 的 menu dropdown / tooltip：
+ * 選單從 0.97 長出、收回只縮到 0.99；tooltip 進場輕縮放、離開幾乎立即消失（延遲由 Radix delayDuration 負責） */
 @keyframes menu-in {
-  from { opacity: 0; transform: scale(0.95) }
+  from { opacity: 0; transform: scale(0.97) }
 }
 @keyframes menu-out {
-  to { opacity: 0; transform: scale(0.97) }
+  to { opacity: 0; transform: scale(0.99) }
+}
+@keyframes tooltip-in {
+  from { opacity: 0; transform: scale(0.98) }
+}
+@keyframes tooltip-out {
+  to { opacity: 0; transform: scale(0.98) }
 }
 .menu-content { transform-origin: var(--radix-popper-transform-origin, center) }
-.menu-content[data-state="open"] { animation: menu-in 150ms cubic-bezier(0.16, 1, 0.3, 1) }
-.menu-content[data-state="closed"] { animation: menu-out 100ms ease }
+.menu-content[data-state="open"] { animation: menu-in var(--duration-fast) var(--ease-smooth-out) }
+.menu-content[data-state="closed"] { animation: menu-out var(--duration-quick) var(--ease-smooth-out) }
+.tooltip-surface { transform-origin: var(--radix-tooltip-content-transform-origin, center) }
 .tooltip-surface[data-state="delayed-open"],
-.tooltip-surface[data-state="instant-open"] { animation: menu-in 150ms cubic-bezier(0.16, 1, 0.3, 1) }
-.tooltip-surface[data-state="closed"] { animation: menu-out 100ms ease }
+.tooltip-surface[data-state="instant-open"] { animation: tooltip-in var(--duration-quick) var(--ease-out) }
+.tooltip-surface[data-state="closed"] { animation: tooltip-out 50ms var(--ease-out) }
 
 /* Folo tooltip 的 accent 光暈容器（tooltipStyles.container） */
 .tooltip-surface {
@@ -242,15 +250,106 @@ body {
   .menu-content[data-state="open"] { animation: none }
 }
 
-/* 減少動態（appearance.reduceMotion） */
+/* 減少動態：app 設定（appearance.reduceMotion）或系統的「減少動態效果」任一開啟即生效 */
 [data-reduce-motion="true"] *,
 [data-reduce-motion="true"] *::before,
 [data-reduce-motion="true"] *::after {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* 指標游標關閉時改系統箭頭（appearance.usePointerCursor） */
 [data-cursor="default"] :is(button, [role="button"], a, select) {
   cursor: default;
+}
+
+/* ── transitions.dev（https://transitions.dev）的 motion tokens 與片段 ──
+ * 只收用得到的部分；class 名沿用原本的 t-* 方便對照 */
+:root {
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-slow: 400ms;
+  --duration-very-slow: 500ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: ease-out;
+
+  --icon-swap-dur: 250ms;
+  --icon-swap-blur: 2px;
+  --icon-swap-start-scale: 0.25;
+  --icon-swap-ease: ease-in-out;
+
+  --digit-dur: 500ms;
+  --digit-distance: 8px;
+  --digit-stagger: 70ms;
+  --digit-blur: 2px;
+  --digit-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --digit-dir-x: 0;
+  --digit-dir-y: 1;
+}
+
+/* Icon swap：兩個圖示疊在同一格，data-state 決定顯示哪個（元件見 components/ui/icon-swap） */
+.t-icon-swap {
+  position: relative;
+  display: inline-grid;
+}
+.t-icon-swap .t-icon {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  transition:
+    opacity   var(--icon-swap-dur) var(--icon-swap-ease),
+    filter    var(--icon-swap-dur) var(--icon-swap-ease),
+    transform var(--icon-swap-dur) var(--icon-swap-ease);
+  will-change: opacity, filter, transform;
+}
+.t-icon-swap[data-state="a"] .t-icon[data-icon="a"],
+.t-icon-swap[data-state="b"] .t-icon[data-icon="b"] {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+.t-icon-swap[data-state="a"] .t-icon[data-icon="b"],
+.t-icon-swap[data-state="b"] .t-icon[data-icon="a"] {
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale));
+}
+
+/* Number pop-in：數字變動時每一位帶模糊從下方彈入（元件見 components/ui/animated-number） */
+@keyframes t-digit-pop-in {
+  0%   {
+    transform: translate(
+      calc(var(--digit-distance) * var(--digit-dir-x)),
+      calc(var(--digit-distance) * var(--digit-dir-y))
+    );
+    opacity: 0;
+    filter: blur(var(--digit-blur));
+  }
+  100% { transform: translate(0, 0); opacity: 1; filter: blur(0); }
+}
+.t-digit-group {
+  display: inline-flex;
+  align-items: baseline;
+}
+.t-digit {
+  display: inline-block;
+}
+.t-digit-group.is-animating .t-digit {
+  animation: t-digit-pop-in var(--digit-dur) var(--digit-ease) both;
+}
+.t-digit-group.is-animating .t-digit[data-stagger="1"] {
+  animation-delay: var(--digit-stagger);
+}
+.t-digit-group.is-animating .t-digit[data-stagger="2"] {
+  animation-delay: calc(var(--digit-stagger) * 2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-icon-swap .t-icon { transition: none !important; }
+  .t-digit-group .t-digit { animation: none !important; }
 }

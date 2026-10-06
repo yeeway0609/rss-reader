@@ -14,6 +14,7 @@ import {
 import { ContextMenu } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { IconSwap } from '@/components/ui/icon-swap'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
@@ -126,6 +127,10 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     }, 120_000)
     return () => clearInterval(timer)
   }, [queryClient, entriesQueryKey, entriesFetchOpts, selection])
+
+  /* 這次掛載的列表是不是剛從骨架屏換過來（決定進場用 skeleton reveal 還是一般淡入） */
+  const revealFromSkeletonRef = useRef(false)
+  if (entriesQuery.isLoading) revealFromSkeletonRef.current = true
 
   const markAllMutation = useMutation({
     mutationFn: () => api.markAllRead(selection),
@@ -312,7 +317,11 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
                 onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
                 active={selectMode}
               >
-                <span className={clsx(selectMode ? 'icon-[mingcute--multiselect-fill]' : 'icon-[mingcute--multiselect-line]', 'size-4')} />
+                <IconSwap
+                  swapped={selectMode}
+                  from={<span className="icon-[mingcute--multiselect-line] size-4" />}
+                  to={<span className="icon-[mingcute--multiselect-fill] size-4" />}
+                />
               </HeaderButton>
             )}
             <HeaderButton title={t('entry_list_header.refresh')} onClick={() => refreshMutation.mutate()}>
@@ -322,7 +331,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
               title={unreadOnly ? t('entry_list_header.show_all') : t('entry_list_header.show_unread_only')}
               onClick={() => set('unreadOnly', !unreadOnly)}
             >
-              {unreadOnly ? <RoundIcon className="size-4" /> : <RoundOutlineIcon className="size-4" />}
+              <IconSwap swapped={unreadOnly} from={<RoundOutlineIcon className="size-4" />} to={<RoundIcon className="size-4" />} />
             </HeaderButton>
             <HeaderButton
               title={markAllArmed
@@ -332,7 +341,11 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
               onMouseLeave={() => setMarkAllArmed(false)}
               active={markAllArmed}
             >
-              {markAllArmed ? <CheckCircleFillIcon className="size-4 text-amber-500" /> : <CheckCircleIcon className="size-4" />}
+              <IconSwap
+                swapped={markAllArmed}
+                from={<CheckCircleIcon className="size-4" />}
+                to={<CheckCircleFillIcon className="size-4 text-amber-500" />}
+              />
             </HeaderButton>
           </div>
         </div>
@@ -381,9 +394,18 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
       <ScrollArea className="flex-1" viewportRef={setScrollRef}>
         <motion.div
           key={scrollKey}
-          initial={{ opacity: 0.01 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.15 }}
+          {...(revealFromSkeletonRef.current ? {
+            // 從骨架屏換成內容：照 transitions.dev skeleton reveal 帶模糊淡入。
+            // 結束後拿掉 filter，否則 blur(0) 仍會成為 backdrop root，讓列表裡的 backdrop-blur 失效
+            initial: { opacity: 0.01, filter: 'blur(2px)' },
+            animate: { opacity: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } },
+            transition: { duration: 0.4, ease: 'easeInOut' },
+          } : {
+            initial: { opacity: 0.01 },
+            animate: { opacity: 1 },
+            transition: { duration: 0.15 },
+          })}
+          onAnimationComplete={() => { revealFromSkeletonRef.current = false }}
         >
         {view.gridMode ? (
           <>

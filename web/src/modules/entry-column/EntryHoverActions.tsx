@@ -9,6 +9,7 @@ import type { EntrySummary } from '@/api'
 import { RoundIcon, RoundOutlineIcon, StarIcon, StarOutlineIcon, WorldIcon } from '@/components/icons'
 import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
+import { IconSwap } from '@/components/ui/icon-swap'
 import { cn } from '@/lib/cn'
 import { useSettings } from '@/atoms/settings'
 import { useEntryActions } from '@/modules/command/entry-actions'
@@ -45,7 +46,11 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
             title={entry.starred ? t('entry_actions.unstar', { defaultValue: '取消收藏' }) : t('entry_actions.star')}
             onClick={(e) => { e.stopPropagation(); toggleState(entry, { starred: !entry.starred }) }}
           >
-            {entry.starred ? <StarIcon className="size-3.5 text-amber-500" /> : <StarOutlineIcon className="size-3.5" />}
+            <IconSwap
+              swapped={!!entry.starred}
+              from={<StarOutlineIcon className="size-3.5" />}
+              to={<StarIcon className="size-3.5 text-amber-500" />}
+            />
           </MiniAction>
         )
       }
@@ -59,7 +64,11 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
             title={t('entry_actions.mark_as_read')}
             onClick={(e) => { e.stopPropagation(); toggleState(entry, { read: !entry.read }) }}
           >
-            {entry.read ? <RoundOutlineIcon className="size-3.5" /> : <RoundIcon className="size-3.5" />}
+            <IconSwap
+              swapped={!!entry.read}
+              from={<RoundIcon className="size-3.5" />}
+              to={<RoundOutlineIcon className="size-3.5" />}
+            />
           </MiniAction>
         )
       }

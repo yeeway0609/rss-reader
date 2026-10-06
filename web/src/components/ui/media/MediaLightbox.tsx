@@ -263,7 +263,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
               key={m.url}
               onClick={(e) => { e.stopPropagation(); onIndexChange(i) }}
               className={cn(
-                'relative size-11 shrink-0 overflow-hidden rounded-md transition-all duration-200',
+                'relative size-11 shrink-0 overflow-hidden rounded-md transition-[opacity,box-shadow] duration-200',
                 i === index ? 'ring-2 ring-accent' : 'opacity-50 hover:opacity-90',
               )}
             >

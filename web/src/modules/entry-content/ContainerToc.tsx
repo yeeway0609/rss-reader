@@ -366,7 +366,7 @@ const BackTopIndicator = memo(({ scrollEl, className }: {
         // 對應 Folo BackTopIndicator：spring 動畫捲回頂端
         onClick={() => { if (scrollEl) springScrollTo(0, scrollEl) }}
         className={cn(
-          'mt-1 flex flex-nowrap items-center gap-2 opacity-50 transition-all duration-500 hover:opacity-100',
+          'mt-1 flex flex-nowrap items-center gap-2 opacity-50 transition-opacity duration-500 hover:opacity-100',
           readPercent > 10 ? '' : 'pointer-events-none opacity-0',
         )}
       >

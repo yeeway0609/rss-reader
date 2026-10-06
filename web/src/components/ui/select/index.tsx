@@ -13,7 +13,7 @@ export function Select<T extends string>({ value, options, onChange }: {
       <SelectPrimitive.Trigger
         className={cn(
           'group flex min-w-32 items-center justify-between whitespace-nowrap rounded-lg bg-transparent',
-          'outline-none transition-all duration-200 focus-within:ring-2 focus-within:ring-material-medium',
+          'outline-none transition-[border-color,box-shadow] duration-200 focus-within:ring-2 focus-within:ring-material-medium',
           'border border-border hover:border-fill',
           'h-8 px-3 text-sm',
           'shadow-sm hover:shadow',

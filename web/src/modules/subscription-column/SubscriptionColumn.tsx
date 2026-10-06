@@ -16,6 +16,7 @@ import { SettingsModal } from '@/modules/settings/SettingsModal'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { toast } from 'sonner'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { AnimatedNumber } from '@/components/ui/animated-number'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 import { SortButton } from './SortButton'
 
@@ -423,7 +424,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
                 {v.icon}
                 {settings.sidebarShowUnreadCount ? (
                   <span className="h-2.5 text-[0.625rem] font-medium leading-none">
-                    {unread}
+                    <AnimatedNumber value={unread} />
                   </span>
                 ) : (
                   <span
@@ -906,7 +907,7 @@ function UnreadNumber({ unread, className }: { unread?: number; className?: stri
   if (!unread) return null
   return (
     <div className={clsx('flex items-center justify-center text-[0.65rem] tabular-nums text-text-tertiary', className)}>
-      {settings.sidebarShowUnreadCount ? unread : <span className="size-1 rounded-full bg-current" />}
+      {settings.sidebarShowUnreadCount ? <AnimatedNumber value={unread} /> : <span className="size-1 rounded-full bg-current" />}
     </div>
   )
 }
