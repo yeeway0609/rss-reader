@@ -9,7 +9,7 @@ import { nav } from '@/lib/nav'
 import { scrollRangeIntoView } from './scroll-into-view'
 import { useSettings } from '@/atoms/settings'
 import {
-  CheckCircleIcon, RefreshIcon, RoundIcon, RoundOutlineIcon,
+  CheckCircleIcon, CheckCircleFillIcon, RefreshIcon, RoundIcon, RoundOutlineIcon,
 } from '@/components/icons'
 import { ContextMenu } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -132,46 +132,16 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     onSuccess: () => queryClient.invalidateQueries(),
   })
 
-  /* 「全部標為已讀」3 秒倒數＋Undo（對應 Folo components/mark-all-button.tsx:52-84）：
-   * 點擊不立即執行，先出 toast；3 秒倒數結束（onAutoClose）才真正 mutate；
-   * 期間按 Undo / ⌘Z / 主動關掉 toast（onDismiss）都算取消。
-   * sonner 的語意：計時到期只觸發 onAutoClose，使用者關閉只觸發 onDismiss，兩者可區分 */
-  const markAllPendingRef = useRef(false)
-  const confirmMarkAll = () => {
-    if (markAllPendingRef.current) return // 倒數中再點不重複排程
-    markAllPendingRef.current = true
-    let cancel = false
-    const undo = () => {
-      cancel = true
-      toast.dismiss(toastId)
+  /* 「全部標為已讀」按兩下確認：第一下只把按鈕切成待確認（實心圖示），第二下才 mutate。
+   * 滑鼠移開或切換 feed / 篩選就回到未確認，避免之後誤觸一下就執行 */
+  const [markAllArmed, setMarkAllArmed] = useState(false)
+  const onMarkAllClick = () => {
+    if (!markAllArmed) {
+      setMarkAllArmed(true)
+      return
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        undo()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    const finish = () => {
-      window.removeEventListener('keydown', onKeyDown)
-      markAllPendingRef.current = false
-    }
-    const toastId = toast(t('mark_all_read_button.confirm_mark_all_info'), {
-      duration: 3000,
-      onAutoClose: () => {
-        finish()
-        if (!cancel) markAllMutation.mutate()
-      },
-      onDismiss: () => {
-        // 使用者主動關閉（含 Undo 造成的 dismiss）→ 取消，不執行
-        finish()
-        cancel = true
-      },
-      action: {
-        label: `${t('mark_all_read_button.undo')} ⌘Z`,
-        onClick: undo,
-      },
-    })
+    setMarkAllArmed(false)
+    markAllMutation.mutate()
   }
   const refreshMutation = useMutation({
     mutationFn: api.refresh,
@@ -257,6 +227,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
   }, [])
   /* 換訂閱源 / 換視圖就退出選取：留著的選取集合會指向已經不在畫面上的文章 */
   useEffect(() => { exitSelectMode() }, [scrollKey, exitSelectMode])
+  useEffect(() => { setMarkAllArmed(false) }, [scrollKey])
   /* Esc 結束選取 */
   useEffect(() => {
     if (!selectMode) return
@@ -353,8 +324,15 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             >
               {unreadOnly ? <RoundIcon className="size-4" /> : <RoundOutlineIcon className="size-4" />}
             </HeaderButton>
-            <HeaderButton title={t('sidebar.feed_actions.mark_all_as_read')} onClick={confirmMarkAll}>
-              <CheckCircleIcon className="size-4" />
+            <HeaderButton
+              title={markAllArmed
+                ? t('mark_all_read_button.confirm_mark_all_info')
+                : t('sidebar.feed_actions.mark_all_as_read')}
+              onClick={onMarkAllClick}
+              onMouseLeave={() => setMarkAllArmed(false)}
+              active={markAllArmed}
+            >
+              {markAllArmed ? <CheckCircleFillIcon className="size-4 text-amber-500" /> : <CheckCircleIcon className="size-4" />}
             </HeaderButton>
           </div>
         </div>
@@ -520,11 +498,18 @@ function FooterMarkItem({ view, entries }: { view: string; entries: EntrySummary
   )
 }
 
-function HeaderButton({ title, onClick, active, children }: { title: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
+function HeaderButton({ title, onClick, onMouseLeave, active, children }: {
+  title: string
+  onClick: () => void
+  onMouseLeave?: () => void
+  active?: boolean
+  children: React.ReactNode
+}) {
   return (
     <Tooltip label={title}>
       <button
         onClick={onClick}
+        onMouseLeave={onMouseLeave}
         className={clsx(
           'flex size-8 items-center justify-center rounded-md hover:bg-item-hover hover:text-text',
           active && 'bg-item-hover text-accent hover:text-accent',

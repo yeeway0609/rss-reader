@@ -20,6 +20,7 @@ export const RightIcon = make('icon-[mingcute--right-fill]')            // i-mgc
 export const RoundIcon = make('icon-[mingcute--round-fill]')            // i-mgc-round-cute-fi
 export const RoundOutlineIcon = make('icon-[mingcute--round-line]')     // i-mgc-round-cute-re
 export const CheckCircleIcon = make('icon-[mingcute--check-circle-line]')
+export const CheckCircleFillIcon = make('icon-[mingcute--check-circle-fill]')
 export const RefreshIcon = make('icon-[mingcute--refresh-2-line]')
 export const WorldIcon = make('icon-[mingcute--world-2-line]')          // i-mgc-world-2-cute-re
 export const CloseIcon = make('icon-[mingcute--close-line]')            // i-mingcute-close-line
