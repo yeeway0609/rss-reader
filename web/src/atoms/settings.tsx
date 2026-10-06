@@ -36,12 +36,6 @@ export interface Settings {
   codeHighlightThemeLight: string
   codeHighlightThemeDark: string
   guessCodeLanguage: boolean
-  customCSS: string
-  /** 介面與視窗（對應 Folo appearance）*/
-  reduceMotion: boolean
-  usePointerCursor: boolean
-  /** 系統整合：分頁標題顯示未讀數（對應 showDockBadge 的 web 版） */
-  showUnreadInTitle: boolean
   /** 閱讀面板工具欄順序（A1 自訂工具欄；id 見 entry-actions.tsx） */
   toolbarMain: string[]
   toolbarMore: string[]
@@ -101,10 +95,6 @@ export const defaultSettings: Settings = {
   codeHighlightThemeLight: 'github-light',
   codeHighlightThemeDark: 'github-dark',
   guessCodeLanguage: true,
-  customCSS: '',
-  reduceMotion: false,
-  usePointerCursor: true,
-  showUnreadInTitle: true,
   toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'star', 'markUnread', 'openInBrowser'],
   toolbarMore: ['openInNewTab', 'markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink', 'copyTitle', 'copyEntryId', 'editFeed', 'moveToCategory', 'unfollow'],
 }
@@ -218,16 +208,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     document.body.style.fontFamily = settings.uiFontFamily === 'system-ui'
       ? 'system-ui, sans-serif'
       : `"${settings.uiFontFamily}", "PingFang TC", system-ui, sans-serif`
-    let styleEl = document.getElementById('folo-custom-css')
-    if (!styleEl) {
-      styleEl = document.createElement('style')
-      styleEl.id = 'folo-custom-css'
-      document.head.append(styleEl)
-    }
-    styleEl.textContent = settings.customCSS
-    document.documentElement.dataset.reduceMotion = settings.reduceMotion ? 'true' : 'false'
-    document.documentElement.dataset.cursor = settings.usePointerCursor ? 'pointer' : 'default'
-  }, [settings.accentColor, settings.customAccentColor, settings.uiTextSize, settings.uiFontFamily, settings.customCSS, settings.reduceMotion, settings.usePointerCursor])
+  }, [settings.accentColor, settings.customAccentColor, settings.uiTextSize, settings.uiFontFamily])
 
   /* 介面語言 */
   useEffect(() => {

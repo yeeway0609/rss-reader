@@ -567,19 +567,6 @@ function AppearanceTab() {
         />
       </SettingRow>
 
-      <SectionTitle>介面與視窗</SectionTitle>
-      <SettingRow label="減少動態" description="停用過渡與彈性動畫（無障礙）">
-        <Switch checked={settings.reduceMotion} onChange={(v) => set('reduceMotion', v)} />
-      </SettingRow>
-      <SettingRow label="指標游標" description="互動元素使用手型游標；關閉為系統箭頭風格">
-        <Switch checked={settings.usePointerCursor} onChange={(v) => set('usePointerCursor', v)} />
-      </SettingRow>
-
-      <SectionTitle>系統整合</SectionTitle>
-      <SettingRow label="分頁標題顯示未讀數" description="瀏覽器分頁標題顯示（N）Folo Lite">
-        <Switch checked={settings.showUnreadInTitle} onChange={(v) => set('showUnreadInTitle', v)} />
-      </SettingRow>
-
       <SectionTitle>程式碼高亮</SectionTitle>
       <SettingRow label="淺色主題">
         <Select
@@ -604,18 +591,6 @@ function AppearanceTab() {
         <Button variant="outline" onClick={() => setShowCustomizeToolbar(true)}>自訂</Button>
       </SettingRow>
       {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}
-
-      <SectionTitle>自訂</SectionTitle>
-      <div className="py-2">
-        <div className="mb-1 text-sm">自訂 CSS</div>
-        <textarea
-          value={settings.customCSS}
-          onChange={(e) => set('customCSS', e.target.value)}
-          spellCheck={false}
-          placeholder="/* 直接注入頁面的 CSS */"
-          className="h-24 w-full rounded-md border border-border bg-background p-2 font-mono text-xs"
-        />
-      </div>
     </div>
   )
 }

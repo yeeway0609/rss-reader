@@ -46,13 +46,9 @@ export default function App() {
 
   /* 分頁標題未讀數（對應 Folo showDockBadge 的 web 版） */
   useEffect(() => {
-    if (!settings.showUnreadInTitle) {
-      document.title = 'Folo Lite'
-      return
-    }
     const unread = (feedsQuery.data ?? []).reduce((s, f) => s + f.unread, 0)
     document.title = unread > 0 ? `(${unread}) Folo Lite` : 'Folo Lite'
-  }, [feedsQuery.data, settings.showUnreadInTitle])
+  }, [feedsQuery.data])
 
   /* URL → 狀態（對應 Folo useRouteParams） */
   const showDiscover = location.pathname === '/discover'
@@ -233,7 +229,7 @@ export default function App() {
   const showRightColumn = !wideMode
 
   return (
-    <MotionConfig reducedMotion={settings.reduceMotion ? 'always' : 'user'}>
+    <MotionConfig reducedMotion="user">
     <EntryActionsContext.Provider
       value={{
         feeds: feedsQuery.data ?? [],

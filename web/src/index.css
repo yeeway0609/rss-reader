@@ -250,23 +250,12 @@ body {
   .menu-content[data-state="open"] { animation: none }
 }
 
-/* 減少動態：app 設定（appearance.reduceMotion）或系統的「減少動態效果」任一開啟即生效 */
-[data-reduce-motion="true"] *,
-[data-reduce-motion="true"] *::before,
-[data-reduce-motion="true"] *::after {
-  animation-duration: 0.01ms !important;
-  transition-duration: 0.01ms !important;
-}
+/* 減少動態：跟隨系統的「減少動態效果」 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* 指標游標關閉時改系統箭頭（appearance.usePointerCursor） */
-[data-cursor="default"] :is(button, [role="button"], a, select) {
-  cursor: default;
 }
 
 /* ── transitions.dev（https://transitions.dev）的 motion tokens 與片段 ──
