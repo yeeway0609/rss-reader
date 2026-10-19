@@ -6,6 +6,7 @@ import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/rea
 import { api, type EntrySummary, type Feed, type Selection } from '@/api'
 import { getView, readableContentMaxWidth } from '@/constants/views'
 import { nav } from '@/lib/nav'
+import { isManuallyUnread, markEntriesRead, patchEntriesCache, setEntryState } from '@/lib/entry-state'
 import { scrollRangeIntoView } from './scroll-into-view'
 import { useSettings } from '@/atoms/settings'
 import {
@@ -203,16 +204,11 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     queryClient.invalidateQueries({ queryKey: ['feeds'] })
   }), [queryClient])
 
-  const markScrolledPast = useCallback((ids: number[]) => {
+  const markScrolledPast = useCallback((scrolledIds: number[]) => {
+    const ids = scrolledIds.filter((id) => !isManuallyUnread(id))
     if (!ids.length) return
     readBatcher.add(ids)
-    queryClient.setQueriesData<{ pages: EntrySummary[][]; pageParams: unknown[] }>(
-      { queryKey: ['entries'] },
-      (data) => data && {
-        ...data,
-        pages: data.pages.map((page) => page.map((e) => (ids.includes(e.id) ? { ...e, read: 1 as const } : e))),
-      },
-    )
+    patchEntriesCache(queryClient, ids, { read: true })
   }, [readBatcher, queryClient])
 
   /* 多選模式（只有圖片視圖有；工具列「選取」鈕開關）。
@@ -375,8 +371,9 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
         <div className="flex-1 overflow-hidden">
           <EntryItemSkeleton view={selection.view} count={10} />
         </div>
-      ) : entries.length === 0 || (unreadOnly && entries.every((e) => e.read)) ? (
-        /* 全部已讀（照 Folo list.tsx 的 zero unread 畫面：celebrate icon + entry_list.zero_unread） */
+      ) : entries.length === 0 ? (
+        /* 全部已讀（照 Folo list.tsx 的 zero unread 畫面：celebrate icon + entry_list.zero_unread）。
+         * 只看伺服器回傳是否為空：這次才讀完的項目還留在列表上，不能一讀完就整片換成空狀態 */
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-text-tertiary">
           {unreadOnly ? (
             <>
@@ -472,8 +469,7 @@ function FooterMarkItem({ view, entries }: { view: string; entries: EntrySummary
   const hasUnread = entries.some((e) => !e.read)
 
   const markAbove = () => {
-    const ids = entries.filter((e) => !e.read).map((e) => e.id)
-    api.markReadBatch(ids).then(() => queryClient.invalidateQueries())
+    markEntriesRead(queryClient, entries.filter((e) => !e.read).map((e) => e.id))
   }
 
   const whichText = t('words.which.above', { ns: 'common', defaultValue: '以上' })
@@ -654,7 +650,7 @@ function EntryList({
   }, [onScrolledPast, rows, virtualizer, scrollElement])
 
   const toggleState = (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
-    api.setState(entry.id, state).then(() => queryClient.invalidateQueries())
+    setEntryState(queryClient, entry.id, state)
 
   const { buildEntryMenu } = useEntryActions()
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -701,7 +697,7 @@ function EntryList({
                 }}
                 onMouseEnter={() => {
                   setHoverBarId(row.entry.id)
-                  if (!hoverMarkUnread || row.entry.read) return
+                  if (!hoverMarkUnread || row.entry.read || isManuallyUnread(row.entry.id)) return
                   hoverTimer.current = setTimeout(() => {
                     if (onScrolledPast) onScrolledPast([row.entry.id])
                     else toggleState(row.entry, { read: true })

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, type EntrySummary, type Feed } from '@/api'
 import { nav } from '@/lib/nav'
+import { markEntriesRead, setEntryState } from '@/lib/entry-state'
 import { MenuItem } from '@/components/ui/context-menu'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 
@@ -49,11 +50,10 @@ export function useEntryActions() {
       toast.info('沒有可標記的未讀文章')
       return
     }
-    api.markReadBatch(ids).then(() => {
-      invalidate()
+    markEntriesRead(queryClient, ids).then(() => {
       toast.success(`已將 ${ids.length} 篇標記為已讀`)
     })
-  }, [invalidate])
+  }, [queryClient])
 
   const copy = useCallback((text: string, which: string) => {
     navigator.clipboard.writeText(text)
@@ -73,7 +73,7 @@ export function useEntryActions() {
       label: t('entry_actions.star'),
       icon: 'icon-[mingcute--star-line]',
       shortcut: 'S',
-      run: (entry) => api.setState(entry.id, { starred: !entry.starred }).then(invalidate),
+      run: (entry) => setEntryState(queryClient, entry.id, { starred: !entry.starred }),
     },
     {
       id: 'openInNewTab',
@@ -98,13 +98,13 @@ export function useEntryActions() {
       // 對應 Folo commands/entry.tsx:290-296 的 isActive 切換：已讀空心、未讀實心
       getIcon: (entry) => (entry.read ? 'icon-[mingcute--round-line]' : 'icon-[mingcute--round-fill]'),
       shortcut: 'M',
-      run: (entry) => api.setState(entry.id, { read: !entry.read }).then(invalidate),
+      run: (entry) => setEntryState(queryClient, entry.id, { read: !entry.read }),
     },
     {
       id: 'markUnread',
       label: t('entry_actions.mark_as_unread'),
       icon: 'icon-[mingcute--round-line]',
-      run: (entry) => api.setState(entry.id, { read: false }).then(invalidate),
+      run: (entry) => setEntryState(queryClient, entry.id, { read: false }),
     },
     {
       id: 'markAboveAsRead',

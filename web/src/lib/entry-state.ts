@@ -1,0 +1,48 @@
+// 文章已讀／收藏狀態變更後的快取同步。
+// 「只顯示未讀」時若整份重抓列表，剛標成已讀的項目會當場消失，誤觸也沒機會改回來。
+// 所以狀態變更一律就地改快取：已讀項目留在列表上，直到離開這個列表
+// （換訂閱源／視圖、手動重新整理、全部標為已讀）才由重抓把它們拿掉
+import type { QueryClient } from '@tanstack/react-query'
+import { api, type EntryFull, type EntrySummary } from '@/api'
+
+type EntryState = { read?: boolean; starred?: boolean }
+type EntriesData = { pages: EntrySummary[][]; pageParams: unknown[] }
+
+/* 使用者這次手動標回未讀的文章：捲動／hover／渲染即標已讀都要跳過，
+ * 不然滑鼠還停在那列上，剛還原的狀態馬上又被自動標回已讀 */
+const manuallyUnread = new Set<number>()
+
+export const isManuallyUnread = (id: number) => manuallyUnread.has(id)
+
+/** 只改快取的 read／starred 標記，不觸發列表重排 */
+export function patchEntriesCache(queryClient: QueryClient, ids: number[], state: EntryState) {
+  const patch: Partial<Pick<EntrySummary, 'read' | 'starred'>> = {}
+  if (state.read !== undefined) patch.read = state.read ? 1 : 0
+  if (state.starred !== undefined) patch.starred = state.starred ? 1 : 0
+  queryClient.setQueriesData<EntriesData>(
+    { queryKey: ['entries'] },
+    (data) => data && {
+      ...data,
+      pages: data.pages.map((page) => page.map((e) => (ids.includes(e.id) ? { ...e, ...patch } : e))),
+    },
+  )
+  queryClient.setQueriesData<EntryFull>(
+    { queryKey: ['entry'] },
+    (data) => (data && ids.includes(data.id) ? { ...data, ...patch } : data),
+  )
+}
+
+function syncAfterChange(queryClient: QueryClient, ids: number[], state: EntryState) {
+  if (state.read === false) ids.forEach((id) => manuallyUnread.add(id))
+  if (state.read === true) ids.forEach((id) => manuallyUnread.delete(id))
+  patchEntriesCache(queryClient, ids, state)
+  // 其他列表（例如收藏視圖）標成過期，下次進去才重抓；目前顯示中的這份不重抓
+  queryClient.invalidateQueries({ queryKey: ['entries'], refetchType: 'none' })
+  queryClient.invalidateQueries({ queryKey: ['feeds'] })
+}
+
+export const setEntryState = (queryClient: QueryClient, id: number, state: EntryState) =>
+  api.setState(id, state).then(() => syncAfterChange(queryClient, [id], state))
+
+export const markEntriesRead = (queryClient: QueryClient, ids: number[]) =>
+  api.markReadBatch(ids).then(() => syncAfterChange(queryClient, ids, { read: true }))

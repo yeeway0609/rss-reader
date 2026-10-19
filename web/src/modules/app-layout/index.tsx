@@ -7,6 +7,7 @@ import { api, type Selection } from '@/api'
 import { getView, views, type ViewName } from '@/constants/views'
 import { paramsToSelection, selectionToPath } from '@/hooks/biz/useRouteParams'
 import { nav } from '@/lib/nav'
+import { setEntryState } from '@/lib/entry-state'
 import { useSettings } from '@/atoms/settings'
 import { SubscriptionColumn } from '@/modules/subscription-column/SubscriptionColumn'
 import { EntryColumn } from '@/modules/entry-column/EntryColumn'
@@ -65,17 +66,8 @@ export default function App() {
 
   const selectEntry = useCallback((id: number) => {
     navigate(selectionToPath(paramsToSelection(params, feedsQuery.data ?? []), id))
-    api.setState(id, { read: true }).then(() => {
-      // 就地更新列表快取的已讀狀態（不重抓、不跳動），側欄計數重新抓
-      queryClient.setQueriesData<{ pages: EntrySummary[][]; pageParams: unknown[] }>(
-        { queryKey: ['entries'] },
-        (data) => data && {
-          ...data,
-          pages: data.pages.map((page) => page.map((e) => (e.id === id ? { ...e, read: 1 as const } : e))),
-        },
-      )
-      queryClient.invalidateQueries({ queryKey: ['feeds'] })
-    })
+    // 就地更新列表快取的已讀狀態（不重抓、不跳動），側欄計數重新抓
+    setEntryState(queryClient, id, { read: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryClient, navigate, params.timelineId, params.feedId, feedsQuery.data])
 
@@ -182,14 +174,14 @@ export default function App() {
         case 'm': {
           const entry = nav.entries.find((en) => en.id === nav.selectedId)
           if (entry) {
-            api.setState(entry.id, { read: !entry.read }).then(() => queryClient.invalidateQueries())
+            setEntryState(queryClient, entry.id, { read: !entry.read })
           }
           return
         }
         case 's': {
           const entry = nav.entries.find((en) => en.id === nav.selectedId)
           if (entry) {
-            api.setState(entry.id, { starred: !entry.starred }).then(() => queryClient.invalidateQueries())
+            setEntryState(queryClient, entry.id, { starred: !entry.starred })
           }
           return
         }

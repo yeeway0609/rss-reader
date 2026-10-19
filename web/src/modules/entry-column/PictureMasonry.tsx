@@ -7,8 +7,9 @@ import { AnimatePresence } from 'motion/react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, type EntrySummary, type MediaItem } from '@/api'
+import type { EntrySummary, MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
+import { setEntryState } from '@/lib/entry-state'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
 import { SwipeMedia } from '@/components/ui/media/SwipeMedia'
@@ -347,7 +348,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
   const queryClient = useQueryClient()
   const { buildEntryMenu } = useEntryActions()
   const toggleState = (e: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
-    api.setState(e.id, state).then(() => queryClient.invalidateQueries())
+    setEntryState(queryClient, e.id, state)
   const [showAction, setShowAction] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
