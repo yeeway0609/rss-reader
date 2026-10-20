@@ -19,7 +19,7 @@ type VideoPlayerProps = {
   ref?: React.Ref<VideoPlayerRef | null>
 } & VideoHTMLAttributes<HTMLVideoElement>
 
-export function VideoPlayer({ ref, src, className, variant = 'preview', ...rest }: VideoPlayerProps) {
+export function VideoPlayer({ ref, src, className, variant = 'preview', onPlay, onPause, ...rest }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   // paused 走 ref、handle 依賴 []：handle 每次 render 重建的話，callback ref（父層 setState）
   // 會被反覆以 null/新物件呼叫 → 無限更新迴圈 → React 整棵卸載（畫面全黑）
@@ -41,10 +41,10 @@ export function VideoPlayer({ ref, src, className, variant = 'preview', ...rest 
       loop
       playsInline
       preload="metadata"
-      onPlay={(e) => { pausedRef.current = false; rest.onPlay?.(e) }}
-      onPause={(e) => { pausedRef.current = true; rest.onPause?.(e) }}
-      className={cn(variant === 'thumbnail' && 'size-full object-cover', className)}
       {...rest}
+      onPlay={(e) => { pausedRef.current = false; onPlay?.(e) }}
+      onPause={(e) => { pausedRef.current = true; onPause?.(e) }}
+      className={cn(variant === 'thumbnail' && 'size-full object-cover', className)}
     />
   )
 }
