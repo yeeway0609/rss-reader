@@ -224,8 +224,10 @@ export function useEntryActions() {
     }
   }, [ctx, invalidate, t])
 
-  /** 截圖那個右鍵/更多選單的項目組合 */
-  const buildEntryMenu = (entry: EntrySummary): MenuItem[] => {
+  /** 截圖那個右鍵/更多選單的項目組合。
+   * mediaCard：媒體牆卡片精簡版——不放 feed 層級操作、以上/以下標為已讀（牆面無線性順序），
+   * 也不放影像圖庫（直接點卡片就是開燈箱） */
+  const buildEntryMenu = (entry: EntrySummary, { mediaCard = false } = {}): MenuItem[] => {
     const item = (id: string): MenuItem | null => {
       const a = getAction(id)
       if (!a || (a.available && !a.available(entry))) return null
@@ -233,19 +235,23 @@ export function useEntryActions() {
     }
     const sep: MenuItem = { type: 'separator' }
     const compact = (list: (MenuItem | null)[]) => list.filter(Boolean) as MenuItem[]
-    const feed = findFeed(entry)
+    const feed = mediaCard ? undefined : findFeed(entry)
     return compact([
       item('star'),
       item('openInNewTab'),
       item('markRead'),
-      item('markAboveAsRead'),
-      item('markBelowAsRead'),
-      item('imageGallery'),
+      ...(mediaCard ? [] : [
+        item('markAboveAsRead'),
+        item('markBelowAsRead'),
+        item('imageGallery'),
+      ]),
       sep,
-      item('editFeed'),
-      item('unfollow'),
-      feed ? buildMoveToCategorySubmenu(feed) : null,
-      sep,
+      ...(mediaCard ? [] : [
+        item('editFeed'),
+        item('unfollow'),
+        feed ? buildMoveToCategorySubmenu(feed) : null,
+        sep,
+      ]),
       item('copyLink'),
       item('copyTitle'),
       item('copyEntryId'),

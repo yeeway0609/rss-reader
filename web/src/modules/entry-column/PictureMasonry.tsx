@@ -355,7 +355,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <ContextMenu items={buildEntryMenu(entry)}>
+    <ContextMenu items={buildEntryMenu(entry, { mediaCard: true })}>
     <div
       ref={registerRef}
       data-entry-id={entry.id}
@@ -414,7 +414,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
                 key="hover-actions"
                 entry={entry}
                 toggleState={toggleState}
-                moreItems={buildEntryMenu(entry)}
+                moreItems={buildEntryMenu(entry, { mediaCard: true })}
                 onMenuOpenChange={setMenuOpen}
               />
             )}
