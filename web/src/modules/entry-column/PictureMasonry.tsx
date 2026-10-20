@@ -7,6 +7,7 @@ import { AnimatePresence } from 'motion/react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import type { EntrySummary, MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
 import { setEntryState } from '@/lib/entry-state'
@@ -339,6 +340,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
   const media = entry.media.length ? entry.media : (entry.image ? [{ url: entry.image, type: 'photo' as const }] : [])
   const firstPhoto = media.find((m) => m.type === 'photo')?.url
   const [slide, setSlide] = useState(0)
+  const mediaLink = getMediaPermalink(entry.url, media[slide], slide)
   const mediaHeight = masonry
     ? (firstPhoto || media.length ? itemWidth / (ratio ?? 1) : undefined)
     : itemWidth // 網格模式固定方形
@@ -388,12 +390,16 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
           />
           {media.length > 1 && (
             // 放左上角：右上角是 hover 工具列（EntryHoverActions）的位置。
-            // 選取模式時左上角讓給勾選鈕，張數改掛左下角
+            // 選取模式時左上角讓給勾選鈕，張數改掛左下角。
+            // 單張媒體不顯示單張連結鈕：那時單張連結跟貼文連結沒有差別
             <div className={cn(
-              'absolute left-2 z-[2] rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white',
+              'absolute left-2 z-[2] flex items-center gap-1',
               selectMode ? 'bottom-2' : 'top-2',
             )}>
-              {slide + 1}/{media.length}
+              <div className="rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
+                {slide + 1}/{media.length}
+              </div>
+              {mediaLink && <CopyMediaLinkButton url={mediaLink} />}
             </div>
           )}
           {selectMode && (
@@ -439,6 +445,37 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
       )}
     </div>
     </ContextMenu>
+  )
+}
+
+/* 單張媒體的永久連結：目前只有 X 的貼文網址有這種格式（<status>/photo/N、<status>/video/N，
+ * N 從 1 起算、照貼文內的媒體順序）。其他來源回 null，不顯示按鈕 */
+function getMediaPermalink(entryUrl: string | null | undefined, media: MediaItem | undefined, index: number) {
+  if (!entryUrl || !media) return null
+  const status = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([^/?#]+\/status\/\d+)/.exec(entryUrl)
+  if (!status) return null
+  return `https://x.com/${status[1]}/${media.type}/${index + 1}`
+}
+
+/* 張數標示旁的複製連結鈕：複製「目前這一張」的連結（右鍵選單的複製連結是整篇貼文） */
+function CopyMediaLinkButton({ url }: { url: string }) {
+  return (
+    <button
+      type="button"
+      title="複製這張的連結"
+      aria-label="複製這張的連結"
+      onClick={(e) => {
+        // 同勾選鈕：不讓事件冒到卡片開 lightbox，也不讓 embla 當成拖曳起手式
+        e.stopPropagation()
+        e.preventDefault()
+        navigator.clipboard.writeText(url)
+        toast.success('圖片連結已複製到剪貼簿')
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="flex size-5 items-center justify-center rounded-md bg-black/50 text-white transition-colors hover:bg-black/70"
+    >
+      <span className="icon-[mingcute--link-line] size-3.5" />
+    </button>
   )
 }
 
