@@ -6,7 +6,7 @@ import Selecto from 'react-selecto'
 import { api, type Feed, type Selection } from '@/api'
 import { views, getView, type ViewName } from '@/constants/views'
 import { FeedIcon } from '@/modules/feed/feed-icon'
-import { AddIcon, RightIcon, SettingsIcon, StarIcon, WarningIcon } from '@/components/icons'
+import { AddIcon, FoloLogo, RightIcon, SettingsIcon, StarIcon, WarningIcon } from '@/components/icons'
 import { ContextMenu, type MenuItem } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { AnimatePresence, motion } from 'motion/react'
@@ -373,7 +373,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       {/* SubscriptionColumnHeader */}
       <div className="ml-4 mr-3 flex items-center justify-between">
         <div className="relative flex items-center gap-1 text-lg font-semibold">
-          <span className="mr-1 text-xl leading-none">🧡</span>
+          <FoloLogo className="mr-1 size-5" />
           <span>Folo <span className="font-normal text-text-secondary">Lite</span></span>
         </div>
         <div className="relative flex items-center gap-1">

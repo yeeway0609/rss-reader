@@ -9,7 +9,7 @@ import { useSettings } from '@/atoms/settings'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
 import {
-  CalendarIcon, CloseIcon, DocumentFillIcon, DocumentIcon, StarIcon, UserIcon,
+  CalendarIcon, CloseIcon, DocumentFillIcon, DocumentIcon, FoloLogo, StarIcon, UserIcon,
 } from '@/components/icons'
 import { DialogShell } from '@/components/ui/modal'
 import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
@@ -496,7 +496,7 @@ export function EntryContentPlaceholder() {
   return (
     <div className="flex flex-1 select-none items-center justify-center px-8">
       <div className="text-center text-text-tertiary">
-        <div className="text-5xl">🧡</div>
+        <FoloLogo className="mx-auto size-12" />
         <p className="mt-4 text-sm">選一篇文章開始閱讀</p>
         <p className="mt-2 flex items-center justify-center gap-1 text-2xl">
           <Kbd className="font-sans">arrowleft</Kbd>

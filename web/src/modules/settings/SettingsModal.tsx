@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { SectionTitle, SettingRow } from './control'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { CloseIcon, PaletteIcon, SettingsGearIcon } from '@/components/icons'
+import { CloseIcon, FoloLogo, PaletteIcon, SettingsGearIcon } from '@/components/icons'
 import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode, type S3Settings } from '@/atoms/settings'
 import { views as viewsList } from '@/constants/views'
 import { CustomizeToolbarModal } from '@/modules/customize-toolbar/modal'
@@ -52,7 +52,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           {/* 左側導航欄（layout.tsx 的 sidebar） */}
           <div className="flex min-h-0 min-w-44 max-w-[20ch] flex-col rounded-l-xl border-r border-r-border bg-sidebar px-2 py-6">
             <div className="mb-4 flex h-8 items-center gap-2 px-2 font-bold">
-              <span className="mr-1 text-xl leading-none">🧡</span>
+              <FoloLogo className="mr-1 size-5" />
               <span>設定</span>
             </div>
             <nav className="flex grow flex-col">

@@ -10,7 +10,7 @@ import { isManuallyUnread, markEntriesRead, patchEntriesCache, setEntryState } f
 import { scrollRangeIntoView } from './scroll-into-view'
 import { useSettings } from '@/atoms/settings'
 import {
-  CheckCircleIcon, CheckCircleFillIcon, RefreshIcon, RoundIcon, RoundOutlineIcon,
+  CheckCircleIcon, CheckCircleFillIcon, FoloLogo, RefreshIcon, RoundIcon, RoundOutlineIcon,
 } from '@/components/icons'
 import { ContextMenu } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -382,7 +382,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             </>
           ) : (
             <>
-              <span className="text-4xl">🧡</span>
+              <FoloLogo className="size-9" />
               <p className="text-sm">這裡還沒有內容</p>
             </>
           )}

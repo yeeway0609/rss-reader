@@ -41,3 +41,13 @@ export const LeftIcon = make('icon-[mingcute--left-line]')
 export const RightArrowIcon = make('icon-[mingcute--right-line]')
 export const SearchIcon = make('icon-[mingcute--search-2-line]')        // i-mgc-search-2-cute-re
 export const RssIcon = make('icon-[mingcute--rss-fill]')                // i-mgc-rss-cute-fi
+
+// Folo 官方 logo，取自 RSSNext/Folo apps/desktop/layer/renderer/public/icon.svg（與 favicon 同一張）
+export function FoloLogo({ className }: P) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={clsx('shrink-0', className)}>
+      <path fill="#ff5c00" d="M5.382 0h13.236A5.37 5.37 0 0 1 24 5.383v13.235A5.37 5.37 0 0 1 18.618 24H5.382A5.37 5.37 0 0 1 0 18.618V5.383A5.37 5.37 0 0 1 5.382.001Z" />
+      <path fill="#fff" d="M13.269 17.31a1.813 1.813 0 1 0-3.626.002 1.813 1.813 0 0 0 3.626-.002m-.535-6.527H7.213a1.813 1.813 0 1 0 0 3.624h5.521a1.813 1.813 0 1 0 0-3.624m4.417-4.712H8.87a1.813 1.813 0 1 0 0 3.625h8.283a1.813 1.813 0 1 0 0-3.624z" />
+    </svg>
+  )
+}
