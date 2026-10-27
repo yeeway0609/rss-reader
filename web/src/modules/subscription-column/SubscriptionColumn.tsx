@@ -371,9 +371,8 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     >
       {/* SubscriptionColumnHeader */}
       <div className="ml-4 mr-3 flex items-center justify-between">
-        <div className="relative flex items-center gap-1 text-lg font-semibold">
-          <FoloLogo className="mr-1 size-5" />
-          <span>Folo <span className="font-normal text-text-secondary">Lite</span></span>
+        <div className="relative flex items-center">
+          <FoloLogo className="size-5" />
         </div>
         <div className="relative flex items-center gap-1">
           <HeaderIconButton title={t('words.discover', { ns: 'common', defaultValue: '發現' })} onClick={onOpenDiscover}>
