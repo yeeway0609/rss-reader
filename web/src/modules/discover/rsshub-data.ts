@@ -9,6 +9,11 @@ export const NAMESPACES = [
   { namespace: 'pixiv', name: 'Pixiv', url: 'pixiv.net', categories: ['圖片'] },
 ] as const
 
+/** 置頂的路由（依 routePath 比對），其餘維持 RSSHub 回傳的順序 */
+export const PINNED_ROUTES: Record<string, string[]> = {
+  twitter: ['/media/:id/:routeParams?'],
+}
+
 /** RSSHub /api/namespace/:ns 的回應形狀（對應 Folo RSSHubRouteDeclaration） */
 export interface RSSHubParameterObject {
   description: string

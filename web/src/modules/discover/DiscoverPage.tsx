@@ -14,7 +14,7 @@ import { Select } from '@/components/ui/select'
 import { FeedFormModal } from './FeedForm'
 import { useQuery } from '@tanstack/react-query'
 import {
-  buildRouteUrl, parseRouteParams, routePath, NAMESPACES,
+  buildRouteUrl, parseRouteParams, routePath, NAMESPACES, PINNED_ROUTES,
   type RSSHubNamespace, type RSSHubRoute,
 } from './rsshub-data'
 
@@ -310,7 +310,14 @@ function PlatformCard({ meta, onRouteClick }: {
     staleTime: 24 * 60 * 60 * 1000,
     retry: 1,
   })
-  const routes = Object.values(nsQuery.data?.routes ?? {})
+  const pinned = PINNED_ROUTES[meta.namespace] ?? []
+  const routes = Object.values(nsQuery.data?.routes ?? {}).sort((a, b) => {
+    const rank = (r: RSSHubRoute) => {
+      const i = pinned.indexOf(routePath(r))
+      return i === -1 ? pinned.length : i
+    }
+    return rank(a) - rank(b)
+  })
   const nsName = nsQuery.data?.name ?? meta.name
 
   return (
