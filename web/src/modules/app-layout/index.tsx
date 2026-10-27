@@ -23,8 +23,8 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { MotionConfig } from 'motion/react'
 import type { EntrySummary, Feed, SearchEntry } from '@/api'
 
-/* Folo defaults.ts：feedColWidth 256（256–300）、entryColWidth 450 */
-const FEED_COL_DEFAULT = 256
+/* Folo defaults.ts：entryColWidth 450；sidebar 固定寬度，不提供拖曳 */
+const FEED_COL_WIDTH = 200
 const ENTRY_COL_DEFAULT = 450
 const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
 
@@ -38,7 +38,6 @@ export default function App() {
   // sidebar 就地改名中的 feed（sidebar 右鍵、文章選單、E 快捷鍵共用）
   const [renamingFeedId, setRenamingFeedId] = useState<number | null>(null)
   const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
-  const [feedColWidth, setFeedColWidth] = useState(() => loadWidth('folo-lite:feedColWidth', FEED_COL_DEFAULT))
   const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', ENTRY_COL_DEFAULT))
   const queryClient = useQueryClient()
   const { settings, set } = useSettings()
@@ -236,18 +235,9 @@ export default function App() {
         selection={selection}
         onSelect={changeSelection}
         onOpenDiscover={() => navigate('/discover')}
-        width={feedColWidth}
+        width={FEED_COL_WIDTH}
         renamingFeedId={renamingFeedId}
         onRenamingFeedIdChange={setRenamingFeedId}
-      />
-      <Splitter
-        onDrag={(dx, start) => setFeedColWidth(Math.min(300, Math.max(220, start + dx)))}
-        getStart={() => feedColWidth}
-        onEnd={() => localStorage.setItem('folo-lite:feedColWidth', String(feedColWidth))}
-        onReset={() => {
-          setFeedColWidth(FEED_COL_DEFAULT)
-          localStorage.setItem('folo-lite:feedColWidth', String(FEED_COL_DEFAULT))
-        }}
       />
 
       <main className="flex min-w-0 flex-1 bg-background">
