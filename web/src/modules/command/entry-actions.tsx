@@ -78,7 +78,7 @@ export function useEntryActions() {
     {
       id: 'openInNewTab',
       label: t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中打開' }),
-      icon: 'icon-[mingcute--tab-new-line]',
+      icon: 'icon-[mingcute--external-link-line]',
       shortcut: 'B',
       available: (entry) => !!entry.url,
       run: (entry) => { if (entry.url) window.open(entry.url, '_blank') },
@@ -164,7 +164,7 @@ export function useEntryActions() {
     {
       id: 'moveToCategory',
       label: t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' }),
-      icon: 'icon-[mingcute--folder-transfer-line]',
+      icon: 'icon-[mingcute--transfer-line]',
       run: (entry) => {
         const feed = findFeed(entry)
         if (feed) ctx.openMoveFeed(feed)
