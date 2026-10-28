@@ -156,7 +156,7 @@ function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | null, c
   }, [scrollElement, toc, headingTopsVersion])
 
   const handleScrollTo = useCallback((_i: number, $el: HTMLElement | null) => {
-    // scrollIntoView 交給瀏覽器捲動所有可捲祖先，最可靠；偏移用 scroll-margin-top（見內文 prose-headings:scroll-mt-24）
+    // scrollIntoView 交給瀏覽器捲動所有可捲祖先，最可靠；偏移用 scroll-margin-top（見內文 prose-headings:scroll-mt-6；header 在捲動區外，只需留一點空隙）
     $el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
@@ -219,6 +219,36 @@ const TocItem = memo(({ heading, onClick, isScrollOut, range, variant = 'line', 
     </button>
   )
 })
+
+/* ---- 完整標題清單（Folo TocHoverCard 內的 ul 內容；側邊浮出卡片共用） ---- */
+function TocTitleList({ toc, rootDepth, activeIndex, onClick }: {
+  toc: ITocItem[]
+  rootDepth: number
+  activeIndex: number
+  onClick: (i: number, $el: HTMLElement | null) => void
+}) {
+  return toc.map((heading, index) => (
+    <li
+      key={`${heading.title}-${index}`}
+      className="flex w-full items-center"
+      style={{ paddingLeft: `${(heading.depth - rootDepth) * 12}px` }}
+    >
+      <button
+        type="button"
+        className={cn(
+          'group flex w-full cursor-pointer justify-between py-1',
+          index === activeIndex ? 'text-accent' : '',
+        )}
+        onClick={() => onClick(index, heading.$heading)}
+      >
+        <span className="max-w-[50ch] select-none truncate text-left duration-200 group-hover:text-accent/80">
+          {heading.title}
+        </span>
+        <span className="ml-4 select-none text-[8px] opacity-50">H{heading.depth}</span>
+      </button>
+    </li>
+  ))
+}
 
 /* ---- Toc：窄空間用 hover 浮出卡片（Folo TocHoverCard）、寬空間直接列標題（Folo TocContainer） ---- */
 function Toc({ contentEl, scrollEl, wide, className }: {
@@ -298,27 +328,12 @@ function Toc({ contentEl, scrollEl, wide, className }: {
                       'max-h-[calc(100svh-4rem)] overflow-auto scrollbar-none',
                     )}
                   >
-                    {toc.map((heading, index) => (
-                      <li
-                        key={`${heading.title}-${index}`}
-                        className="flex w-full items-center"
-                        style={{ paddingLeft: `${(heading.depth - rootDepth) * 12}px` }}
-                      >
-                        <button
-                          type="button"
-                          className={cn(
-                            'group flex w-full cursor-pointer justify-between py-1',
-                            index === currentScrollRange[0] ? 'text-accent' : '',
-                          )}
-                          onClick={() => handleScrollTo(index, heading.$heading)}
-                        >
-                          <span className="max-w-[50ch] select-none truncate text-left duration-200 group-hover:text-accent/80">
-                            {heading.title}
-                          </span>
-                          <span className="ml-4 select-none text-[8px] opacity-50">H{heading.depth}</span>
-                        </button>
-                      </li>
-                    ))}
+                    <TocTitleList
+                      toc={toc}
+                      rootDepth={rootDepth}
+                      activeIndex={currentScrollRange[0]}
+                      onClick={handleScrollTo}
+                    />
                   </motion.ul>
                 </HoverCard.Content>
               )}
@@ -377,21 +392,23 @@ const BackTopIndicator = memo(({ scrollEl, className }: {
   )
 })
 
-/* ---- ContainerToc：貼在內文容器右外側，sticky 跟隨捲動 ---- */
-export const ContainerToc = memo(({ contentEl, scrollEl }: {
-  contentEl: HTMLElement | null
-  scrollEl: HTMLElement | null
-}) => {
-  // 寬螢幕變體：內文右側空間 >250px 時改列完整標題文字（ResizeObserver 隨面板/內文寬度變化重新量測）
-  const [wide, setWide] = useState(false)
+/* ---- 目錄擺法：依內文右側剩餘空間決定 ----
+ * wide：>250px，直接列完整標題（Folo TocContainer）
+ * line：放得下 100px 寬的橫條目錄（Folo 預設）
+ * edge：放不下，改成滑鼠靠近 panel 右緣才浮出（Folo 沒有，Folo 是直接藏起來） */
+export type TocLayout = 'edge' | 'line' | 'wide'
+
+export function useTocLayout(scrollEl: HTMLElement | null, contentEl: HTMLElement | null): TocLayout {
+  const [layout, setLayout] = useState<TocLayout>('edge')
   useEffect(() => {
     if (!scrollEl || !contentEl) {
-      setWide(false)
+      setLayout('edge')
       return
     }
     const measure = () => {
+      // 內文外框有 px-4，目錄定位在外框 right-[-130px]，再留 10px 捲軸
       const gap = (scrollEl.clientWidth - contentEl.offsetWidth) / 2
-      setWide(gap > 250)
+      setLayout(gap > 250 ? 'wide' : gap >= 156 ? 'line' : 'edge')
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -399,11 +416,22 @@ export const ContainerToc = memo(({ contentEl, scrollEl }: {
     ro.observe(contentEl)
     return () => ro.disconnect()
   }, [scrollEl, contentEl])
+  return layout
+}
+
+/* ---- ContainerToc：貼在內文容器右外側，sticky 跟隨捲動 ---- */
+export const ContainerToc = memo(({ contentEl, scrollEl, layout }: {
+  contentEl: HTMLElement | null
+  scrollEl: HTMLElement | null
+  layout: TocLayout
+}) => {
+  if (layout === 'edge') return null
+  const wide = layout === 'wide'
 
   return (
     <div
       className={cn(
-        'group absolute top-0 hidden h-full @[770px]:block',
+        'group absolute top-0 h-full',
         wide ? 'right-[-230px] w-[200px]' : 'right-[-130px] w-[100px]',
       )}
     >
@@ -418,5 +446,74 @@ export const ContainerToc = memo(({ contentEl, scrollEl }: {
         <BackTopIndicator scrollEl={scrollEl} className="mt-4" />
       </div>
     </div>
+  )
+})
+
+/* ---- EdgeToc：panel 太窄放不下目錄時，滑鼠移到 panel 右緣 32px 內浮出標題卡 ----
+ * 用 window pointermove 判斷位置而不是蓋一層感應區，才不會擋到右緣的捲軸 */
+const EDGE_ZONE = 32
+
+export const EdgeToc = memo(({ contentEl, scrollEl }: {
+  contentEl: HTMLElement | null
+  scrollEl: HTMLElement | null
+}) => {
+  const { toc, rootDepth } = useTocItems(contentEl)
+  const { currentScrollRange, handleScrollTo } = useScrollTracking(toc, scrollEl, contentEl)
+  const [inZone, setInZone] = useState(false)
+  const [overCard, setOverCard] = useState(false)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!scrollEl || toc.length === 0) return
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return
+      const r = scrollEl.getBoundingClientRect()
+      setInZone(e.clientX <= r.right && e.clientX >= r.right - EDGE_ZONE && e.clientY >= r.top && e.clientY <= r.bottom)
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      setInZone(false)
+    }
+  }, [scrollEl, toc.length])
+
+  // 開啟即時、關閉延遲一點，從感應區移進卡片的途中不會閃掉
+  useEffect(() => {
+    if (inZone || overCard) {
+      setOpen(true)
+      return
+    }
+    const timer = setTimeout(() => setOpen(false), 200)
+    return () => clearTimeout(timer)
+  }, [inZone, overCard])
+
+  if (toc.length === 0) return null
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.ul
+          initial={{ opacity: 0, x: 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 16, transition: { duration: 0.1 } }}
+          transition={Spring.presets.smooth}
+          onPointerEnter={() => setOverCard(true)}
+          onPointerLeave={() => setOverCard(false)}
+          className={cn(
+            'absolute right-3 top-[calc(3.25rem+1rem)] z-20 w-max min-w-40 max-w-[min(280px,calc(100%-2rem))] rounded-xl border border-border',
+            'px-3 py-1 text-xs',
+            'menu-surface backdrop-blur-2xl',
+            'max-h-[calc(100%-3.25rem-2rem)] overflow-auto scrollbar-none',
+          )}
+        >
+          <TocTitleList
+            toc={toc}
+            rootDepth={rootDepth}
+            activeIndex={currentScrollRange[0]}
+            onClick={handleScrollTo}
+          />
+        </motion.ul>
+      )}
+    </AnimatePresence>
   )
 })

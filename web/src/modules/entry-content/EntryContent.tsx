@@ -1,6 +1,5 @@
 // 對應 Folo modules/entry-content：header（3.25rem 動作列）+ EntryTitle + 內文 + Readability
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
 import { api, proxyContentImages } from '@/api'
 import { nav } from '@/lib/nav'
@@ -24,7 +23,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { motion } from 'motion/react'
 import { cn } from '@/lib/cn'
 import { Spring } from '@/constants/spring'
-import { ContainerToc } from './ContainerToc'
+import { ContainerToc, EdgeToc, useTocLayout } from './ContainerToc'
 import { CustomizeToolbarModal, FontZoomIcon } from '@/modules/customize-toolbar/modal'
 
 export function EntryContent({ entryId, onClose }: { entryId: number; onClose: () => void }) {
@@ -55,42 +54,6 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
   const [isAtTop, setIsAtTop] = useState(true)
   const [imageZoom, setImageZoom] = useState<string | null>(null)
 
-  /* 內文寬度可拖拉（0 = 預設 clamp(45ch,60vw,65ch)），存本機 */
-  const [contentWidth, setContentWidth] = useState<number>(
-    () => Number(localStorage.getItem('folo-lite:contentWidth')) || 0,
-  )
-  const contentBoxRef = useRef<HTMLDivElement | null>(null)
-  const measureRef = useRef<HTMLDivElement | null>(null)
-  const startWidthDrag = (side: 1 | -1) => (e: React.PointerEvent) => {
-    e.preventDefault()
-    const box = contentBoxRef.current
-    if (!box) return
-    const startX = e.clientX
-    const startW = box.getBoundingClientRect().width
-    // 下限 = 預設 clamp(45ch,60vw,65ch) 在當前視窗的寬度（只能加寬，不能窄於預設）
-    const defaultW = measureRef.current?.offsetWidth ?? 420
-    let latest = startW
-    const onMove = (ev: PointerEvent) => {
-      // 內容置中，拖一側時寬度對稱變化（×2）
-      const max = (scrollElRef.current?.clientWidth ?? 1200) - 48
-      latest = Math.min(Math.max(Math.round(startW + side * (ev.clientX - startX) * 2), defaultW), max)
-      setContentWidth(latest)
-    }
-    const onUp = () => {
-      localStorage.setItem('folo-lite:contentWidth', String(latest))
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
-  }
-  const resetWidth = () => {
-    setContentWidth(0)
-    localStorage.removeItem('folo-lite:contentWidth')
-  }
-
   /* ↑↓ 捲動內文用 */
   useEffect(() => {
     nav.readerEl = scrollElRef.current
@@ -116,6 +79,9 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
     () => (rawContent ? autolink(proxyContentImages(rawContent)) : rawContent),
     [rawContent],
   )
+  // React 19 比對的是 { __html } 物件本身，每次 render 給新物件就會重設 innerHTML，
+  // 把 TOC 抓到的標題、shiki 上色和複製鈕全部洗掉；所以物件也要 memo
+  const contentHtml = useMemo(() => ({ __html: displayContent ?? '' }), [displayContent])
   // 預估閱讀時間：內文純文字長度估算（中文每分鐘 500 字），<200 字不顯示
   const readingMinutes = useMemo(() => {
     if (!displayContent) return 0
@@ -133,6 +99,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
     contentElRef.current = el
     setContentEl(el)
   }, [])
+  const tocLayout = useTocLayout(scrollEl, contentEl)
   useEffect(() => {
     if (!displayContent) return
     const el = contentElRef.current
@@ -186,7 +153,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
   }, [displayContent, settings.codeHighlightThemeLight, settings.codeHighlightThemeDark, settings.guessCodeLanguage])
 
   return (
-    <div className="@container flex h-full min-w-0 flex-col overflow-hidden bg-background">
+    <div className="@container relative flex h-full min-w-0 flex-col overflow-hidden bg-background">
       {/* AIEntryHeader：h-top-header = 3.25rem */}
       <nav className="relative z-10 flex h-[3.25rem] w-full shrink-0 items-center justify-between gap-3 bg-background px-4">
         {/* EntryHeaderBreadcrumb：預設顯示 feed 名，捲動後淡入文章標題 */}
@@ -328,33 +295,12 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
         {entry && (
           <motion.div
             key={entryId}
-            ref={contentBoxRef}
             // 對應 Folo EntryContent 的進場動畫：y 30→0、Spring.presets.smooth
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={Spring.presets.smooth}
-            style={contentWidth ? { maxWidth: contentWidth } : undefined}
-            className={clsx(
-              'group/content relative mx-auto mt-1 w-full px-4',
-              !contentWidth && 'max-w-[clamp(45ch,60vw,65ch)]',
-            )}>
-            {/* 內文寬度把手（hover 內文才浮現；拖拉調整、雙擊還原預設） */}
-            {([-1, 1] as const).map((side) => (
-              <div
-                key={side}
-                onPointerDown={startWidthDrag(side)}
-                onDoubleClick={resetWidth}
-                title="拖拉調整內文寬度（雙擊還原）"
-                className={clsx(
-                  'group/handle absolute inset-y-0 z-10 flex w-4 cursor-ew-resize justify-center',
-                  side === -1 ? '-left-2' : '-right-2',
-                )}
-              >
-                <div className="w-[2px] rounded bg-transparent transition-colors duration-200 group-hover/handle:bg-gray-400 group-active/handle:!bg-accent dark:group-hover/handle:bg-neutral-500" />
-              </div>
-            ))}
-            {/* 隱形量測元素：取得預設 clamp 寬度作為拖拉下限 */}
-            <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 mx-auto h-0 w-full max-w-[clamp(45ch,60vw,65ch)]" />
+            // 內文寬度跟著 panel 走，上限 70ch（中文約 35 字／行）維持寬螢幕的可讀性
+            className="relative mx-auto mt-1 w-full max-w-[70ch] px-4">
             {/* EntryTitle */}
             <div className="group relative mt-10 block min-w-0">
               <div className="flex flex-col gap-3">
@@ -444,9 +390,9 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                   // （shiki 高亮後的區塊標了 data-highlighted 不會重跑，換主題需要重建 DOM）
                   key={`${readabilityOn && readabilityQuery.data ? 'readability' : 'raw'}-${settings.codeHighlightThemeLight}-${settings.codeHighlightThemeDark}`}
                   ref={attachContentEl}
-                  className="prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg prose-headings:scroll-mt-24"
+                  className="prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg prose-headings:scroll-mt-6"
                   style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
-                  dangerouslySetInnerHTML={{ __html: displayContent }}
+                  dangerouslySetInnerHTML={contentHtml}
                 />
                 </>
               ) : (
@@ -460,12 +406,15 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 </p>
               )}
             </div>
-            {/* TOC + 閱讀進度（Folo ContainerToc）：面板 ≥770px 才顯示，貼在內文右外側 */}
-            <ContainerToc contentEl={contentEl} scrollEl={scrollEl} />
+            {/* TOC + 閱讀進度（Folo ContainerToc）：內文右側放得下才顯示，貼在內文右外側 */}
+            <ContainerToc contentEl={contentEl} scrollEl={scrollEl} layout={tocLayout} />
           </motion.div>
         )}
         </div>
       </ScrollArea>
+
+      {/* 放不下目錄時改成滑鼠移到右緣浮出 */}
+      {tocLayout === 'edge' && <EdgeToc contentEl={contentEl} scrollEl={scrollEl} />}
 
       {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}
 
