@@ -11,8 +11,8 @@
     "isolatedModules": true,
     "useDefineForClassFields": true,
     "noUnusedLocals": true,
-    "baseUrl": ".",
-    "paths": { "@/*": ["src/*"] }
+    "types": ["vite/client"],
+    "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src"]
 }
