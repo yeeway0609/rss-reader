@@ -170,7 +170,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
           <button title="下載" onClick={onDownload} className="center size-8 rounded-md hover:bg-white/10">
             <span className="icon-[mingcute--download-2-line] size-4" />
           </button>
-          <button onClick={onClose} className="center size-8 rounded-md hover:bg-white/10">
+          <button title="關閉 (Esc)" aria-label="關閉" onClick={onClose} className="center size-8 rounded-md hover:bg-white/10">
             <CloseIcon className="size-4" />
           </button>
         </div>
@@ -244,12 +244,12 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
           )}
         </motion.div>
         {index > 0 && (
-          <NavArrow side="left" onClick={(e) => { e.stopPropagation(); onIndexChange(index - 1) }}>
+          <NavArrow side="left" label="上一個" onClick={(e) => { e.stopPropagation(); onIndexChange(index - 1) }}>
             <LeftIcon className="size-5" />
           </NavArrow>
         )}
         {index < media.length - 1 && (
-          <NavArrow side="right" onClick={(e) => { e.stopPropagation(); onIndexChange(index + 1) }}>
+          <NavArrow side="right" label="下一個" onClick={(e) => { e.stopPropagation(); onIndexChange(index + 1) }}>
             <RightArrowIcon className="size-5" />
           </NavArrow>
         )}
@@ -285,13 +285,16 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
 }
 
 /* 左右箭頭：hover 才浮現（對應 Folo GlassButton 的 opacity-0 group-hover:opacity-100） */
-function NavArrow({ side, onClick, children }: {
+function NavArrow({ side, label, onClick, children }: {
   side: 'left' | 'right'
+  /** 箭頭只有圖示，螢幕閱讀器靠這個念出用途 */
+  label: string
   onClick: (e: React.MouseEvent) => void
   children: React.ReactNode
 }) {
   return (
     <button
+      aria-label={label}
       onClick={onClick}
       className={cn(
         'absolute top-1/2 center size-10 -translate-y-1/2 rounded-full bg-white/10 text-white',

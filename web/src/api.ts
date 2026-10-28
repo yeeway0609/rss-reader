@@ -60,6 +60,16 @@ export interface Selection {
   starred?: boolean
 }
 
+/* fetch 連不上（伺服器沒開、斷網）時瀏覽器丟的是 TypeError，訊息隨瀏覽器是
+ * 「Failed to fetch」「Load failed」「NetworkError…」，原樣進 toast 看不懂。
+ * 這裡統一換成中文；中途取消的 AbortError 不是 TypeError，照原樣往上丟 */
+function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return fetch(input, init).catch((err: unknown) => {
+    if (err instanceof TypeError) throw new Error('無法連線到伺服器', { cause: err })
+    throw err
+  })
+}
+
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
   return res.json() as Promise<T>
@@ -106,7 +116,7 @@ const normalizeEntry = <T extends { media: unknown; image: string | null; feedIm
 })
 
 export const api = {
-  feeds: () => fetch('/api/feeds').then((r) => json<Feed[]>(r))
+  feeds: () => apiFetch('/api/feeds').then((r) => json<Feed[]>(r))
     .then((list) => list.map((f) => ({ ...f, image: proxyImage(f.image) }))),
 
   entries: (
@@ -127,13 +137,13 @@ export const api = {
       params.set('before', String(cursor.before))
       params.set('beforeId', String(cursor.beforeId))
     }
-    return fetch(`/api/entries?${params}`)
+    return apiFetch(`/api/entries?${params}`)
       .then((r) => json<(EntrySummary & { media: unknown })[]>(r))
       .then((list) => list.map(normalizeEntry) as EntrySummary[])
   },
 
   search: (q: string, signal?: AbortSignal) =>
-    fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal })
+    apiFetch(`/api/search?q=${encodeURIComponent(q)}`, { signal })
       .then((r) => json<{ entries: (SearchEntry & { media: unknown })[]; feeds: Feed[] }>(r))
       .then((res) => ({
         entries: res.entries.map(normalizeEntry) as SearchEntry[],
@@ -141,19 +151,19 @@ export const api = {
       })),
 
   entry: (id: number) =>
-    fetch(`/api/entries/${id}`)
+    apiFetch(`/api/entries/${id}`)
       .then((r) => json<EntryFull & { media: unknown }>(r))
       .then((e) => normalizeEntry(e) as EntryFull),
 
   setState: (id: number, state: { read?: boolean; starred?: boolean }) =>
-    fetch(`/api/entries/${id}/state`, {
+    apiFetch(`/api/entries/${id}/state`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(state),
     }).then((r) => json<{ ok: boolean }>(r)),
 
   markAllRead: (sel: Selection) =>
-    fetch('/api/mark-all-read', {
+    apiFetch('/api/mark-all-read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -167,29 +177,29 @@ export const api = {
     }).then((r) => json<{ ok: boolean; changed: number }>(r)),
 
   refresh: () =>
-    fetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    apiFetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => json<{ ok: boolean }>(r)),
 
   refreshStatus: () =>
-    fetch('/api/refresh/status').then((r) =>
+    apiFetch('/api/refresh/status').then((r) =>
       json<{ running: boolean; total: number; done: number }>(r)),
 
   markReadBatch: (ids: number[]) =>
-    fetch('/api/entries/read-batch', {
+    apiFetch('/api/entries/read-batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids }),
     }).then((r) => json<{ ok: boolean; changed: number }>(r)),
 
   readability: (id: number) =>
-    fetch(`/api/entries/${id}/readability`).then(async (r) => {
+    apiFetch(`/api/entries/${id}/readability`).then(async (r) => {
       const body = await r.json()
       if (!r.ok) throw new Error(body.error ?? `${r.status}`)
       return body as { content: string }
     }),
 
   previewFeed: (url: string) =>
-    fetch('/api/feeds/preview', {
+    apiFetch('/api/feeds/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
@@ -208,60 +218,60 @@ export const api = {
     }),
 
   importOpml: (xml: string) =>
-    fetch('/api/import-opml', {
+    apiFetch('/api/import-opml', {
       method: 'POST',
       headers: { 'Content-Type': 'text/xml' },
       body: xml,
     }).then(async (r) => {
       const body = await r.json()
       if (!r.ok) throw new Error(body.error ?? `${r.status}`)
-      return body as { ok: boolean; count: number }
+      return body as { ok: boolean; count: number; added: number; existing: number }
     }),
 
   addFeed: (data: { url: string; title: string; htmlUrl?: string | null; group: string; folder?: string | null }) =>
-    fetch('/api/feeds', {
+    apiFetch('/api/feeds', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }).then((r) => json<{ ok: boolean; id: number }>(r)),
 
   updateFeed: (id: number, data: { title?: string; folder?: string | null; group?: string }) =>
-    fetch(`/api/feeds/${id}`, {
+    apiFetch(`/api/feeds/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }).then((r) => json<{ ok: boolean }>(r)),
 
   deleteFeed: (id: number) =>
-    fetch(`/api/feeds/${id}`, { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
+    apiFetch(`/api/feeds/${id}`, { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
 
   dataStats: () =>
-    fetch('/api/data/stats').then((r) =>
+    apiFetch('/api/data/stats').then((r) =>
       json<{ feeds: number; entries: number; unread: number; starred: number; readabilityCached: number; dbSizeBytes: number }>(r)),
 
   dataCleanup: (days: number) =>
-    fetch('/api/data/cleanup', {
+    apiFetch('/api/data/cleanup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ days }),
     }).then((r) => json<{ ok: boolean; deleted: number }>(r)),
 
   dataClearReadability: () =>
-    fetch('/api/data/clear-readability', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    apiFetch('/api/data/clear-readability', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => json<{ ok: boolean; cleared: number }>(r)),
 
   backupTest: () =>
-    fetch('/api/backup/test', { method: 'POST' }).then((r) => jsonOrError<{ ok: boolean; objects: number }>(r)),
+    apiFetch('/api/backup/test', { method: 'POST' }).then((r) => jsonOrError<{ ok: boolean; objects: number }>(r)),
 
   backupRun: () =>
-    fetch('/api/backup/run', { method: 'POST' })
+    apiFetch('/api/backup/run', { method: 'POST' })
       .then((r) => jsonOrError<{ ok: boolean; file: string; bytes: number; opml: string; target: string }>(r)),
 
   backupList: () =>
-    fetch('/api/backup/list').then((r) => jsonOrError<{ key: string; size: number; lastModified: string }[]>(r)),
+    apiFetch('/api/backup/list').then((r) => jsonOrError<{ key: string; size: number; lastModified: string }[]>(r)),
 
   rsshubNamespace: (ns: string) =>
-    fetch(`/api/rsshub/namespace/${ns}`).then(async (r) => {
+    apiFetch(`/api/rsshub/namespace/${ns}`).then(async (r) => {
       const body = await r.json()
       if (!r.ok) throw new Error(body.error ?? `${r.status}`)
       return body

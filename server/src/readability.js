@@ -1,22 +1,8 @@
 // Readability 全文抓取（對應 Folo 的 readability / source_content 機制）
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
-import sanitizeHtml from 'sanitize-html'
 import { getReadabilityContent, setReadabilityContent } from './db.js'
-
-const sanitizeOptions = {
-  allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'figure', 'figcaption', 'video', 'source', 'h1', 'h2']),
-  allowedAttributes: {
-    a: ['href', 'title'],
-    img: ['src', 'alt', 'title', 'width', 'height'],
-    video: ['src', 'controls', 'poster'],
-    source: ['src', 'type'],
-  },
-  allowedSchemes: ['http', 'https', 'mailto'],
-  transformTags: {
-    a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }),
-  },
-}
+import { sanitizeEntryHtml } from './fetcher.js'
 
 export async function fetchReadability(entryId) {
   const row = getReadabilityContent(entryId)
@@ -42,13 +28,15 @@ export async function fetchReadability(entryId) {
   document.head?.prepend(base)
   for (const el of document.querySelectorAll('img[src], a[href]')) {
     const attr = el.tagName === 'IMG' ? 'src' : 'href'
+    // 頁內錨點（註腳等）保持 #fn1，sanitize 時才認得出是頁內連結
+    if (attr === 'href' && el.getAttribute('href').startsWith('#')) continue
     try { el.setAttribute(attr, new URL(el.getAttribute(attr), res.url ?? row.url).href) } catch { /* 保留原值 */ }
   }
 
   const article = new Readability(document, { charThreshold: 100 }).parse()
   if (!article?.content) return { error: '無法從原文抽出正文', status: 422 }
 
-  const content = sanitizeHtml(article.content, sanitizeOptions)
+  const content = sanitizeEntryHtml(article.content, res.url ?? row.url)
   setReadabilityContent(entryId, content)
   return { content }
 }

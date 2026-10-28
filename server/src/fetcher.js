@@ -32,18 +32,75 @@ function resolveUrl(url) {
   return url
 }
 
-const sanitizeOptions = {
-  allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'figure', 'figcaption', 'video', 'source', 'h1', 'h2']),
-  allowedAttributes: {
-    a: ['href', 'title'],
-    img: ['src', 'alt', 'title', 'width', 'height'],
-    video: ['src', 'controls', 'poster'],
-    source: ['src', 'type'],
-  },
-  allowedSchemes: ['http', 'https', 'mailto'],
-  transformTags: {
-    a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }),
-  },
+// 內文的 id／name 一律加前綴，避免跟 app 自己的 id 撞名（註腳 fn1 → entry-fn1），
+// 指向內文的連結（#fn1）同步改寫成 #entry-fn1，由前端攔截點擊、在文章內捲動
+export const ENTRY_ID_PREFIX = 'entry-'
+
+const stripHash = (url) => url.split('#')[0]
+
+/**
+ * 內文 HTML 的 sanitize（RSS 內文與 Readability 全文共用）
+ * pageUrl 是文章網址：寫成絕對網址的同頁錨點（https://blog/post#fn1）也當作頁內連結
+ */
+export function sanitizeEntryHtml(html, pageUrl) {
+  html = html ?? ''
+  // 絕對網址的錨點只有在內文真的有這個 id 時才改成頁內連結，否則照舊開原文
+  const anchorIds = new Set(Array.from(html.matchAll(/\s(?:id|name)\s*=\s*["']?([^"'\s>]+)/gi), (m) => m[1]))
+  const page = pageUrl ? stripHash(pageUrl) : null
+
+  // 回傳頁內連結的 fragment（不含 #），不是頁內連結則回傳 null
+  const inPageFragment = (href) => {
+    if (!href) return null
+    if (href.startsWith('#')) return href.slice(1)
+    if (!page || !href.includes('#')) return null
+    try {
+      const url = new URL(href, page)
+      const fragment = url.hash.slice(1)
+      if (!fragment || stripHash(url.href) !== page) return null
+      let decoded = fragment
+      try { decoded = decodeURIComponent(fragment) } catch { /* 編碼壞掉就照原字串比對 */ }
+      return anchorIds.has(fragment) || anchorIds.has(decoded) ? fragment : null
+    } catch {
+      return null
+    }
+  }
+
+  return sanitizeHtml(html, {
+    allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'figure', 'figcaption', 'video', 'source', 'h1', 'h2']),
+    allowedAttributes: {
+      // id 已加前綴，任何標籤都可以留著當錨點目標
+      '*': ['id'],
+      a: ['href', 'title', 'name', 'target', 'rel'],
+      img: ['src', 'alt', 'title', 'width', 'height'],
+      video: ['src', 'controls', 'poster'],
+      source: ['src', 'type'],
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    transformTags: {
+      '*': (tagName, attribs) => {
+        const next = { ...attribs }
+        if (next.id) next.id = ENTRY_ID_PREFIX + next.id
+        if (tagName === 'a') {
+          if (next.name) {
+            next.name = ENTRY_ID_PREFIX + next.name
+            // 舊式錨點 <a name="fn1"> 沒有 id，補上讓前端用 id 找得到
+            next.id ??= next.name
+          }
+          const fragment = inPageFragment(next.href)
+          if (fragment != null) next.href = fragment ? `#${ENTRY_ID_PREFIX}${fragment}` : '#'
+          if (next.href && fragment == null) {
+            next.target = '_blank'
+            next.rel = 'noopener noreferrer'
+          } else {
+            // 頁內連結與純錨點不開新分頁
+            delete next.target
+            delete next.rel
+          }
+        }
+        return { tagName, attribs: next }
+      },
+    },
+  })
 }
 
 function textOf(html) {
@@ -89,7 +146,7 @@ function collectMedia(item, content) {
 
 function toEntry(feedId, item) {
   const rawContent = item['content:encoded'] ?? item.content ?? item.summary ?? ''
-  const content = sanitizeHtml(rawContent, sanitizeOptions)
+  const content = sanitizeEntryHtml(rawContent, item.link)
   const snippet = textOf(rawContent).slice(0, 240)
   const published = item.isoDate ? Date.parse(item.isoDate) : Date.now()
   const media = collectMedia(item, rawContent)

@@ -101,14 +101,20 @@ export function getReadabilityContent(id) {
   return db.prepare('SELECT readability_content AS content, url FROM entries WHERE id = ?').get(id)
 }
 
+/** 新增或更新 feed，回傳是否為新建（false 代表原本就已訂閱） */
 export function upsertFeed({ url, title, htmlUrl, group, folder }) {
-  // 已存在的 feed 只更新標題/網站連結，保留使用者現有的分組與資料夾
-  // （否則重複訂閱或重新匯入 OPML 會把 feed 默默搬走、資料夾被清空）
+  const existed = !!db.prepare('SELECT 1 FROM feeds WHERE url = ?').get(url)
+  // 已存在的 feed 保留使用者現有的標題、分組與資料夾
+  // （否則重複訂閱或重新匯入 OPML 會蓋掉改過的名稱、把 feed 默默搬走）
+  // 標題只在原本是空的、或只是拿網址充數時才補上；網站連結沒帶就沿用舊值
   db.prepare(`
     INSERT INTO feeds (url, title, html_url, group_name, folder)
     VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(url) DO UPDATE SET title = excluded.title, html_url = excluded.html_url
+    ON CONFLICT(url) DO UPDATE SET
+      title = CASE WHEN trim(feeds.title) = '' OR feeds.title = feeds.url THEN excluded.title ELSE feeds.title END,
+      html_url = coalesce(excluded.html_url, feeds.html_url)
   `).run(url, title, htmlUrl ?? null, group, folder ?? null)
+  return !existed
 }
 
 export function listFeeds() {

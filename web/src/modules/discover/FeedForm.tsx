@@ -1,6 +1,6 @@
 // 對應 Folo modules/discover/FeedForm.tsx：follow 彈窗（載入 / 錯誤 / 表單三態）
 // 結構照原版：FollowSummary + 標題（填充預設）+ 資料夾 + ViewSelectorRadioGroup + 底部按鈕列
-import { cloneElement, useMemo } from 'react'
+import { cloneElement, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn'
 import { views, type ViewName } from '@/constants/views'
 import { CloseIcon } from '@/components/icons'
 import { Modal } from '@/components/ui/modal'
+import { confirmDialog } from '@/components/ui/modal/confirm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LoadingCircle } from '@/components/ui/loading'
@@ -49,11 +50,21 @@ export function FeedFormModal({ feeds, url, defaultView = 'Articles', onClose }:
     ? feeds.find((f) => f.url === feedQuery.data.feedUrl)
     : undefined
 
+  // 表單在 FeedInnerForm 裡，dirty 狀態用 ref 帶上來給關閉前確認讀
+  const isDirtyRef = useRef(false)
+  const onDirtyChange = useCallback((dirty: boolean) => { isDirtyRef.current = dirty }, [])
+
   return (
     <Modal
       wide
       title={existing ? t('feed_form.update_follow') : t('feed_form.add_follow')}
       onClose={onClose}
+      onBeforeClose={() => !isDirtyRef.current || confirmDialog({
+        title: '捨棄變更？',
+        description: '要捨棄尚未儲存的變更嗎？',
+        confirmText: '捨棄',
+        danger: true,
+      })}
     >
       <div className="mx-auto flex min-h-[320px] w-full flex-col">
         {feedQuery.data ? (
@@ -64,6 +75,7 @@ export function FeedFormModal({ feeds, url, defaultView = 'Articles', onClose }:
             existing={existing}
             defaultView={defaultView}
             onClose={onClose}
+            onDirtyChange={onDirtyChange}
           />
         ) : feedQuery.isLoading ? (
           <div className="flex flex-1 items-center justify-center">
@@ -85,13 +97,14 @@ export function FeedFormModal({ feeds, url, defaultView = 'Articles', onClose }:
   )
 }
 
-function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose }: {
+function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose, onDirtyChange }: {
   feed: PreviewData
   sourceUrl: string
   feeds: Feed[]
   existing: Feed | undefined
   defaultView: ViewName
   onClose: () => void
+  onDirtyChange: (dirty: boolean) => void
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -106,6 +119,13 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose 
       title: existing?.title ?? '',
     },
   })
+
+  // isDirty 跟 defaultValues 深比較，改了又改回原值不算變更
+  const { isDirty } = form.formState
+  useEffect(() => {
+    onDirtyChange(isDirty)
+    return () => onDirtyChange(false)
+  }, [isDirty, onDirtyChange])
 
   const categories = useMemo(
     () => [...new Set(feeds.filter((f) => f.folder).map((f) => f.folder!))].sort((a, b) => a.localeCompare(b)),
@@ -150,7 +170,7 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose 
               variant="outline"
               className="shrink-0"
               disabled={titleValue === feed.title}
-              onClick={() => form.setValue('title', feed.title || '')}
+              onClick={() => form.setValue('title', feed.title || '', { shouldDirty: true })}
             >
               {t('feed_form.fill_default')}
             </Button>
@@ -167,8 +187,8 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose 
             id="feed-form-category"
             suggestions={categories.map((c) => ({ name: c, value: c }))}
             value={form.watch('category')}
-            onChange={(v) => form.setValue('category', v)}
-            onSuggestionSelected={(s) => { if (s) form.setValue('category', s.value) }}
+            onChange={(v) => form.setValue('category', v, { shouldDirty: true })}
+            onSuggestionSelected={(s) => { if (s) form.setValue('category', s.value, { shouldDirty: true }) }}
             maxHeight={window.innerHeight < 600 ? 120 : 240}
           />
         </div>

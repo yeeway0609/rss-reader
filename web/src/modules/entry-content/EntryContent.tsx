@@ -138,8 +138,9 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
             copyBtn.className = 'absolute right-2 top-2 z-[1] flex size-7 items-center justify-center rounded-md bg-black/30 text-white/80 opacity-0 backdrop-blur transition-opacity duration-200 group-hover/code:opacity-100 hover:bg-black/50'
             copyBtn.innerHTML = '<span class="icon-[mingcute--copy-line] size-3.5"></span>'
             copyBtn.title = '複製程式碼'
-            copyBtn.addEventListener('click', () => {
-              navigator.clipboard.writeText(text)
+            copyBtn.addEventListener('click', async () => {
+              // 複製失敗（非安全來源、權限被拒）就不要亮打勾
+              try { await navigator.clipboard.writeText(text) } catch { return }
               copyBtn.innerHTML = '<span class="icon-[mingcute--check-line] size-3.5"></span>'
               setTimeout(() => { copyBtn.innerHTML = '<span class="icon-[mingcute--copy-line] size-3.5"></span>' }, 1500)
             })
@@ -267,7 +268,10 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                   },
                 ]}
               >
-                <button className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text">
+                <button
+                  aria-label={t('customizeToolbar.more_actions.title', { ns: 'settings', defaultValue: '更多操作' })}
+                  className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
+                >
                   <span className="icon-[mingcute--more-1-line] size-4" />
                 </button>
               </DropdownMenu>
@@ -284,10 +288,29 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
         <div
           onClick={(e) => {
             // 內文圖片點擊放大（對應 Folo 的 image zoom）
-            const img = (e.target as HTMLElement).closest('img')
-            if (img && contentElRef.current?.contains(img)) {
+            const target = e.target as HTMLElement
+            const contentEl = contentElRef.current
+            const img = target.closest('img')
+            if (img && contentEl?.contains(img)) {
               e.preventDefault()
               setImageZoom(img.src)
+              return
+            }
+            // 文內錨點（後端把 href 改寫成 #entry-<id>）：路由用的是 path，
+            // 不能讓瀏覽器改 hash，自己在內文裡找目標捲過去
+            const anchor = target.closest<HTMLAnchorElement>('a[href^="#"]')
+            if (anchor && contentEl?.contains(anchor)) {
+              e.preventDefault()
+              const raw = anchor.getAttribute('href')!.slice(1)
+              let id = raw
+              try { id = decodeURIComponent(raw) } catch { /* 編碼壞掉就照原字串找 */ }
+              const dest = id ? contentEl.querySelector(`#${CSS.escape(id)}`) : null
+              const scroller = scrollElRef.current
+              if (!dest || !scroller) return
+              // 不用 scrollIntoView：它也會捲動外層 overflow-hidden 的容器，把版面推歪
+              // 跟 TOC 跳轉一樣在上方留 24px（prose-headings:scroll-mt-6）
+              const top = dest.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 24
+              scroller.scrollTo({ top, behavior: 'smooth' })
             }
           }}
         >

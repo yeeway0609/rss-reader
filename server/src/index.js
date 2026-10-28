@@ -11,7 +11,7 @@ import {
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
-import { importOpml, buildOpml } from './opml.js'
+import { importOpml, buildOpml, OpmlError } from './opml.js'
 import { startBackupSchedule, runBackup, s3Config } from './backup.js'
 import { testConnection, listObjects } from './s3.js'
 import { IMG_PROXY_ALLOW, readCachedImage, fetchAndCacheImage, pruneImageCache } from './img-cache.js'
@@ -243,15 +243,17 @@ app.patch('/api/feeds/:id', (req, reply) => {
 /* ---- OPML 匯入（body 直接是 OPML/XML 內容） ---- */
 app.addContentTypeParser(['text/xml', 'application/xml'], { parseAs: 'string' }, (_req, body, done) => done(null, body))
 app.post('/api/import-opml', (req, reply) => {
-  if (typeof req.body !== 'string' || !req.body.includes('<opml')) {
-    return reply.code(400).send({ error: '請以 text/xml 傳送 OPML 內容' })
+  // 空檔案時 body 可能是 undefined，交給 importOpml 回報「沒有內容」；其他型別才是送錯 Content-Type
+  if (req.body != null && typeof req.body !== 'string') {
+    return reply.code(415).send({ error: '請以 text/xml 傳送 OPML 內容' })
   }
   try {
-    const count = importOpml(req.body)
-    refreshFeeds({ staleMinutes: 30 }).catch(() => {})
-    return { ok: true, count }
+    const { added, existing, count } = importOpml(req.body ?? '')
+    if (added) refreshFeeds({ staleMinutes: 30 }).catch(() => {})
+    return { ok: true, added, existing, count }
   } catch (err) {
-    return reply.code(422).send({ error: String(err.message ?? err).slice(0, 200) })
+    if (err instanceof OpmlError) return reply.code(422).send({ error: err.message.slice(0, 200) })
+    return reply.code(500).send({ error: `匯入失敗：${String(err.message ?? err).slice(0, 200)}` })
   }
 })
 

@@ -17,6 +17,8 @@ import { useEntryActions } from '@/modules/command/entry-actions'
 import { toast } from 'sonner'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { confirmDialog } from '@/components/ui/modal/confirm'
+import { Button } from '@/components/ui/button'
+import { LoadingCircle } from '@/components/ui/loading'
 import { SortButton } from './SortButton'
 
 /* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
@@ -102,9 +104,18 @@ interface Props {
   /** 就地改名中的 feed（狀態放 app-layout，文章欄選單與 E 快捷鍵也會觸發） */
   renamingFeedId: number | null
   onRenamingFeedIdChange: React.Dispatch<React.SetStateAction<number | null>>
+  /** 訂閱源還沒抓到第一筆資料 */
+  isFeedsLoading: boolean
+  /** 訂閱源抓取失敗且手上沒有舊資料：這時列表是「未知」而不是「空的」 */
+  feedsLoadError?: FeedsLoadError
 }
 
-export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width, renamingFeedId, onRenamingFeedIdChange }: Props) {
+interface FeedsLoadError {
+  isRetrying: boolean
+  onRetry: () => void
+}
+
+export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width, renamingFeedId, onRenamingFeedIdChange, isFeedsLoading, feedsLoadError }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { settings } = useSettings()
@@ -153,6 +164,19 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     // 文章欄觸發改名時會先切到該 feed 的視圖，這種情況要保留改名狀態
     onRenamingFeedIdChange((id) => (feedsRef.current.find((f) => f.id === id)?.group === selection.view ? id : null))
   }, [selection.view, onRenamingFeedIdChange])
+
+  /* 取消跟隨／刪除後把已不存在的 id 剔掉，否則之後拖放批次更新會打到不存在的 feed 而失敗 */
+  useEffect(() => {
+    const ids = new Set(feeds.map((f) => f.id))
+    setSelectedFeedIds((prev) => (prev.every((id) => ids.has(id)) ? prev : prev.filter((id) => ids.has(id))))
+  }, [feeds])
+
+  /* 從 ⌘K、文章欄或鍵盤開了多選以外的 feed，多選就不再適用，留著會讓舊的列一直高亮
+   * （對應 Folo 2c4b1cdb4；點列本身已會 clearSelection） */
+  useEffect(() => {
+    setSelectedFeedIds((prev) =>
+      prev.length && !(selection.feedId != null && prev.includes(selection.feedId)) ? [] : prev)
+  }, [selection.feedId])
 
   /* 右鍵選單開啟時保持該列高亮（對應 Folo FeedItem.tsx:229-233 的 isContextMenuOpen）：
    * lite 的 ContextMenu 封裝沒暴露 onOpenChange，改用列上的 contextmenu 事件記錄最近被右鍵的列，
@@ -391,11 +415,15 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
             const isActive = selection.view === v.view
             const unread = unreadByView.get(v.view) ?? 0
             const isDropOver = dropTarget === `tab-${v.view}`
+            const label = t(v.i18nKey, { ns: 'common', defaultValue: v.label })
             return (
               <button
                 key={v.view}
+                type="button"
                 aria-pressed={isActive}
-                title={t(v.i18nKey, { ns: 'common', defaultValue: v.label })}
+                // 按鈕內的文字只有未讀數，不掛 aria-label 報讀器會把它唸成「3」
+                aria-label={label}
+                title={label}
                 onClick={() => onSelect({ view: v.view })}
                 onDragOver={(e) => {
                   if (!draggingIdsRef.current.length) return
@@ -462,6 +490,8 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
                   onSelect={onSelect}
                   buildFeedMenu={buildFeedMenu}
                   buildFolderMenu={buildFolderMenu}
+                  isFeedsLoading={isFeedsLoading}
+                  feedsLoadError={feedsLoadError}
                 />
               </ScrollArea>
             </section>
@@ -532,6 +562,9 @@ function HeaderIconButton({ title, onClick, children }: { title: string; onClick
   return (
     <Tooltip label={title}>
       <button
+        type="button"
+        // 只有圖示，tooltip 的文字報讀器讀不到，名稱得另外掛上
+        aria-label={title}
         onClick={onClick}
         className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover"
       >
@@ -566,12 +599,14 @@ function domainOf(feed: Feed): string | null {
   }
 }
 
-function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFolderMenu }: {
+function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFolderMenu, isFeedsLoading, feedsLoadError }: {
   feeds: Feed[]
   selection: Selection
   onSelect: (sel: Selection) => void
   buildFeedMenu: (feed: Feed) => MenuItem[]
   buildFolderMenu: (folderName: string, folderFeeds: Feed[]) => MenuItem[]
+  isFeedsLoading: boolean
+  feedsLoadError?: FeedsLoadError
 }) {
   const { settings } = useSettings()
   const { folders, noFolder } = useMemo(() => {
@@ -615,6 +650,9 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
   }, [feeds, settings.autoGroup, settings.sidebarSort])
 
   if (feeds.length === 0) {
+    // 載入中或抓取失敗時還不知道有沒有訂閱源，不能顯示空狀態（對應 Folo d56fd521f）
+    if (isFeedsLoading) return <LoadingCircle size="small" className="py-8 text-text-tertiary" />
+    if (feedsLoadError) return <SubscriptionLoadError {...feedsLoadError} />
     return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">這個視圖還沒有訂閱源</div>
   }
 
@@ -641,6 +679,20 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
   )
 }
 
+/* 對應 Folo EmptyFeedList.tsx 的 SubscriptionLoadError */
+function SubscriptionLoadError({ isRetrying, onRetry }: FeedsLoadError) {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" className="mt-12 flex flex-col items-center gap-3 px-2.5 text-text-secondary">
+      <WarningIcon className="size-7 text-red-500" />
+      <span className="text-balance text-center text-sm">{t('sidebar.load_failed')}</span>
+      <Button variant="outline" isLoading={isRetrying} onClick={onRetry}>
+        {t('retry', { ns: 'common' })}
+      </Button>
+    </div>
+  )
+}
+
 /* 對應 FeedCategory.tsx */
 function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, buildFolderMenu }: {
   folderName: string
@@ -661,6 +713,27 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
   useEffect(() => {
     if (containsRenamingFeed) setOpen(true)
   }, [containsRenamingFeed])
+
+  /* 從 ⌘K、文章欄或深層連結開到這個資料夾裡的 feed：展開資料夾並把該列捲進可視範圍（對應 Folo 2a20f99e3）。
+   * 只在選中的 feed「換了」才做，使用者之後自己收合就不再硬撐開 */
+  const itemsRef = useRef<HTMLDivElement>(null)
+  const lastFeedIdRef = useRef<number | undefined>(undefined)
+  const pendingScrollRef = useRef(false)
+  const scrollToSelectedFeed = useCallback(() => {
+    if (!pendingScrollRef.current) return
+    pendingScrollRef.current = false
+    itemsRef.current?.querySelector(`[data-feed-id="${selection.feedId}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [selection.feedId])
+  const containsSelectedFeed = feeds.some((f) => f.id === selection.feedId)
+  useEffect(() => {
+    if (selection.feedId === lastFeedIdRef.current) return
+    lastFeedIdRef.current = selection.feedId
+    if (!containsSelectedFeed) return
+    pendingScrollRef.current = true
+    // 已展開就直接捲；收合中的話列還沒掛上，等展開動畫跑完（onAnimationComplete）再捲，高度還在長時位置不準
+    if (open) scrollToSelectedFeed()
+    else setOpen(true)
+  }, [selection.feedId, containsSelectedFeed, open, scrollToSelectedFeed])
 
   return (
     <div>
@@ -703,6 +776,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
             <button
               type="button"
               tabIndex={-1}
+              aria-label="取消重新命名"
               onClick={(e) => { e.stopPropagation(); dnd.setRenamingFolder(null) }}
               className="-ml-1 mr-1 flex size-5 shrink-0 items-center justify-center rounded-lg hover:bg-item-hover"
             >
@@ -714,6 +788,9 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
               type="button"
               data-state={open ? 'open' : 'close'}
               tabIndex={-1}
+              // 狀態交給 aria-expanded，名稱固定不跟著切換
+              aria-label="展開資料夾"
+              aria-expanded={open}
               onClick={(e) => { e.stopPropagation(); setOpen((v) => !v) }}
               className="flex h-8 items-center"
             >
@@ -741,10 +818,12 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
+            ref={itemsRef}
             className="space-y-px overflow-hidden"
             initial={{ height: 0, opacity: 0.01 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0.01 }}
+            onAnimationComplete={scrollToSelectedFeed}
           >
             {feeds.map((feed) => (
               <FeedItem key={feed.id} feed={feed} selection={selection} onSelect={onSelect}
@@ -870,6 +949,7 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
             <button
               type="button"
               tabIndex={-1}
+              aria-label="取消重新命名"
               onClick={(e) => { e.stopPropagation(); dnd.setRenamingFeedId(null) }}
               className="-ml-0.5 mr-1.5 flex size-5 shrink-0 items-center justify-center rounded-lg hover:bg-item-hover"
             >

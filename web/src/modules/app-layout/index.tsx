@@ -238,6 +238,11 @@ export default function App() {
         width={FEED_COL_WIDTH}
         renamingFeedId={renamingFeedId}
         onRenamingFeedIdChange={setRenamingFeedId}
+        isFeedsLoading={feedsQuery.isPending}
+        // 已有資料時背景重抓失敗就沿用舊資料，只有完全沒資料才算載入失敗
+        feedsLoadError={feedsQuery.isError && !feedsQuery.data
+          ? { isRetrying: feedsQuery.isFetching, onRetry: () => void feedsQuery.refetch() }
+          : undefined}
       />
 
       <main className="flex min-w-0 flex-1 bg-background">

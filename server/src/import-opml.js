@@ -7,5 +7,5 @@ if (!file) {
   process.exit(1)
 }
 
-const count = importOpml(readFileSync(file, 'utf8'))
-console.log(`匯入完成：${count} 個訂閱源`)
+const { added, existing } = importOpml(readFileSync(file, 'utf8'))
+console.log(`匯入完成：新增 ${added} 個訂閱源，${existing} 個原本就已訂閱`)

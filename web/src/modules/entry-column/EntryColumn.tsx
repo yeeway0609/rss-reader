@@ -1,5 +1,5 @@
 // 對應 Folo modules/entry-column/index.tsx + list.tsx + layouts/EntryListHeader.tsx
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import clsx from 'clsx'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
@@ -15,6 +15,7 @@ import {
 import { ContextMenu } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Button } from '@/components/ui/button'
 import { IconSwap } from '@/components/ui/icon-swap'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -50,6 +51,17 @@ function createReadBatcher(onFlush: () => void) {
         }, 500)
       }
     },
+  }
+}
+
+/* 瀏覽器連線狀態。不用 TanStack 的 onlineManager：它開頁時一律當作在線，
+ * 離線狀態下開頁、之後恢復連線，它不會發出變化 */
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener('online', onChange)
+  window.addEventListener('offline', onChange)
+  return () => {
+    window.removeEventListener('online', onChange)
+    window.removeEventListener('offline', onChange)
   }
 }
 
@@ -100,6 +112,20 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
+
+  /* 上面關掉了 refetchOnReconnect，首次載入失敗後就算恢復連線也不會自己重抓。
+   * 只補「完全沒資料」的情況；暫停中（fetchStatus paused）的請求 TanStack 會自己續跑 */
+  const isOnline = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
+  const entriesQueryRef = useRef(entriesQuery)
+  entriesQueryRef.current = entriesQuery
+  useEffect(() => {
+    const onOnline = () => {
+      const q = entriesQueryRef.current
+      if (q.isError && !q.data) q.refetch()
+    }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [])
 
   /* 新文章輪詢：只抓第一頁，把「比目前最新一筆更新」的項目補進 page 0 的最前面。
    * Folo 是靠 feedUnreadDirty 判斷該不該重抓整個 query；lite 沒有那套 dirty 追蹤，
@@ -258,6 +284,23 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     return () => el.removeEventListener('scroll', onScroll)
   }, [view.gridMode, entriesQuery, scrollEl])
 
+  /* 滾動即標已讀的收尾：列表／瀑布牆都是「捲出視野頂端」才標，但尾端沒有留白，
+   * 最後一屏永遠捲不出去。沒有下一頁時捲到底，就把剩下的未讀一起標掉 */
+  const scrollMarkRead = settings.scrollMarkUnread[selection.view]
+  const hasNextPage = entriesQuery.hasNextPage
+  useEffect(() => {
+    if (!scrollMarkRead || hasNextPage) return
+    const el = scrollRef.current
+    if (!el) return
+    const onScroll = () => {
+      // 留 2px 容差：縮放比例下 scrollTop 可能是小數，永遠差一點點碰不到底
+      if (el.scrollTop + el.clientHeight < el.scrollHeight - 2) return
+      markScrolledPast(entries.filter((e) => !e.read).map((e) => e.id))
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [scrollMarkRead, hasNextPage, entries, markScrolledPast, scrollEl])
+
   /* 「N 篇新內容」提示（對應 Folo 的 new entries pill）：使用者捲在下方時有新文章抵達 */
   const [newCount, setNewCount] = useState(0)
   const newestIdRef = useRef<number | null>(null)
@@ -375,7 +418,28 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
         /* 全部已讀（照 Folo list.tsx 的 zero unread 畫面：celebrate icon + entry_list.zero_unread）。
          * 只看伺服器回傳是否為空：這次才讀完的項目還留在列表上，不能一讀完就整片換成空狀態 */
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-text-tertiary">
-          {unreadOnly ? (
+          {/* 載入失敗 / 離線時 isLoading 已是 false、列表也是空的，不先攔下來會誤顯示成「全部已讀」。
+              離線開頁時 TanStack 不知道離線，請求照發、失敗成 error，所以 error 也要看瀏覽器連線狀態 */}
+          {entriesQuery.fetchStatus === 'paused' || (entriesQuery.isError && !isOnline) ? (
+            <>
+              <span className="icon-[mingcute--wifi-off-line] -mt-11 text-3xl" />
+              <span className="text-base">{t('entry_list.offline')}</span>
+            </>
+          ) : entriesQuery.isError ? (
+            <>
+              <span className="icon-[mingcute--warning-line] -mt-11 text-3xl text-red-500" />
+              <span className="text-base">{t('entry_list.load_failed')}</span>
+              <span className="text-xs">{entriesQuery.error.message}</span>
+              <Button
+                variant="outline"
+                className="mt-2"
+                isLoading={entriesQuery.isFetching}
+                onClick={() => entriesQuery.refetch()}
+              >
+                {t('retry', { ns: 'common' })}
+              </Button>
+            </>
+          ) : unreadOnly ? (
             <>
               <span className="icon-[mingcute--celebrate-line] -mt-11 text-3xl" />
               <span className="text-base">{t('entry_list.zero_unread')}</span>

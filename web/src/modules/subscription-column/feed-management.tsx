@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api, type Feed } from '@/api'
 import { Modal } from '@/components/ui/modal'
+import { confirmDialog } from '@/components/ui/modal/confirm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -26,6 +27,8 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
     resolver: zodResolver(moveSchema),
     defaultValues: { value: feed.folder ?? '' },
   })
+  // render 時讀取才會訂閱 isDirty，關閉前確認要用
+  const { isDirty } = form.formState
   const folders = useMemo(
     () => [...new Set(feeds.filter((f) => f.group === feed.group && f.folder).map((f) => f.folder!))],
     [feeds, feed.group],
@@ -42,7 +45,16 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
   })
 
   return (
-    <Modal title={t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' })} onClose={onClose}>
+    <Modal
+      title={t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' })}
+      onClose={onClose}
+      onBeforeClose={() => !isDirty || confirmDialog({
+        title: '捨棄變更？',
+        description: '要捨棄尚未儲存的變更嗎？',
+        confirmText: '捨棄',
+        danger: true,
+      })}
+    >
       <form className="space-y-3" onSubmit={form.handleSubmit(({ value }) => save.mutate(value))}>
         <Input
           autoFocus

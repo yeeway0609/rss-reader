@@ -55,9 +55,14 @@ export function useEntryActions() {
     })
   }, [queryClient])
 
-  const copy = useCallback((text: string, which: string) => {
-    navigator.clipboard.writeText(text)
-    toast.success(t('entry_actions.copied_notify', { which, defaultValue: `${which}已複製到剪貼簿` }))
+  const copy = useCallback(async (text: string, which: string) => {
+    // writeText 會因權限或頁面沒有焦點而失敗，要等結果才知道該報成功還是失敗
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success(t('entry_actions.copied_notify', { which, defaultValue: `${which}已複製到剪貼簿` }))
+    } catch {
+      toast.error(`${which}複製失敗`)
+    }
   }, [t])
 
   const findFeed = useCallback(

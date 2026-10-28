@@ -21,15 +21,31 @@ interface SocialMeta {
   profileUrl: string
   avatarUrl: string
 }
+/* x.com 第一層路徑裡是站內功能、不是帳號的保留字（照 Folo lib/parsers.ts） */
+const X_RESERVED_PATHS = new Set([
+  'explore', 'hashtag', 'home', 'i', 'intent', 'messages', 'notifications', 'search', 'settings', 'share',
+])
+
+function parseXHandle(source: string): string | null {
+  let url: URL
+  try { url = new URL(source) } catch { return null }
+  // 比對整個 hostname：只在網址裡找「x.com/」的話 netflix.com/foo 也會中
+  if (!/(?:^|\.)(?:x|twitter)\.com$/i.test(url.hostname)) return null
+  // x.com/<handle> 與 x.com/<handle>/status/<id> 都是第一段為帳號
+  const handle = url.pathname.split('/').find(Boolean)
+  if (!handle || X_RESERVED_PATHS.has(handle.toLowerCase()) || !/^\w{1,15}$/.test(handle)) return null
+  return handle
+}
+
 function getSocialMeta(entry: EntrySummary): SocialMeta | null {
   const source = entry.feedHtmlUrl ?? ''
-  const x = /(?:twitter\.com|x\.com)\/([A-Za-z0-9_]+)/.exec(source)
-  if (x) {
+  const handle = parseXHandle(source)
+  if (handle) {
     return {
       platform: 'x',
-      handle: x[1],
-      profileUrl: `https://x.com/${x[1]}`,
-      avatarUrl: `https://unavatar.io/twitter/${x[1]}?fallback=false`,
+      handle,
+      profileUrl: `https://x.com/${handle}`,
+      avatarUrl: `https://unavatar.io/twitter/${handle}?fallback=false`,
     }
   }
   // Threads 帳號名與 Instagram 相同，頭貼走 unavatar 的 instagram 來源

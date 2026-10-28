@@ -394,7 +394,11 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
   const [values, setValues] = useState<Record<string, string>>(defaults)
   const [copied, setCopied] = useState(false)
   const builtUrl = useMemo(() => buildRouteUrl(namespace, route, values), [namespace, route, values])
-  const valid = params.every((p) => p.optional || (values[p.key] ?? '').trim())
+  const isMissing = (p: (typeof params)[number]) => !p.optional && !(values[p.key] ?? '').trim()
+  const valid = !params.some(isMissing)
+  // 必填提示等使用者動過該欄位或按過預覽才出現，不在剛打開時就整排標紅
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [triedPreview, setTriedPreview] = useState(false)
   // 對應 Folo 的 setClickOutSideToDismiss(!form.formState.isDirty)
   const isDirty = useMemo(
     () => params.some((p) => (values[p.key] ?? '') !== (defaults[p.key] ?? '')),
@@ -411,7 +415,11 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
     <Modal title={`${nsName} - ${route.name}`} onClose={onClose} clickOutsideToDismiss={!isDirty}>
       <form
         className="space-y-5"
-        onSubmit={(e) => { e.preventDefault(); if (valid) onPreview(builtUrl) }}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (valid) onPreview(builtUrl)
+          else setTriedPreview(true)
+        }}
       >
         {/* 預覽 URL 置頂 + hover 複製鈕（對應 Folo DiscoverFeedForm 的 PreviewUrl） */}
         <div className="group relative">
@@ -433,36 +441,50 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
         {params.length === 0 && (
           <p className="text-sm text-text-tertiary">這條路由不需要參數，直接預覽即可。</p>
         )}
-        {params.map((p, i) => (
-          <div key={p.key} className="flex flex-col space-y-2">
-            <label className="pl-3 text-[13px] font-bold capitalize text-text">
-              {p.key}
-              {!p.optional && <sup className="ml-1 align-sub text-red-500">*</sup>}
-            </label>
-            {p.options?.length ? (
-              /* 自家 Select 對齊 Folo DiscoverFeedForm（Radix Select 不接受空字串 value，用 sentinel 表示預設） */
-              <Select
-                value={(values[p.key] ?? p.defaultValue) || '__default__'}
-                options={[
-                  ...(p.optional ? [{ value: '__default__', label: '（預設）' }] : []),
-                  ...p.options.map((o) => ({ value: o.value, label: o.label })),
-                ]}
-                onChange={(v) => setValues((s) => ({ ...s, [p.key]: v === '__default__' ? '' : v }))}
-              />
-            ) : (
-              <Input
-                value={values[p.key] ?? ''}
-                onChange={(e) => setValues((v) => ({ ...v, [p.key]: e.target.value }))}
-                placeholder={p.placeholder ? `e.g. ${p.placeholder}` : undefined}
-                autoFocus={i === 0}
-              />
-            )}
-            {p.description && (
-              <p className="w-full break-all pl-3 text-xs text-text-secondary">{p.description}</p>
-            )}
-          </div>
-        ))}
-        <Button type="submit" disabled={!valid} className="w-full">
+        {params.map((p, i) => {
+          const showRequired = isMissing(p) && (triedPreview || touched[p.key])
+          return (
+            <div key={p.key} className="flex flex-col space-y-2">
+              <label htmlFor={`route-param-${p.key}`} className="pl-3 text-[13px] font-bold capitalize text-text">
+                {p.key}
+                {!p.optional && <sup className="ml-1 align-sub text-red-500">*</sup>}
+              </label>
+              {p.options?.length ? (
+                /* 自家 Select 對齊 Folo DiscoverFeedForm（Radix Select 不接受空字串 value，用 sentinel 表示預設） */
+                <Select
+                  value={(values[p.key] ?? p.defaultValue) || '__default__'}
+                  options={[
+                    ...(p.optional ? [{ value: '__default__', label: '（預設）' }] : []),
+                    ...p.options.map((o) => ({ value: o.value, label: o.label })),
+                  ]}
+                  onChange={(v) => {
+                    setValues((s) => ({ ...s, [p.key]: v === '__default__' ? '' : v }))
+                    setTouched((s) => ({ ...s, [p.key]: true }))
+                  }}
+                />
+              ) : (
+                <Input
+                  id={`route-param-${p.key}`}
+                  value={values[p.key] ?? ''}
+                  onChange={(e) => setValues((v) => ({ ...v, [p.key]: e.target.value }))}
+                  onBlur={() => setTouched((s) => ({ ...s, [p.key]: true }))}
+                  placeholder={p.placeholder ? `e.g. ${p.placeholder}` : undefined}
+                  autoFocus={i === 0}
+                  aria-invalid={showRequired || undefined}
+                  aria-describedby={showRequired ? `route-param-${p.key}-error` : undefined}
+                />
+              )}
+              {showRequired && (
+                <p id={`route-param-${p.key}-error`} className="pl-3 text-xs text-red-500">必填</p>
+              )}
+              {p.description && (
+                <p className="w-full break-all pl-3 text-xs text-text-secondary">{p.description}</p>
+              )}
+            </div>
+          )
+        })}
+        {/* 不 disable：按下去才能告訴使用者還缺哪個參數 */}
+        <Button type="submit" className="w-full">
           預覽
         </Button>
       </form>
@@ -508,7 +530,11 @@ function ImportOpmlModal({ onClose }: { onClose: () => void }) {
           />
         </label>
         {importMutation.isSuccess && (
-          <p className="text-sm text-green-600">匯入完成：{importMutation.data.count} 個訂閱源，正在背景抓取內容。</p>
+          <p className="text-sm text-green-600">
+            匯入完成：新增 {importMutation.data.added} 個訂閱源
+            {importMutation.data.existing > 0 && `，${importMutation.data.existing} 個原本就已訂閱`}
+            {importMutation.data.added > 0 ? '，正在背景抓取內容。' : '。'}
+          </p>
         )}
         {importMutation.isError && (
           <p className="text-sm text-red-500">{(importMutation.error as Error).message}</p>
