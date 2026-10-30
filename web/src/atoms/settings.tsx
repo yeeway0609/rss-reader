@@ -6,6 +6,8 @@ import type { ViewName } from '@/constants/views'
 export interface Settings {
   // 閱讀行為（對應 Folo general）
   unreadOnly: boolean
+  /** 列表從舊文章排到新文章（每視圖獨立，列表 header 的排序鈕切換） */
+  oldestFirst: Record<ViewName, boolean>
   /** 標為已讀行為：每視圖獨立設定（Folo 是全域的，這是本專案的強化） */
   scrollMarkUnread: Record<ViewName, boolean>
   hoverMarkUnread: Record<ViewName, boolean>
@@ -68,6 +70,7 @@ export const defaultS3Settings: S3Settings = {
 export const defaultSettings: Settings = {
   s3: defaultS3Settings,
   unreadOnly: false,
+  oldestFirst: { Articles: false, SocialMedia: false, Pictures: false },
   scrollMarkUnread: { Articles: true, SocialMedia: true, Pictures: true },
   hoverMarkUnread: { Articles: false, SocialMedia: false, Pictures: false },
   renderMarkUnread: { Articles: false, SocialMedia: false, Pictures: false },
@@ -180,6 +183,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     // 後端回的 s3 缺欄位（舊設定、或 secret 被遮蔽）時補回預設值，避免 undefined 灌進 input
     s3: { ...defaultS3Settings, ...(raw.s3 ?? {}) },
     toolbarMain,
+    oldestFirst: normalizePerView(raw.oldestFirst, defaultSettings.oldestFirst),
     scrollMarkUnread: normalizePerView(raw.scrollMarkUnread as never, defaultSettings.scrollMarkUnread),
     hoverMarkUnread: normalizePerView(raw.hoverMarkUnread as never, defaultSettings.hoverMarkUnread),
     renderMarkUnread: normalizePerView(raw.renderMarkUnread as never, defaultSettings.renderMarkUnread),

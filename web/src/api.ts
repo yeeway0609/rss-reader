@@ -115,14 +115,17 @@ const normalizeEntry = <T extends { media: unknown; image: string | null; feedIm
   feedImage: proxyImage(e.feedImage),
 })
 
+/** 列表分頁 cursor：新到舊往前翻用 before，舊到新往後翻用 after */
+export type EntryCursor = { before: number; beforeId: number } | { after: number; afterId: number }
+
 export const api = {
   feeds: () => apiFetch('/api/feeds').then((r) => json<Feed[]>(r))
     .then((list) => list.map((f) => ({ ...f, image: proxyImage(f.image) }))),
 
   entries: (
     sel: Selection,
-    opts: { unreadOnly: boolean; withContent?: boolean; limit?: number },
-    cursor?: { before: number; beforeId: number },
+    opts: { unreadOnly: boolean; oldestFirst?: boolean; withContent?: boolean; limit?: number },
+    cursor?: EntryCursor,
   ) => {
     const params = new URLSearchParams()
     if (sel.feedId) params.set('feedId', String(sel.feedId))
@@ -131,11 +134,15 @@ export const api = {
     else params.set('group', sel.view)
     if (sel.starred) params.set('starred', '1')
     if (opts.unreadOnly) params.set('unread', '1')
+    if (opts.oldestFirst) params.set('order', 'asc')
     if (opts.withContent) params.set('withContent', '1')
     if (opts.limit) params.set('limit', String(opts.limit))
-    if (cursor) {
+    if (cursor && 'before' in cursor) {
       params.set('before', String(cursor.before))
       params.set('beforeId', String(cursor.beforeId))
+    } else if (cursor) {
+      params.set('after', String(cursor.after))
+      params.set('afterId', String(cursor.afterId))
     }
     return apiFetch(`/api/entries?${params}`)
       .then((r) => json<(EntrySummary & { media: unknown })[]>(r))

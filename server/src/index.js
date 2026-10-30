@@ -34,6 +34,9 @@ app.get('/api/entries', (req) => {
     starred: q.starred === '1',
     before: q.before ? Number(q.before) : undefined,
     beforeId: q.beforeId ? Number(q.beforeId) : undefined,
+    after: q.after ? Number(q.after) : undefined,
+    afterId: q.afterId ? Number(q.afterId) : undefined,
+    asc: q.order === 'asc',
     limit: Math.min(Number(q.limit) || 60, 200),
     withContent: q.withContent === '1',
   })

@@ -150,7 +150,7 @@ export function insertEntry(e) {
   return result
 }
 
-export function queryEntries({ group, folder, feedId, feedIds, unread, starred, before, beforeId, limit, withContent }) {
+export function queryEntries({ group, folder, feedId, feedIds, unread, starred, before, beforeId, after, afterId, asc, limit, withContent }) {
   const where = []
   const params = []
   if (feedId) { where.push('e.feed_id = ?'); params.push(feedId) }
@@ -167,6 +167,11 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
     where.push('(e.published_at < ? OR (e.published_at = ? AND e.id < ?))')
     params.push(before, before, beforeId)
   }
+  // 舊到新排序的分頁 cursor：取比上一頁最後一筆更新的
+  if (after && afterId) {
+    where.push('(e.published_at > ? OR (e.published_at = ? AND e.id > ?))')
+    params.push(after, after, afterId)
+  }
   const sql = `
     SELECT e.id, e.feed_id AS feedId, e.title, e.url, e.author, e.snippet, e.image, e.media,
            ${withContent ? 'e.content,' : ''}
@@ -174,7 +179,7 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
            f.image AS feedImage
     FROM entries e JOIN feeds f ON f.id = e.feed_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    ORDER BY e.published_at DESC, e.id DESC
+    ORDER BY ${asc ? 'e.published_at ASC, e.id ASC' : 'e.published_at DESC, e.id DESC'}
     LIMIT ?
   `
   params.push(limit)

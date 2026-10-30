@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import clsx from 'clsx'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
-import { api, type EntrySummary, type Feed, type Selection } from '@/api'
+import { api, type EntryCursor, type EntrySummary, type Feed, type Selection } from '@/api'
 import { getView, readableContentMaxWidth } from '@/constants/views'
 import { nav } from '@/lib/nav'
 import { isManuallyUnread, markEntriesRead, patchEntriesCache, setEntryState } from '@/lib/entry-state'
@@ -87,24 +87,27 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     setScrollEl(el)
   }, [])
   const unreadOnly = settings.unreadOnly
+  const oldestFirst = settings.oldestFirst[selection.view]
 
   const entriesQueryKey = useMemo(
-    () => ['entries', selection, unreadOnly] as const,
-    [selection, unreadOnly],
+    () => ['entries', selection, unreadOnly, oldestFirst] as const,
+    [selection, unreadOnly, oldestFirst],
   )
   const entriesFetchOpts = useMemo(
-    () => ({ unreadOnly, withContent: selection.view === 'SocialMedia', limit: PAGE_SIZE }),
-    [unreadOnly, selection.view],
+    () => ({ unreadOnly, oldestFirst, withContent: selection.view === 'SocialMedia', limit: PAGE_SIZE }),
+    [unreadOnly, oldestFirst, selection.view],
   )
 
   const entriesQuery = useInfiniteQuery({
     queryKey: entriesQueryKey,
     queryFn: ({ pageParam }) => api.entries(selection, entriesFetchOpts, pageParam),
-    initialPageParam: undefined as { before: number; beforeId: number } | undefined,
-    getNextPageParam: (lastPage) => {
+    initialPageParam: undefined as EntryCursor | undefined,
+    getNextPageParam: (lastPage): EntryCursor | undefined => {
       if (lastPage.length < PAGE_SIZE) return undefined
       const last = lastPage[lastPage.length - 1]
-      return { before: last.publishedAt, beforeId: last.id }
+      return oldestFirst
+        ? { after: last.publishedAt, afterId: last.id }
+        : { before: last.publishedAt, beforeId: last.id }
     },
     // 照 Folo store/entry/hooks.ts:128-131：列表不自動整份重抓。
     // infinite query 的重抓會把已累積的每一頁都重打一次，捲得越深越貴，
@@ -135,6 +138,30 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     const timer = setInterval(async () => {
       if (document.visibilityState !== 'visible') return
       const cached = queryClient.getQueryData<{ pages: EntrySummary[][]; pageParams: unknown[] }>(entriesQueryKey)
+      if (oldestFirst) {
+        /* 舊到新：新文章排在最尾端。還有下一頁時捲到底自然會抓到；
+         * 已經到底（最後一頁不滿）才主動從最後一筆往後補，接在最後一頁後面 */
+        const lastPage = cached?.pages.at(-1)
+        const tail = lastPage?.at(-1)
+        if (!tail || lastPage!.length >= PAGE_SIZE) return
+        let fresh: EntrySummary[]
+        try {
+          fresh = await api.entries(selection, entriesFetchOpts, { after: tail.publishedAt, afterId: tail.id })
+        } catch {
+          return
+        }
+        if (!fresh.length) return
+        queryClient.setQueryData<{ pages: EntrySummary[][]; pageParams: unknown[] }>(
+          entriesQueryKey,
+          (data) => {
+            if (!data) return data
+            // 等待回應期間列表可能已經變了（例如捲到底又抓了一頁），尾端不同就放棄這輪
+            if (data.pages.at(-1)?.at(-1)?.id !== tail.id) return data
+            return { ...data, pages: [...data.pages.slice(0, -1), [...data.pages.at(-1)!, ...fresh]] }
+          },
+        )
+        return
+      }
       const head = cached?.pages[0]?.[0]
       if (!head) return
       let firstPage: EntrySummary[]
@@ -153,7 +180,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
       )
     }, 120_000)
     return () => clearInterval(timer)
-  }, [queryClient, entriesQueryKey, entriesFetchOpts, selection])
+  }, [queryClient, entriesQueryKey, entriesFetchOpts, selection, oldestFirst])
 
   /* 這次掛載的列表是不是剛從骨架屏換過來（決定進場用 skeleton reveal 還是一般淡入） */
   const revealFromSkeletonRef = useRef(false)
@@ -207,7 +234,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
   })
 
   /* 捲動位置記憶：切換視圖/訂閱源後回來還原位置 */
-  const scrollKey = JSON.stringify([selection, unreadOnly])
+  const scrollKey = JSON.stringify([selection, unreadOnly, oldestFirst])
   useLayoutEffect(() => {
     if (entriesQuery.isLoading) return
     const el = scrollRef.current
@@ -365,6 +392,18 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             )}
             <HeaderButton title={t('entry_list_header.refresh')} onClick={() => refreshMutation.mutate()}>
               <RefreshIcon className={clsx('size-4', refreshMutation.isPending && 'animate-spin')} />
+            </HeaderButton>
+            <HeaderButton
+              title={oldestFirst
+                ? t('entry_list_header.sort_oldest_first')
+                : t('entry_list_header.sort_newest_first')}
+              onClick={() => set('oldestFirst', { ...settings.oldestFirst, [selection.view]: !oldestFirst })}
+            >
+              <IconSwap
+                swapped={oldestFirst}
+                from={<span className="icon-[mingcute--sort-descending-line] size-4" />}
+                to={<span className="icon-[mingcute--sort-ascending-line] size-4" />}
+              />
             </HeaderButton>
             <HeaderButton
               title={unreadOnly ? t('entry_list_header.show_all') : t('entry_list_header.show_unread_only')}
