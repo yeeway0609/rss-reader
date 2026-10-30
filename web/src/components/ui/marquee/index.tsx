@@ -2,7 +2,11 @@
 import type { PropsWithChildren } from 'react'
 import { useCallback, useRef, useState } from 'react'
 import type { MarqueeProps } from 'react-fast-marquee'
-import Marquee from 'react-fast-marquee'
+import MarqueeImport from 'react-fast-marquee'
+
+// react-fast-marquee 只有 CJS 版本。web 是 "type": "module"，Vite 8（Rolldown）照 Node 的規則
+// 處理 CJS 的 default import，拿到的是整個 module.exports（{ default: Marquee }）而不是元件
+const Marquee = (MarqueeImport as unknown as { default?: typeof MarqueeImport }).default ?? MarqueeImport
 
 export const TitleMarquee = ({
   children,
