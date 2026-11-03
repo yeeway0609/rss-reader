@@ -8,19 +8,15 @@ import { api, type EntrySummary, type Feed } from '@/api'
 import { nav } from '@/lib/nav'
 import { markEntriesRead, setEntryState } from '@/lib/entry-state'
 import { MenuItem } from '@/components/ui/context-menu'
-import { confirmDialog } from '@/components/ui/modal/confirm'
 
 export interface EntryActionsCtx {
   feeds: Feed[]
-  /** 在 sidebar 就地重新命名 feed */
-  renameFeed: (feed: Feed) => void
   openMoveFeed: (feed: Feed) => void
   openGallery: (entry: EntrySummary, index?: number) => void
 }
 
 export const EntryActionsContext = createContext<EntryActionsCtx>({
   feeds: [],
-  renameFeed: () => {},
   openMoveFeed: () => {},
   openGallery: () => {},
 })
@@ -64,11 +60,6 @@ export function useEntryActions() {
       toast.error(`${which}複製失敗`)
     }
   }, [t])
-
-  const findFeed = useCallback(
-    (entry: EntrySummary) => ctx.feeds.find((f) => f.id === entry.feedId),
-    [ctx.feeds],
-  )
 
   const which = t('words.browser', { ns: 'common', defaultValue: '瀏覽器' })
 
@@ -143,59 +134,6 @@ export function useEntryActions() {
       available: (entry) => !!entry.url,
       run: (entry) => { if (entry.url) copy(entry.url, '連結') },
     },
-    {
-      id: 'copyTitle',
-      label: t('entry_actions.copy_title'),
-      icon: 'icon-[mingcute--copy-line]',
-      run: (entry) => copy(entry.title, '標題'),
-    },
-    {
-      id: 'copyEntryId',
-      label: t('entry_actions.copy_entry_id', { defaultValue: '複製條目 ID' }),
-      icon: 'icon-[mingcute--hashtag-line]',
-      run: (entry) => copy(String(entry.id), '條目 ID'),
-    },
-    {
-      // id 沿用 editFeed：已存進使用者的工具欄設定（settings.toolbarMore）
-      id: 'editFeed',
-      label: t('sidebar.feed_actions.rename_feed'),
-      icon: 'icon-[mingcute--edit-line]',
-      shortcut: 'E',
-      run: (entry) => {
-        const feed = findFeed(entry)
-        if (feed) ctx.renameFeed(feed)
-      },
-    },
-    {
-      id: 'moveToCategory',
-      label: t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' }),
-      icon: 'icon-[mingcute--transfer-line]',
-      run: (entry) => {
-        const feed = findFeed(entry)
-        if (feed) ctx.openMoveFeed(feed)
-      },
-    },
-    {
-      id: 'unfollow',
-      label: t('sidebar.feed_actions.unfollow_feed'),
-      icon: 'icon-[mingcute--unlink-line]',
-      danger: true,
-      run: async (entry) => {
-        const feed = findFeed(entry)
-        if (!feed) return
-        if (await confirmDialog({
-          title: t('sidebar.feed_actions.unfollow_feed'),
-          description: `確定要取消跟隨「${feed.title}」？已抓取的文章會一併刪除。`,
-          confirmText: t('sidebar.feed_actions.unfollow'),
-          danger: true,
-        })) {
-          api.deleteFeed(feed.id).then(() => {
-            invalidate()
-            toast.success(`已取消跟隨「${feed.title}」`)
-          })
-        }
-      },
-    },
   ]
 
   const getAction = (id: string) => actions.find((a) => a.id === id)
@@ -229,8 +167,8 @@ export function useEntryActions() {
     }
   }, [ctx, invalidate, t])
 
-  /** 截圖那個右鍵/更多選單的項目組合。
-   * mediaCard：媒體牆卡片精簡版——不放 feed 層級操作、以上/以下標為已讀（牆面無線性順序），
+  /** 截圖那個右鍵/更多選單的項目組合。feed 層級操作（改名、移動、取消跟隨）只放 sidebar。
+   * mediaCard：媒體牆卡片精簡版——不放以上/以下標為已讀（牆面無線性順序），
    * 也不放影像圖庫（直接點卡片就是開燈箱） */
   const buildEntryMenu = (entry: EntrySummary, { mediaCard = false } = {}): MenuItem[] => {
     const item = (id: string): MenuItem | null => {
@@ -240,7 +178,6 @@ export function useEntryActions() {
     }
     const sep: MenuItem = { type: 'separator' }
     const compact = (list: (MenuItem | null)[]) => list.filter(Boolean) as MenuItem[]
-    const feed = mediaCard ? undefined : findFeed(entry)
     return compact([
       item('star'),
       item('openInNewTab'),
@@ -251,15 +188,7 @@ export function useEntryActions() {
         item('imageGallery'),
       ]),
       sep,
-      ...(mediaCard ? [] : [
-        item('editFeed'),
-        item('unfollow'),
-        feed ? buildMoveToCategorySubmenu(feed) : null,
-        sep,
-      ]),
       item('copyLink'),
-      item('copyTitle'),
-      item('copyEntryId'),
     ])
   }
 

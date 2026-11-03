@@ -224,7 +224,6 @@ export default function App() {
     <EntryActionsContext.Provider
       value={{
         feeds: feedsQuery.data ?? [],
-        renameFeed,
         openMoveFeed: setMoveFeed,
         openGallery: (entry, index = 0) => setGallery({ entry, index }),
       }}

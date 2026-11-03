@@ -99,8 +99,11 @@ export const defaultSettings: Settings = {
   codeHighlightThemeDark: 'github-dark',
   guessCodeLanguage: true,
   toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'star', 'markUnread', 'openInBrowser'],
-  toolbarMore: ['openInNewTab', 'markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink', 'copyTitle', 'copyEntryId', 'editFeed', 'moveToCategory', 'unfollow'],
+  toolbarMore: ['openInNewTab', 'markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],
 }
+
+/** 已從文章選單拿掉的動作（feed 操作改只在 sidebar），舊的工具欄設定可能還存著這些 id */
+const REMOVED_TOOLBAR_ACTIONS = new Set(['copyTitle', 'copyEntryId', 'editFeed', 'moveToCategory', 'unfollow'])
 
 /* Folo constants.ts 的 accent 色票 */
 export const accentColors: Record<string, string> = {
@@ -174,8 +177,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }
   const raw = { ...defaultSettings, ...query.data }
   // 既有工具欄設定補上新動作（放大/縮小字體）
-  const toolbarMain = [...(raw.toolbarMain ?? [])]
-  if (!toolbarMain.includes('zoomIn') && !(raw.toolbarMore ?? []).includes('zoomIn')) {
+  // 已移除的動作要從既有工具欄設定濾掉，不然自訂工具欄會留下空格
+  const dropRemoved = (ids: string[] | undefined) => (ids ?? []).filter((id) => !REMOVED_TOOLBAR_ACTIONS.has(id))
+  const toolbarMain = dropRemoved(raw.toolbarMain)
+  const toolbarMore = dropRemoved(raw.toolbarMore)
+  if (!toolbarMain.includes('zoomIn') && !toolbarMore.includes('zoomIn')) {
     toolbarMain.unshift('zoomOut', 'zoomIn')
   }
   const settings: Settings = {
@@ -183,6 +189,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     // 後端回的 s3 缺欄位（舊設定、或 secret 被遮蔽）時補回預設值，避免 undefined 灌進 input
     s3: { ...defaultS3Settings, ...(raw.s3 ?? {}) },
     toolbarMain,
+    toolbarMore,
     oldestFirst: normalizePerView(raw.oldestFirst, defaultSettings.oldestFirst),
     scrollMarkUnread: normalizePerView(raw.scrollMarkUnread as never, defaultSettings.scrollMarkUnread),
     hoverMarkUnread: normalizePerView(raw.hoverMarkUnread as never, defaultSettings.hoverMarkUnread),
