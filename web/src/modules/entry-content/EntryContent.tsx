@@ -208,7 +208,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                   return (
                     <ActionButton
                       key={id}
-                      tooltip={t('entry_content.readability', { defaultValue: '易讀性檢視' })}
+                      tooltip={t('entry_content.readability', { defaultValue: '全文模式' })}
                       icon={readabilityOn
                         ? <DocumentFillIcon className="size-4 text-accent" />
                         : <DocumentIcon className="size-4" />}
@@ -242,7 +242,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                       // readability / zoomIn / zoomOut 是閱讀面板的特殊動作，不在 entry-actions registry
                       if (id === 'readability') {
                         return {
-                          label: t('entry_content.readability', { defaultValue: '易讀性檢視' }),
+                          label: t('entry_content.readability', { defaultValue: '全文模式' }),
                           icon: readabilityOn ? 'icon-[mingcute--document-fill]' : 'icon-[mingcute--document-line]',
                           onClick: () => setReadabilityOn((v) => !v),
                         }
@@ -392,22 +392,6 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 </div>
               ) : displayContent ? (
                 <>
-                {/* 成功顯示替代內容時的藍色資訊條 */}
-                {readabilityOn && readabilityQuery.data && (
-                  <p className="mb-4 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/30 p-3 text-sm text-blue-700 shadow-sm dark:border-blue-800/30 dark:bg-blue-900/10 dark:text-blue-300">
-                    <span className="icon-[mingcute--information-line] shrink-0 self-baseline text-lg" />
-                    <span className="grow">
-                      {t('entry_content.readability_notice', { defaultValue: '正在顯示自動抓取的全文' })}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setReadabilityOn(false)}
-                      className="shrink-0 underline underline-offset-2 hover:opacity-80"
-                    >
-                      返回原始內容
-                    </button>
-                  </p>
-                )}
                 <div
                   // key 含 readability 狀態與程式碼主題：切換時重掛，讓 TOC 重掃、shiki 重新上色
                   // （shiki 高亮後的區塊標了 data-highlighted 不會重跑，換主題需要重建 DOM）

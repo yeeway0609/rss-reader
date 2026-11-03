@@ -50,7 +50,7 @@ export function useToolbarItemMeta() {
   const { getAction } = useEntryActions()
   return useCallback((id: string): ToolbarItemMeta | null => {
     if (id === 'readability') {
-      return { label: '易讀性檢視', icon: <span className="icon-[mingcute--document-line] size-4" /> }
+      return { label: '全文模式', icon: <span className="icon-[mingcute--document-line] size-4" /> }
     }
     if (id === 'zoomIn') return { label: '放大內文字體', icon: <FontZoomIcon dir="in" /> }
     if (id === 'zoomOut') return { label: '縮小內文字體', icon: <FontZoomIcon dir="out" /> }

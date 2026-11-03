@@ -40,7 +40,7 @@
   "actions.action_card.empty.description": "建立首個自動化規則以自動處理您的訂閱內容。",
   "actions.action_card.empty.start": "從此處開始！",
   "actions.action_card.empty.title": "尚無自動化規則",
-  "actions.action_card.enable_readability": "啟用可讀模式",
+  "actions.action_card.enable_readability": "啟用全文模式",
   "actions.action_card.feed_options.entry_attachments_duration": "條目視頻時長",
   "actions.action_card.feed_options.entry_author": "條目作者",
   "actions.action_card.feed_options.entry_content": "條目內容",
