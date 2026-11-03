@@ -200,9 +200,7 @@ export function SettingFeedsTab() {
             <div className="text-left">資料夾</div>
             <HeaderButton field="unread" className="text-center">未讀</HeaderButton>
             <HeaderButton field="date" className="text-nowrap text-center">最後更新</HeaderButton>
-            <Tooltip label="打開文章時自動取得完整內容">
-              <div className="text-nowrap text-center">自動全文</div>
-            </Tooltip>
+            <div className="text-nowrap text-center">自動全文</div>
           </div>
         )}
       </div>
