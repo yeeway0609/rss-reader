@@ -43,11 +43,11 @@ export function useEntryActions() {
 
   const markBatch = useCallback((ids: number[]) => {
     if (!ids.length) {
-      toast.info('沒有可標記的未讀文章')
+      toast.info('沒有可標記的未讀條目')
       return
     }
     markEntriesRead(queryClient, ids).then(() => {
-      toast.success(`已將 ${ids.length} 篇標記為已讀`)
+      toast.success(`已將 ${ids.length} 個條目標記為已讀`)
     })
   }, [queryClient])
 
@@ -72,7 +72,7 @@ export function useEntryActions() {
     {
       // Folo 桌面版另有 openInBrowser（丟給外部瀏覽器）；web 上兩者相同，只留這個
       id: 'openInNewTab',
-      label: t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中打開' }),
+      label: t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中開啟' }),
       icon: 'icon-[mingcute--world-2-line]',
       shortcut: 'B',
       available: (entry) => !!entry.url,

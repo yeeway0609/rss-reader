@@ -43,7 +43,7 @@ export function SelectionBar({ entries, selectedIds, onSelectAll, onClear, onExi
     const picked = entries.filter((e) => selectedIds.has(e.id))
     const urls = picked.map((e) => e.url).filter((u): u is string => !!u)
     if (!urls.length) {
-      toast.error(t('entry_list_header.selection.no_links', { defaultValue: '選取的文章都沒有原始連結' }))
+      toast.error(t('entry_list_header.selection.no_links', { defaultValue: '選取的條目都沒有原始連結' }))
       return
     }
     try {
@@ -55,7 +55,7 @@ export function SelectionBar({ entries, selectedIds, onSelectAll, onClear, onExi
     const missing = picked.length - urls.length
     toast.success(
       t('entry_list_header.selection.copied', { count: urls.length, defaultValue: `已複製 ${urls.length} 個連結` }) +
-      (missing ? `（${missing} 篇沒有連結，已略過）` : ''),
+      (missing ? `（${missing} 個沒有連結，已略過）` : ''),
     )
   }
 
@@ -71,7 +71,7 @@ export function SelectionBar({ entries, selectedIds, onSelectAll, onClear, onExi
       )}
     >
       <span className="mr-1 text-sm font-medium tabular-nums">
-        {t('entry_list_header.selection.count', { count, defaultValue: `已選 ${count} 篇` })}
+        {t('entry_list_header.selection.count', { count, defaultValue: `已選 ${count} 個條目` })}
       </span>
 
       <BarButton onClick={allSelected ? onClear : onSelectAll}>

@@ -8,22 +8,22 @@ import { CloseIcon } from '@/components/icons'
 
 const GROUPS: { title: string; items: { keys: string[]; labelKey: string; fallback: string }[] }[] = [
   {
-    title: '文章列表',
+    title: '條目列表',
     items: [
-      { keys: ['→', 'J'], labelKey: 'keys.entry.next', fallback: '下一篇' },
-      { keys: ['←', 'K'], labelKey: 'keys.entry.previous', fallback: '上一篇' },
+      { keys: ['→', 'J'], labelKey: 'keys.entry.next', fallback: '下一個條目' },
+      { keys: ['←', 'K'], labelKey: 'keys.entry.previous', fallback: '上一個條目' },
       { keys: ['↑', '↓'], labelKey: 'keys.entry.scroll', fallback: '捲動內文／列表' },
       { keys: ['U'], labelKey: 'keys.entries.toggleUnreadOnly', fallback: '切換只顯示未讀' },
       { keys: ['1-3'], labelKey: 'keys.view.switch', fallback: '切換視圖' },
     ],
   },
   {
-    title: '文章操作',
+    title: '條目操作',
     items: [
       { keys: ['S'], labelKey: 'keys.entry.toggleStarred', fallback: '收藏／取消收藏' },
       { keys: ['M'], labelKey: 'keys.entry.toggleRead', fallback: '標記為已讀／未讀' },
       // V／O／B 實際行為相同：都是在新分頁打開原文（app-layout onKey 的 'b' 與 'v'/'o' 分支）
-      { keys: ['V', 'O', 'B'], labelKey: 'keys.entry.openInNewTab', fallback: '在新分頁打開原文' },
+      { keys: ['V', 'O', 'B'], labelKey: 'keys.entry.openInNewTab', fallback: '在新分頁開啟原文' },
       { keys: ['E'], labelKey: 'keys.feed.rename', fallback: '重新命名所屬 Feed' },
       { keys: ['Esc'], labelKey: 'keys.entry.close', fallback: '關閉閱讀面板' },
     ],
@@ -31,7 +31,7 @@ const GROUPS: { title: string; items: { keys: string[]; labelKey: string; fallba
   {
     title: '其他',
     items: [
-      { keys: ['$mod+K'], labelKey: 'keys.app.search', fallback: '搜尋文章與訂閱源' },
+      { keys: ['$mod+K'], labelKey: 'keys.app.search', fallback: '搜尋條目與 Feed' },
       { keys: ['?'], labelKey: 'keys.app.shortcuts', fallback: '顯示快捷鍵總覽' },
     ],
   },

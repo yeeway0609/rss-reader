@@ -242,7 +242,7 @@ function FollowSummary({ feed, sourceUrl }: { feed: PreviewData; sourceUrl: stri
         <div className="truncate pl-10 text-[13px] font-normal text-text/80">{feed.description}</div>
       )}
       <div className="flex items-center gap-3 pl-10 text-xs text-text-secondary">
-        <span>{feed.itemCount} 篇文章</span>
+        <span>{feed.itemCount} 個條目</span>
         {feed.items[0]?.publishedAt && (
           <span className="flex items-center gap-1">
             最近更新 <RelativeTime date={feed.items[0].publishedAt} />

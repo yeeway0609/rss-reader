@@ -304,13 +304,13 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         onClick: async () => {
           if (await confirmDialog({
             title: t('sidebar.feed_actions.unfollow_feed'),
-            description: `確定要取消跟隨「${feed.title}」？已抓取的文章會一併刪除。`,
+            description: `確定要取消訂閱「${feed.title}」？已抓取的條目會一併刪除。`,
             confirmText: t('sidebar.feed_actions.unfollow'),
             danger: true,
           })) {
             api.deleteFeed(feed.id).then(() => {
               queryClient.invalidateQueries()
-              toast.success(`已取消跟隨「${feed.title}」`)
+              toast.success(`已取消訂閱「${feed.title}」`)
             })
           }
         },
@@ -370,17 +370,17 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       } as MenuItem] : []),
       { type: 'separator' },
       {
-        label: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消跟隨 ${folderFeeds.length} 個來源` }),
+        label: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消訂閱 ${folderFeeds.length} 個 Feed` }),
         danger: true,
         onClick: async () => {
           if (await confirmDialog({
-            title: t('sidebar.category_unsubscribe_dialog.title', { defaultValue: '取消跟隨資料夾' }),
-            description: t('sidebar.category_unsubscribe_dialog.description', { category: folderName, count: folderFeeds.length, defaultValue: `此操作將取消跟隨「${folderName}」中的 ${folderFeeds.length} 個來源，且無法復原。` }),
-            confirmText: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消跟隨 ${folderFeeds.length} 個來源` }),
+            title: t('sidebar.category_unsubscribe_dialog.title', { defaultValue: '取消訂閱資料夾' }),
+            description: t('sidebar.category_unsubscribe_dialog.description', { category: folderName, count: folderFeeds.length, defaultValue: `此操作將取消訂閱「${folderName}」中的 ${folderFeeds.length} 個 Feed，且無法復原。` }),
+            confirmText: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消訂閱 ${folderFeeds.length} 個 Feed` }),
             cancelText: t('sidebar.category_unsubscribe_dialog.cancel'),
             danger: true,
           })) {
-            batch((f) => api.deleteFeed(f.id), `已取消跟隨 ${folderFeeds.length} 個來源`)
+            batch((f) => api.deleteFeed(f.id), `已取消訂閱 ${folderFeeds.length} 個 Feed`)
           }
         },
       },
@@ -653,7 +653,7 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
     // 載入中或抓取失敗時還不知道有沒有訂閱源，不能顯示空狀態（對應 Folo d56fd521f）
     if (isFeedsLoading) return <LoadingCircle size="small" className="py-8 text-text-tertiary" />
     if (feedsLoadError) return <SubscriptionLoadError {...feedsLoadError} />
-    return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">這個視圖還沒有訂閱源</div>
+    return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">這個視圖還沒有 Feed</div>
   }
 
   return (

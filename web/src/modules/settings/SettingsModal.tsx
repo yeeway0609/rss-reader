@@ -111,7 +111,7 @@ function GeneralTab() {
       </SettingRow>
 
       <SectionTitle>時間軸</SectionTitle>
-      <SettingRow label="只顯示未讀" description="開啟後列表預設過濾已讀文章">
+      <SettingRow label="只顯示未讀" description="開啟後列表預設過濾已讀條目">
         <Switch checked={settings.unreadOnly} onChange={(v) => set('unreadOnly', v)} />
       </SettingRow>
       <SettingRow label="按日期分組" description="列表加入「今天／昨天」分隔標題">
@@ -130,10 +130,10 @@ function GeneralTab() {
 
 
       <SectionTitle>訂閱列表</SectionTitle>
-      <SettingRow label="自動分組" description="沒有資料夾的訂閱源依網站自動聚合（同網域 2 個以上成組）">
+      <SettingRow label="自動分組" description="沒有資料夾的 Feed 依網站自動聚合（同網域 2 個以上成組）">
         <Switch checked={settings.autoGroup} onChange={(v) => set('autoGroup', v)} />
       </SettingRow>
-      <SettingRow label="隱藏全部已讀的訂閱源" description="僅在「只顯示未讀」開啟時生效">
+      <SettingRow label="隱藏全部已讀的 Feed" description="僅在「只顯示未讀」開啟時生效">
         <Switch checked={settings.hideAllReadSubscriptions} onChange={(v) => set('hideAllReadSubscriptions', v)} />
       </SettingRow>
     </div>
@@ -157,14 +157,14 @@ function DataTab() {
     mutationFn: () => api.dataCleanup(Number(cleanupDays)),
     onSuccess: (r) => {
       queryClient.invalidateQueries()
-      toast.success(`已清理 ${r.deleted} 篇舊文章`)
+      toast.success(`已清理 ${r.deleted} 個舊條目`)
     },
   })
   const clearReadability = useMutation({
     mutationFn: api.dataClearReadability,
     onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: ['data-stats'] })
-      toast.success(`已清除 ${r.cleared} 篇全文快取`)
+      toast.success(`已清除 ${r.cleared} 個全文快取`)
     },
   })
 
@@ -174,7 +174,7 @@ function DataTab() {
       <div className="grid grid-cols-3 gap-3">
         {[
           ['Feed', stats?.feeds],
-          ['文章', stats?.entries],
+          ['條目', stats?.entries],
           ['未讀', stats?.unread],
           ['收藏', stats?.starred],
           ['全文快取', stats?.readabilityCached],
@@ -188,7 +188,7 @@ function DataTab() {
       </div>
 
       <SectionTitle>備份與匯出</SectionTitle>
-      <SettingRow label="下載資料庫備份" description="完整快照（訂閱＋文章＋已讀狀態＋設定），可直接放回 data/ 還原">
+      <SettingRow label="下載資料庫備份" description="完整快照（訂閱＋條目＋已讀狀態＋設定），可直接放回 data/ 還原">
         <Button variant="outline" onClick={() => window.open('/api/data/backup', '_blank')}>下載 .db</Button>
       </SettingRow>
       <SettingRow label="匯出 OPML" description="僅訂閱清單（換閱讀器用，不含已讀狀態）">
@@ -198,7 +198,7 @@ function DataTab() {
       <S3BackupSection />
 
       <SectionTitle>清理</SectionTitle>
-      <SettingRow label="清理舊文章" description="刪除超過指定天數的已讀文章（收藏保留），並壓縮資料庫">
+      <SettingRow label="清理舊條目" description="刪除超過指定天數的已讀條目（收藏保留），並壓縮資料庫">
         <div className="flex items-center gap-2">
           <Select
             value={cleanupDays}
@@ -210,8 +210,8 @@ function DataTab() {
             isLoading={cleanup.isPending}
             onClick={async () => {
               if (await confirmDialog({
-                title: '清理舊文章',
-                description: `將刪除 ${cleanupDays} 天前的已讀文章（收藏保留），此操作無法復原。`,
+                title: '清理舊條目',
+                description: `將刪除 ${cleanupDays} 天前的已讀條目（收藏保留），此操作無法復原。`,
                 confirmText: '清理',
                 danger: true,
               })) cleanup.mutate()
@@ -509,7 +509,7 @@ function AppearanceTab() {
           onChange={(v) => set('pictureViewColumns', v)}
         />
       </SettingRow>
-      <SettingRow label="圖片牆只顯示圖片" description="隱藏瀑布牆下方的標題與來源列">
+      <SettingRow label="圖片牆只顯示圖片" description="隱藏瀑布牆下方的標題與 Feed 列">
         <Switch checked={settings.pictureViewImageOnly} onChange={(v) => set('pictureViewImageOnly', v)} />
       </SettingRow>
 
@@ -586,8 +586,8 @@ function AppearanceTab() {
         <Switch checked={settings.guessCodeLanguage} onChange={(v) => set('guessCodeLanguage', v)} />
       </SettingRow>
 
-      <SectionTitle>自訂工具欄</SectionTitle>
-      <SettingRow label="自訂工具欄" description="自訂條目內容工具列。">
+      <SectionTitle>自訂工具列</SectionTitle>
+      <SettingRow label="自訂工具列" description="自訂條目內容工具列。">
         <Button variant="outline" onClick={() => setShowCustomizeToolbar(true)}>自訂</Button>
       </SettingRow>
       {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}

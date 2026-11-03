@@ -262,7 +262,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                     .filter((x): x is MenuItem => !!x),
                   { type: 'separator' },
                   {
-                    label: t('customizeToolbar.title', { ns: 'settings', defaultValue: '自訂工具欄' }),
+                    label: t('customizeToolbar.title', { ns: 'settings', defaultValue: '自訂工具列' }),
                     icon: 'icon-[mingcute--settings-7-line]',
                     onClick: () => setShowCustomizeToolbar(true),
                   },
@@ -376,14 +376,14 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 <div className="center mt-24 flex flex-col gap-3">
                   <LoadingCircle size="large" className="text-text-tertiary" />
                   <span className="text-center text-sm text-text-secondary">
-                    {t('entry_content.fetching_content', { defaultValue: '正在抓取原文全文…' })}
+                    {t('entry_content.fetching_content', { defaultValue: '正在抓取原文並處理' })}
                   </span>
                 </div>
               ) : readabilityOn && readabilityQuery.isError ? (
                 <div className="center mt-24 flex flex-col items-center gap-3">
                   <span className="icon-[mingcute--warning-line] text-4xl text-red-500" />
                   <span className="text-center text-sm">
-                    {t('entry_content.fetching_content_failed', { defaultValue: '全文抓取失敗' })}
+                    {t('entry_content.fetching_content_failed', { defaultValue: '原文抓取失敗' })}
                     ：{(readabilityQuery.error as Error).message}
                   </span>
                   <Button variant="outline" onClick={() => setReadabilityOn(false)}>
@@ -420,7 +420,7 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                 </>
               ) : (
                 <p className="text-sm text-text-tertiary">
-                  這個來源沒有提供全文，可按上方 <DocumentIcon className="inline size-3.5 align-[-2px]" /> 抓取原文，或
+                  這個 Feed 沒有提供全文，可按上方 <DocumentIcon className="inline size-3.5 align-[-2px]" /> 抓取原文，或
                   {entry.url && (
                     <a href={entry.url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
                       直接閱讀原文 ↗
@@ -469,11 +469,11 @@ export function EntryContentPlaceholder() {
     <div className="flex flex-1 select-none items-center justify-center px-8">
       <div className="text-center text-text-tertiary">
         <FoloLogo className="mx-auto size-12" />
-        <p className="mt-4 text-sm">選一篇文章開始閱讀</p>
+        <p className="mt-4 text-sm">選一個條目開始閱讀</p>
         <p className="mt-2 flex items-center justify-center gap-1 text-2xl">
           <Kbd className="font-sans">arrowleft</Kbd>
           <Kbd className="font-sans">arrowright</Kbd>
-          <span className="ml-1 text-xs">切換文章</span>
+          <span className="ml-1 text-xs">切換條目</span>
         </p>
       </div>
     </div>

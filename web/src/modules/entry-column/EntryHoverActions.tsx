@@ -78,7 +78,7 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
         return (
           <MiniAction
             key={id}
-            title={t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中打開' })}
+            title={t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中開啟' })}
             onClick={(e) => { e.stopPropagation(); window.open(entry.url!, '_blank') }}
           >
             <WorldIcon className="size-3.5" />

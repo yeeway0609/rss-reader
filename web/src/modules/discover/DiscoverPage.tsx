@@ -79,8 +79,8 @@ export function DiscoverPage({ feeds, onClose }: Props) {
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
                   <span>💡 {t('discover.tips.auto_detect')}</span>
                   <span>•</span>
-                  {detectedType === 'search' && <span>單機版不支援關鍵字搜尋，請貼上網址（feed、網站或 rsshub:// 路由都可以）</span>}
-                  {detectedType === 'rss' && <span>網站網址會自動探索頁面裡的 feed</span>}
+                  {detectedType === 'search' && <span>單機版不支援關鍵字搜尋，請貼上網址（Feed、網站或 rsshub:// 路由都可以）</span>}
+                  {detectedType === 'rss' && <span>網站網址會自動探索頁面裡的 Feed</span>}
                   {detectedType === 'rsshub' && (
                     <a
                       href="https://rsshub-doc.pages.dev/"
@@ -277,7 +277,7 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
           </div>
         )}
         <div className="mt-4 flex items-center justify-between gap-4">
-          <div className="text-sm text-text-secondary">{data.itemCount} 篇文章</div>
+          <div className="text-sm text-text-secondary">{data.itemCount} 個條目</div>
           <div className="flex items-center gap-2">
             {/* 對應 Folo FeedCardActions 的預覽鈕：lite 沒有 feed 內頁路由，改開新分頁 */}
             {!isSubscribed && (
@@ -290,7 +290,7 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
             )}
             {/* 已跟隨也可再開表單更新（對應 Folo DiscoverFeedCard 的 Followed 按鈕） */}
             <Button variant={isSubscribed ? 'outline' : 'primary'} onClick={onSubscribe}>
-              {isSubscribed ? '已跟隨' : '跟隨'}
+              {isSubscribed ? '已訂閱' : '訂閱'}
             </Button>
           </div>
         </div>
@@ -531,7 +531,7 @@ function ImportOpmlModal({ onClose }: { onClose: () => void }) {
         </label>
         {importMutation.isSuccess && (
           <p className="text-sm text-green-600">
-            匯入完成：新增 {importMutation.data.added} 個訂閱源
+            匯入完成：新增 {importMutation.data.added} 個 Feed
             {importMutation.data.existing > 0 && `，${importMutation.data.existing} 個原本就已訂閱`}
             {importMutation.data.added > 0 ? '，正在背景抓取內容。' : '。'}
           </p>

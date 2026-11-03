@@ -23,8 +23,8 @@ type SearchType = 'all' | 'entry' | 'feed'
 
 const TYPE_OPTIONS: { value: SearchType; label: string }[] = [
   { value: 'all', label: '全部' },
-  { value: 'entry', label: '文章' },
-  { value: 'feed', label: '訂閱源' },
+  { value: 'entry', label: '條目' },
+  { value: 'feed', label: 'Feed' },
 ]
 
 export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
@@ -133,7 +133,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
         onValueChange={setKeyword}
         onCompositionStart={onCompositionStart}
         onCompositionEnd={onCompositionEnd}
-        placeholder="搜尋文章、網址與訂閱源"
+        placeholder="搜尋條目、網址與 Feed"
         className="w-full shrink-0 border-b border-border bg-transparent p-4 px-5 text-lg leading-4 outline-none placeholder:text-text-tertiary"
       />
       {/* 對應 Folo 的 status-bar：查詢中時跑一條掃描線 */}
@@ -159,7 +159,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 
             {renderedEntries.length > 0 && (
               <Command.Group
-                heading={<GroupHeading icon={<PaperIcon className="size-4" />} title="文章" />}
+                heading={<GroupHeading icon={<PaperIcon className="size-4" />} title="條目" />}
                 className="flex w-full min-w-0 flex-col py-2"
               >
                 {renderedEntries.map((entry) => (
@@ -179,7 +179,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 
             {renderedFeeds.length > 0 && (
               <Command.Group
-                heading={<GroupHeading icon={<RssIcon className="size-4 text-accent" />} title="訂閱源" />}
+                heading={<GroupHeading icon={<RssIcon className="size-4 text-accent" />} title="Feed" />}
                 className="flex w-full min-w-0 flex-col py-2"
               >
                 {renderedFeeds.map((feed) => (

@@ -443,7 +443,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             }}
             className="absolute left-1/2 top-16 z-10 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white shadow-lg hover:opacity-90"
           >
-            ↑ {t('entry_list_header.new_entries_available', { defaultValue: `${newCount} 篇新內容` })}
+            ↑ {t('entry_list_header.new_entries_available', { defaultValue: `${newCount} 個新條目` })}
           </motion.button>
         )}
       </AnimatePresence>

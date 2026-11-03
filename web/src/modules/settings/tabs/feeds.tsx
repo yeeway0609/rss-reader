@@ -130,10 +130,10 @@ export function SettingFeedsTab() {
       await Promise.all([...selectedFeeds].map((id) => api.deleteFeed(id)))
     },
     onSuccess: () => {
-      toast.success(`已取消跟隨 ${selectedFeeds.size} 個 Feed`)
+      toast.success(`已取消訂閱 ${selectedFeeds.size} 個 Feed`)
       setSelectedFeeds(new Set())
     },
-    onError: (err) => toast.error(`取消跟隨失敗：${err.message}`),
+    onError: (err) => toast.error(`取消訂閱失敗：${err.message}`),
     onSettled: () => queryClient.invalidateQueries(),
   })
 
@@ -295,14 +295,14 @@ export function SettingFeedsTab() {
                     type="button"
                     onClick={async () => {
                       if (await confirmDialog({
-                        title: t('feeds.tableSelected.unsubscribe', { defaultValue: '取消跟隨' }),
-                        description: `此操作將取消跟隨選取的 ${selectedFeeds.size} 個 Feed，且無法復原。`,
-                        confirmText: t('feeds.tableSelected.unsubscribe', { defaultValue: '取消跟隨' }),
+                        title: t('feeds.tableSelected.unsubscribe', { defaultValue: '取消訂閱' }),
+                        description: `此操作將取消訂閱選取的 ${selectedFeeds.size} 個 Feed，且無法復原。`,
+                        confirmText: t('feeds.tableSelected.unsubscribe', { defaultValue: '取消訂閱' }),
                         danger: true,
                       })) batchUnsubscribe.mutate()
                     }}
                   >
-                    {t('feeds.tableSelected.unsubscribe', { defaultValue: '取消跟隨' })}
+                    {t('feeds.tableSelected.unsubscribe', { defaultValue: '取消訂閱' })}
                   </button>
                 </div>
               </div>
