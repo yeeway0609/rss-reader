@@ -8,7 +8,10 @@ import { SectionTitle, SettingRow } from './control'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { CloseIcon, FoloLogo, PaletteIcon, SettingsGearIcon } from '@/components/icons'
-import { accentColors, applyColorMode, getColorMode, useSettings, type ColorMode, type S3Settings } from '@/atoms/settings'
+import {
+  accentColors, applyColorMode, getColorMode, useSettings,
+  type ColorMode, type S3Settings, type TranslationDisplayMode, type TranslationSettings,
+} from '@/atoms/settings'
 import { views as viewsList } from '@/constants/views'
 import { CustomizeToolbarModal } from '@/modules/customize-toolbar/modal'
 import { useOverlayFlag, useOverlayZIndex } from '@/components/ui/modal'
@@ -24,6 +27,7 @@ import { SettingFeedsTab } from './tabs/feeds'
 const TABS = [
   { key: 'general', labelKey: 'titles.general', icon: <SettingsGearIcon className="shrink-0 text-[19px] text-accent" /> },
   { key: 'appearance', labelKey: 'titles.appearance', icon: <PaletteIcon className="shrink-0 text-[19px] text-accent" /> },
+  { key: 'translation', labelKey: 'titles.translation', icon: <span className="icon-[mingcute--translate-2-line] shrink-0 text-[19px] text-accent" /> },
   { key: 'feeds', labelKey: 'titles.feeds', icon: <span className="icon-[mingcute--rss-line] shrink-0 text-[19px] text-accent" /> },
   { key: 'data', labelKey: 'titles.data_control', icon: <span className="icon-[mingcute--storage-line] shrink-0 text-[19px] text-accent" /> },
 ] as const
@@ -85,7 +89,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               {t(activeTab.labelKey)}
             </div>
             <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8">
-              {tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'feeds' ? <SettingFeedsTab /> : <DataTab />}
+              {tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'translation' ? <TranslationTab /> : tab === 'feeds' ? <SettingFeedsTab /> : <DataTab />}
             </ScrollArea>
           </div>
         </DialogPrimitive.Content>
@@ -135,6 +139,116 @@ function GeneralTab() {
       </SettingRow>
       <SettingRow label="隱藏全部已讀的 Feed" description="僅在「只顯示未讀」開啟時生效">
         <Switch checked={settings.hideAllReadSubscriptions} onChange={(v) => set('hideAllReadSubscriptions', v)} />
+      </SettingRow>
+    </div>
+  )
+}
+
+const TARGET_LANGUAGES = [
+  { value: 'zh-TW', label: '繁體中文（台灣）' },
+  { value: 'zh-CN', label: '简体中文' },
+  { value: 'en', label: 'English' },
+  { value: 'ja', label: '日本語' },
+]
+
+type TranslationServiceDraft = Pick<TranslationSettings, 'baseUrl' | 'model' | 'apiKey' | 'hasApiKey'>
+
+/* 翻譯分頁。服務設定含金鑰，跟 S3 一樣用本地草稿 + 明確「儲存」；偏好設定改了就存 */
+function TranslationTab() {
+  const { settings, set } = useSettings()
+  const { baseUrl, model, apiKey, hasApiKey } = settings.translation
+  const [draft, setDraft] = useState<TranslationServiceDraft>({ baseUrl, model, apiKey, hasApiKey })
+  const [dirty, setDirty] = useState(false)
+  const update = (patch: Partial<TranslationServiceDraft>) => {
+    setDraft((d) => ({ ...d, ...patch }))
+    setDirty(true)
+  }
+  const field = (key: 'baseUrl' | 'model' | 'apiKey') => ({
+    value: draft[key] ?? '',
+    onChange: (e: ChangeEvent<HTMLInputElement>) => update({ [key]: e.target.value }),
+  })
+  const configured = Boolean(draft.baseUrl && draft.model)
+
+  const queryClient = useQueryClient()
+  const save = () => {
+    set('translation', { ...settings.translation, ...draft })
+    // 存完把 key 從畫面和前端快取拿掉，只留「已設定」：之後別的設定 PUT 時送空字串，後端會沿用舊 key
+    const masked: TranslationServiceDraft = {
+      ...draft,
+      apiKey: '',
+      hasApiKey: draft.apiKey === null ? false : Boolean(draft.apiKey) || draft.hasApiKey,
+    }
+    queryClient.setQueryData(['settings'], (old: { translation?: TranslationSettings } | undefined) => ({
+      ...old,
+      translation: { ...settings.translation, ...old?.translation, ...masked },
+    }))
+    setDraft(masked)
+    setDirty(false)
+    toast.success('已儲存翻譯服務設定')
+  }
+  const test = useMutation({
+    mutationFn: api.translateTest,
+    onSuccess: () => toast.success('連線成功'),
+    onError: (e: Error) => toast.error(e.message),
+  })
+  const setPreference = (patch: Partial<Pick<TranslationSettings, 'targetLang' | 'displayMode'>>) =>
+    set('translation', { ...settings.translation, ...patch })
+
+  const input = 'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm'
+  const label = 'mb-1.5 block text-sm font-medium'
+
+  return (
+    <div>
+      <SectionTitle>翻譯服務</SectionTitle>
+      <p className="-mt-2 pb-4 text-[13px] text-text-secondary">支援任何 OpenAI 相容的 API</p>
+      <div className="space-y-4">
+        <label className="block">
+          <span className={label}>API 位址</span>
+          <input {...field('baseUrl')} className={input} spellCheck={false} placeholder="https://api.example.com/v1/" />
+        </label>
+        <label className="block">
+          <span className={label}>模型</span>
+          <input {...field('model')} className={input} spellCheck={false} placeholder="例如 gemini-3.5-flash-lite" />
+        </label>
+        <label className="block">
+          <span className={label}>API key</span>
+          <div className="flex gap-2">
+            <input
+              {...field('apiKey')}
+              type="password"
+              className={input}
+              autoComplete="new-password"
+              placeholder={draft.hasApiKey ? '已設定，留空則不變更' : ''}
+            />
+            {draft.hasApiKey && (
+              <Button variant="outline" className="shrink-0" onClick={() => update({ apiKey: null, hasApiKey: false })}>
+                清除
+              </Button>
+            )}
+          </div>
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={save} disabled={!dirty}>儲存</Button>
+          <Button variant="outline" isLoading={test.isPending} disabled={dirty || !configured} onClick={() => test.mutate()}>
+            測試連線
+          </Button>
+          {dirty && <small className="text-text-secondary">有未儲存的變更，先儲存才能測試</small>}
+        </div>
+      </div>
+
+      <SectionTitle>翻譯偏好</SectionTitle>
+      <SettingRow label="目標語言">
+        <Select value={settings.translation.targetLang} options={TARGET_LANGUAGES} onChange={(v) => setPreference({ targetLang: v })} />
+      </SettingRow>
+      <SettingRow label="預設顯示方式">
+        <Select<TranslationDisplayMode>
+          value={settings.translation.displayMode}
+          options={[
+            { value: 'bilingual', label: '雙語對照' },
+            { value: 'translation-only', label: '只顯示譯文' },
+          ]}
+          onChange={(v) => setPreference({ displayMode: v })}
+        />
       </SettingRow>
     </div>
   )

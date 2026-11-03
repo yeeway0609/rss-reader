@@ -11,6 +11,7 @@ import {
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
+import { translateEntry, testTranslation, TranslateError } from './translate.js'
 import { importOpml, buildOpml, OpmlError } from './opml.js'
 import { startBackupSchedule, runBackup, s3Config } from './backup.js'
 import { testConnection, listObjects } from './s3.js'
@@ -131,12 +132,19 @@ app.post('/api/refresh', (req, reply) => {
 app.get('/api/refresh/status', () => refreshStatus)
 
 /* ---- 設定（單列 JSON） ---- */
-// S3 secret 不回傳給前端，只告訴它「有沒有設過」。前端顯示成佔位符，
+// S3 secret 與翻譯 API key 不回傳給前端，只告訴它「有沒有設過」。前端顯示成佔位符，
 // 存檔時原樣送回空字串，這裡再把舊值接上——避免金鑰在每次讀設定時往外送。
 const maskSettings = (s) => {
-  if (!s.s3) return s
-  const { secretAccessKey, ...rest } = s.s3
-  return { ...s, s3: { ...rest, hasSecret: Boolean(secretAccessKey) } }
+  const out = { ...s }
+  if (s.s3) {
+    const { secretAccessKey, ...rest } = s.s3
+    out.s3 = { ...rest, hasSecret: Boolean(secretAccessKey) }
+  }
+  if (s.translation) {
+    const { apiKey, ...rest } = s.translation
+    out.translation = { ...rest, hasApiKey: Boolean(apiKey) }
+  }
+  return out
 }
 
 app.get('/api/settings', () => maskSettings(getSettings()))
@@ -150,6 +158,13 @@ app.put('/api/settings', (req) => {
     if (s3.secretAccessKey === null) s3.secretAccessKey = ''
     else if (!s3.secretAccessKey) s3.secretAccessKey = getSettings().s3?.secretAccessKey ?? ''
     next.s3 = s3
+  }
+  if (next.translation) {
+    const { hasApiKey, ...translation } = next.translation
+    // 規則同 S3 secret：空字串沿用舊值，null 明確清除
+    if (translation.apiKey === null) translation.apiKey = ''
+    else if (!translation.apiKey) translation.apiKey = getSettings().translation?.apiKey ?? ''
+    next.translation = translation
   }
   saveSettings(next)
   return { ok: true }
@@ -204,6 +219,26 @@ app.get('/api/entries/:id/readability', async (req, reply) => {
     return result
   } catch (err) {
     return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
+  }
+})
+
+/* ---- 翻譯（結果不存 DB，前端自己快取） ---- */
+app.post('/api/entries/:id/translate', async (req, reply) => {
+  const source = req.body?.source === 'readability' ? 'readability' : 'content'
+  try {
+    return await translateEntry(Number(req.params.id), source)
+  } catch (err) {
+    if (err instanceof TranslateError) return reply.code(err.status).send({ error: err.message })
+    return reply.code(500).send({ error: `翻譯失敗：${String(err.message ?? err).slice(0, 200)}` })
+  }
+})
+
+app.post('/api/translate/test', async (_req, reply) => {
+  try {
+    return await testTranslation()
+  } catch (err) {
+    if (err instanceof TranslateError) return reply.code(err.status).send({ error: err.message })
+    return reply.code(500).send({ error: String(err.message ?? err).slice(0, 200) })
   }
 })
 

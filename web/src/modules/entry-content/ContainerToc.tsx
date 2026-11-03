@@ -70,11 +70,35 @@ export interface ITocItem {
 }
 
 /* ---- useTocItems（Folo hooks.tsx） ---- */
+/** 被 CSS 藏起來的元素（display: none）沒有 client rect，位置算不出來、也捲不過去 */
+const isRendered = (el: Element | null) => !!el && el.getClientRects().length > 0
+
+/* 翻譯後的內文每個標題後面會多一個譯文標題（.fl-translation，見 server/src/translate.js）。
+ * 只收畫面上看得到的：雙語對照時用原文標題（譯文那個略過，免得每個標題出現兩次），
+ * 只顯示譯文時原文被藏起來，改用譯文標題 */
+function visibleHeadings(root: HTMLElement): HTMLHeadingElement[] {
+  return Array.from(root.querySelectorAll<HTMLHeadingElement>('h1, h2, h3, h4, h5, h6')).filter((el) => {
+    if (!isRendered(el)) return false
+    if (!el.hasAttribute('data-fl-translation')) return true
+    const original = el.previousElementSibling
+    return !(original?.hasAttribute('data-fl-original') && isRendered(original))
+  })
+}
+
 function useTocItems(markdownElement: HTMLElement | null) {
   const [$headings, setHeadings] = useState<HTMLHeadingElement[]>([])
 
   useEffect(() => {
-    setHeadings(Array.from(markdownElement?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? []))
+    if (!markdownElement) {
+      setHeadings([])
+      return
+    }
+    const scan = () => setHeadings(visibleHeadings(markdownElement))
+    scan()
+    // 切換「只顯示譯文」只改內文的 class、不重新掛載，要靠這裡重新抓標題
+    const observer = new MutationObserver(scan)
+    observer.observe(markdownElement, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
   }, [markdownElement])
 
   const toc: ITocItem[] = useMemo(

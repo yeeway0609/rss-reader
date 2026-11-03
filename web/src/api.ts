@@ -205,6 +205,17 @@ export const api = {
       return body as { content: string }
     }),
 
+  /** source：'content' 翻 RSS 內容，'readability' 翻全文模式抓回來的全文。回傳雙語對照的 HTML */
+  translate: (id: number, source: 'content' | 'readability') =>
+    apiFetch(`/api/entries/${id}/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source }),
+    }).then((r) => jsonOrError<{ content: string }>(r)),
+
+  translateTest: () =>
+    apiFetch('/api/translate/test', { method: 'POST' }).then((r) => jsonOrError<{ sample: string; model: string }>(r)),
+
   previewFeed: (url: string) =>
     apiFetch('/api/feeds/preview', {
       method: 'POST',

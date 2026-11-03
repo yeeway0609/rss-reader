@@ -41,6 +41,30 @@ export interface Settings {
   toolbarMore: string[]
   /** 物件儲存備份（S3 / R2）。secretAccessKey 不會隨 GET 回傳，只有 hasSecret 表示設過沒 */
   s3: S3Settings
+  /** 條目翻譯（OpenAI 相容 API）。apiKey 不會隨 GET 回傳，只有 hasApiKey 表示設過沒 */
+  translation: TranslationSettings
+}
+
+export type TranslationDisplayMode = 'bilingual' | 'translation-only'
+
+export interface TranslationSettings {
+  /** OpenAI 相容 API 的位址，例如 https://api.openai.com/v1/ */
+  baseUrl: string
+  /** 空字串＝不變更（沿用後端既有的 key）；null＝明確清除 */
+  apiKey: string | null
+  hasApiKey?: boolean
+  model: string
+  targetLang: string
+  /** 按下翻譯後預設的顯示方式；閱讀面板的 ⋯ 選單可以臨時切換 */
+  displayMode: TranslationDisplayMode
+}
+
+export const defaultTranslationSettings: TranslationSettings = {
+  baseUrl: '',
+  apiKey: '',
+  model: '',
+  targetLang: 'zh-TW',
+  displayMode: 'bilingual',
 }
 
 export interface S3Settings {
@@ -94,8 +118,9 @@ export const defaultSettings: Settings = {
   codeHighlightThemeLight: 'github-light',
   codeHighlightThemeDark: 'github-dark',
   guessCodeLanguage: true,
-  toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'star', 'markUnread', 'openInNewTab'],
-  toolbarMore: ['markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],
+  toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'translate', 'star', 'markUnread', 'openInNewTab'],
+  toolbarMore: ['translationOnly', 'markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],
+  translation: defaultTranslationSettings,
 }
 
 /** 已從文章選單拿掉的動作（feed 操作改只在 sidebar），舊的工具欄設定可能還存著這些 id */
@@ -190,10 +215,19 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   if (!toolbarMain.includes('zoomIn') && !toolbarMore.includes('zoomIn')) {
     toolbarMain.unshift('zoomOut', 'zoomIn')
   }
+  // 翻譯按鈕補在全文模式後面，「只顯示譯文」補在 ⋯ 選單最上面
+  if (!toolbarMain.includes('translate') && !toolbarMore.includes('translate')) {
+    const at = toolbarMain.indexOf('readability')
+    toolbarMain.splice(at === -1 ? toolbarMain.length : at + 1, 0, 'translate')
+  }
+  if (!toolbarMain.includes('translationOnly') && !toolbarMore.includes('translationOnly')) {
+    toolbarMore.unshift('translationOnly')
+  }
   const settings: Settings = {
     ...raw,
     // 後端回的 s3 缺欄位（舊設定、或 secret 被遮蔽）時補回預設值，避免 undefined 灌進 input
     s3: { ...defaultS3Settings, ...(raw.s3 ?? {}) },
+    translation: { ...defaultTranslationSettings, ...(raw.translation ?? {}) },
     toolbarMain,
     toolbarMore,
     oldestFirst: normalizePerView(raw.oldestFirst, defaultSettings.oldestFirst),

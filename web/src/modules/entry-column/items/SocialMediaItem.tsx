@@ -1,5 +1,7 @@
 // 對應 Folo Items/social-media-item.tsx + media-gallery.tsx
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import type { EntrySummary } from '@/api'
@@ -11,6 +13,7 @@ import { AutoResizeHeight } from '@/components/ui/auto-resize-height'
 import { EntryActionsContext } from '@/modules/command/entry-actions'
 import { autolink } from '@/lib/autolink'
 import { MediaGallery } from '@/modules/entry-column/media-gallery'
+import { toggleEntryTranslation, translationQueryOptions, useEntryTranslationOn } from '@/lib/translation'
 
 const COLLAPSED_HEIGHT = 300
 
@@ -66,12 +69,27 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   const { openGallery } = useContext(EntryActionsContext)
   const isRead = !!entry.read
   const social = getSocialMeta(entry)
+  // 翻譯：hover 列的翻譯鈕切換，譯文直接插在貼文裡（雙語 HTML，見 server/src/translate.js）
+  const translateOn = useEntryTranslationOn(entry.id)
+  const queryClient = useQueryClient()
+  const translationOptions = translationQueryOptions(entry.id, 'content', settings.translation.targetLang)
+  const translationQuery = useQuery({ ...translationOptions, enabled: translateOn })
+  // 失敗就關掉並清掉快取，否則留著的錯誤會讓下次一按又立刻被關掉
+  useEffect(() => {
+    if (!translateOn || !translationQuery.error) return
+    toast.error(`翻譯失敗：${(translationQuery.error as Error).message}`)
+    toggleEntryTranslation(entry.id)
+    queryClient.removeQueries({ queryKey: translationOptions.queryKey, exact: true })
+  }, [translateOn, translationQuery.error, entry.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const translatedContent = translateOn ? translationQuery.data?.content : undefined
+  const translationClass = translatedContent
+    && (settings.translation.displayMode === 'translation-only' ? 'fl-translation-only' : 'fl-bilingual')
   // 列表內容不含圖片（noMedia）：圖片交給 MediaGallery
   const textContent = useMemo(
-    () => autolink((entry.content ?? entry.snippet ?? '')
+    () => autolink((translatedContent ?? entry.content ?? entry.snippet ?? '')
       .replace(/<img[^>]*>/gi, '')
       .replace(/<video[\s\S]*?<\/video>/gi, '')),
-    [entry.content, entry.snippet],
+    [translatedContent, entry.content, entry.snippet],
   )
 
   return (
@@ -114,19 +132,25 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
           >
             {settings.autoExpandLongSocialMedia ? (
               <div
-                className="prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0"
+                className={cn('prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0', translationClass)}
                 style={{ fontSize: settings.socialMediaFontSize }}
                 dangerouslySetInnerHTML={{ __html: textContent }}
               />
             ) : (
               <CollapsedContent entryId={entry.id}>
                 <div
-                  className="prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0"
+                  className={cn('prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0', translationClass)}
                   // 摺疊分支也要套字級（先前只有自動展開分支有套，字級縮放鈕在摺疊模式下沒反應）
                   style={{ fontSize: settings.socialMediaFontSize }}
                   dangerouslySetInnerHTML={{ __html: textContent }}
                 />
               </CollapsedContent>
+            )}
+            {translateOn && translationQuery.isFetching && (
+              <div className="mt-1 flex items-center gap-1 text-xs text-text-secondary">
+                <span className="icon-[mingcute--loading-3-line] size-3.5 animate-spin" />
+                翻譯中…
+              </div>
             )}
             {!!entry.starred && <StarIcon className="absolute right-0 top-0 size-3.5 text-amber-500" />}
           </div>

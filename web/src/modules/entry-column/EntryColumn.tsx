@@ -832,6 +832,7 @@ function EntryList({
                       moreItems={buildEntryMenu(row.entry)}
                       isFirstItem={vi.index === 0}
                       onMenuOpenChange={(open) => setMenuOpenId(open ? row.entry.id : null)}
+                      translatable={view === 'SocialMedia'}
                     />
                   )}
                 </AnimatePresence>

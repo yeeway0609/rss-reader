@@ -34,7 +34,7 @@ export function s3Config() {
 
 /**
  * 備份檔裡的 settings 含 S3 金鑰，而備份檔本身就要送去 S3——等於把鑰匙鎖在
- * 它保護的箱子裡。上傳前把 secret 抽掉，還原後重填一次即可。
+ * 它保護的箱子裡。上傳前把 secret 抽掉，還原後重填一次即可。翻譯 API key 一併抽掉。
  */
 function stripSecrets(dbPath) {
   const b = new DatabaseSync(dbPath)
@@ -42,8 +42,9 @@ function stripSecrets(dbPath) {
     const row = b.prepare('SELECT json FROM settings WHERE id = 1').get()
     if (!row) return
     const json = JSON.parse(row.json)
-    if (!json.s3?.secretAccessKey) return
-    json.s3.secretAccessKey = ''
+    if (!json.s3?.secretAccessKey && !json.translation?.apiKey) return
+    if (json.s3?.secretAccessKey) json.s3.secretAccessKey = ''
+    if (json.translation?.apiKey) json.translation.apiKey = ''
     b.prepare('UPDATE settings SET json = ? WHERE id = 1').run(JSON.stringify(json))
   } finally {
     b.close()

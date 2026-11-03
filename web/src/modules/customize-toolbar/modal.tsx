@@ -45,13 +45,15 @@ export interface ToolbarItemMeta {
   icon: ReactNode
 }
 
-/** 工具欄項目的 icon/label（含 readability / zoomIn / zoomOut 這些非 entry-action 的特殊 id） */
+/** 工具欄項目的 icon/label（含 readability / translate / translationOnly / zoomIn / zoomOut 這些非 entry-action 的特殊 id） */
 export function useToolbarItemMeta() {
   const { getAction } = useEntryActions()
   return useCallback((id: string): ToolbarItemMeta | null => {
     if (id === 'readability') {
       return { label: '全文模式', icon: <span className="icon-[mingcute--document-line] size-4" /> }
     }
+    if (id === 'translate') return { label: '翻譯', icon: <span className="icon-[mingcute--translate-2-line] size-4" /> }
+    if (id === 'translationOnly') return { label: '只顯示譯文', icon: <span className="icon-[mingcute--eye-close-line] size-4" /> }
     if (id === 'zoomIn') return { label: '放大內文字體', icon: <FontZoomIcon dir="in" /> }
     if (id === 'zoomOut') return { label: '縮小內文字體', icon: <FontZoomIcon dir="out" /> }
     const action = getAction(id)

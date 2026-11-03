@@ -13,8 +13,9 @@ import { IconSwap } from '@/components/ui/icon-swap'
 import { cn } from '@/lib/cn'
 import { useSettings } from '@/atoms/settings'
 import { useEntryActions } from '@/modules/command/entry-actions'
+import { toggleEntryTranslation, useEntryTranslationOn } from '@/lib/translation'
 
-export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, onMenuOpenChange, className }: {
+export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, onMenuOpenChange, translatable, className }: {
   entry: EntrySummary
   toggleState: (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) => void
   /** ⋯ 更多操作選單（buildEntryMenu 的結果）；未提供則不顯示 ⋯ 鈕 */
@@ -23,9 +24,12 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
   isFirstItem?: boolean
   /** ⋯ 選單開闔通知：宿主用來在滑鼠離開時保住工具列不被卸載 */
   onMenuOpenChange?: (open: boolean) => void
+  /** 顯示翻譯鈕（社群貼文直接在列表裡翻；文章要到閱讀面板翻） */
+  translatable?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
+  const translationOn = useEntryTranslationOn(entry.id)
   const { settings } = useSettings()
   const { getAction } = useEntryActions()
 
@@ -82,6 +86,18 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
             onClick={(e) => { e.stopPropagation(); window.open(entry.url!, '_blank') }}
           >
             <WorldIcon className="size-3.5" />
+          </MiniAction>
+        )
+      }
+      case 'translate': {
+        if (!translatable) return null
+        return (
+          <MiniAction
+            key={id}
+            title={translationOn ? '關閉翻譯' : '翻譯'}
+            onClick={(e) => { e.stopPropagation(); toggleEntryTranslation(entry.id) }}
+          >
+            <span className={cn('size-3.5', translationOn ? 'icon-[mingcute--translate-2-fill] text-accent' : 'icon-[mingcute--translate-2-line]')} />
           </MiniAction>
         )
       }

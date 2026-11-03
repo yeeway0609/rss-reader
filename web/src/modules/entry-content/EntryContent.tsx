@@ -1,6 +1,7 @@
 // 對應 Folo modules/entry-content：header（3.25rem 動作列）+ EntryTitle + 內文 + Readability
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { api, proxyContentImages } from '@/api'
 import { nav } from '@/lib/nav'
 import { autolink } from '@/lib/autolink'
@@ -25,6 +26,7 @@ import { cn } from '@/lib/cn'
 import { Spring } from '@/constants/spring'
 import { ContainerToc, EdgeToc, useTocLayout } from './ContainerToc'
 import { CustomizeToolbarModal, FontZoomIcon } from '@/modules/customize-toolbar/modal'
+import { translationQueryOptions, type TranslationSource } from '@/lib/translation'
 
 /** 顯示文字少於這個字數就當成摘要，在內文底部提示可以取得完整內容 */
 const SHORT_CONTENT_CHARS = 300
@@ -58,6 +60,29 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     staleTime: Infinity,
     retry: false,
   })
+  /* 翻譯：跟全文模式一樣每篇重設。畫面顯示哪一份內容（RSS／全文）就翻哪一份 */
+  const [translateOn, setTranslateOn] = useState(false)
+  const defaultTranslationOnly = settings.translation.displayMode === 'translation-only'
+  const [translationOnly, setTranslationOnly] = useState(defaultTranslationOnly)
+  const showingReadability = readabilityOn && !!readabilityQuery.data
+  const translationSource: TranslationSource = showingReadability ? 'readability' : 'content'
+  const queryClient = useQueryClient()
+  const translationOptions = translationQueryOptions(entryId, translationSource, settings.translation.targetLang)
+  const translationQuery = useQuery({
+    ...translationOptions,
+    // 全文還在抓或抓失敗時先不翻，不然會先翻一次 RSS 內容
+    enabled: translateOn && (!readabilityOn || showingReadability),
+  })
+  const translating = translateOn && translationQuery.isFetching
+  const translatedContent = translateOn ? translationQuery.data?.content : undefined
+  // 失敗就關掉翻譯，並清掉這筆快取：留著錯誤狀態的話，下次再按會立刻又被這裡關掉，沒機會重試
+  useEffect(() => {
+    if (!translateOn || !translationQuery.error) return
+    toast.error(`翻譯失敗：${(translationQuery.error as Error).message}`)
+    setTranslateOn(false)
+    queryClient.removeQueries({ queryKey: translationOptions.queryKey, exact: true })
+  }, [translateOn, translationQuery.error]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const { getAction } = useEntryActions()
   const [isAtTop, setIsAtTop] = useState(true)
   const [imageZoom, setImageZoom] = useState<string | null>(null)
@@ -67,7 +92,12 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     nav.readerEl = scrollElRef.current
     return () => { nav.readerEl = null }
   })
-  useEffect(() => setReadabilityOn(false), [entryId])
+  // 換條目時重設全文模式與翻譯。故意只依賴 entryId：改設定時不要把正在看的這篇關掉
+  useEffect(() => {
+    setReadabilityOn(false)
+    setTranslateOn(false)
+    setTranslationOnly(defaultTranslationOnly)
+  }, [entryId])
   // 對應 Folo modules/entry-content/EntryContent.tsx:117-129：切文章時閱讀區捲回頂端
   useEffect(() => {
     const el = scrollElRef.current
@@ -79,9 +109,8 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   }, [entryQuery.data])
 
   const entry = entryQuery.data
-  const rawContent = readabilityOn && readabilityQuery.data
-    ? readabilityQuery.data.content
-    : entry?.content
+  const baseContent = showingReadability ? readabilityQuery.data!.content : entry?.content
+  const rawContent = translatedContent ?? baseContent
   // IG/FB CDN 圖片（CORP 擋跨站嵌入）換成 /api/img 同源代理；純文字網址補成可點的 <a>
   const displayContent = useMemo(
     () => (rawContent ? autolink(proxyContentImages(rawContent)) : rawContent),
@@ -90,13 +119,13 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   // React 19 比對的是 { __html } 物件本身，每次 render 給新物件就會重設 innerHTML，
   // 把 TOC 抓到的標題、shiki 上色和複製鈕全部洗掉；所以物件也要 memo
   const contentHtml = useMemo(() => ({ __html: displayContent ?? '' }), [displayContent])
-  // 內文實際顯示的字數：去掉 HTML 標籤與空白，只算看得到的文字
+  // 內文實際顯示的字數：去掉 HTML 標籤與空白，只算看得到的文字。用翻譯前的內容算，譯文不重複計
   const textLength = useMemo(() => {
-    if (!displayContent) return 0
+    if (!baseContent) return 0
     const div = document.createElement('div')
-    div.innerHTML = displayContent
+    div.innerHTML = baseContent
     return (div.textContent ?? '').replace(/\s+/g, '').length
-  }, [displayContent])
+  }, [baseContent])
   // 預估閱讀時間（中文每分鐘 500 字），<200 字不顯示
   const readingMinutes = textLength < 200 ? 0 : Math.max(1, Math.round(textLength / 500))
   // 有些 Feed 只給摘要，要讀者回原網站；這種短條目在底部提示可以用 Readability 抓全文。
@@ -229,6 +258,30 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                     />
                   )
                 }
+                if (id === 'translate') {
+                  return (
+                    <ActionButton
+                      key={id}
+                      tooltip={translateOn ? '關閉翻譯' : '翻譯'}
+                      icon={translating
+                        ? <span className="icon-[mingcute--loading-3-line] size-4 animate-spin" />
+                        : <span className={cn('size-4', translateOn ? 'icon-[mingcute--translate-2-fill] text-accent' : 'icon-[mingcute--translate-2-line]')} />}
+                      onClick={() => setTranslateOn((v) => !v)}
+                    />
+                  )
+                }
+                if (id === 'translationOnly') {
+                  // 翻好之後才有東西可以切換
+                  if (!translatedContent) return null
+                  return (
+                    <ActionButton
+                      key={id}
+                      tooltip={translationOnly ? '顯示雙語對照' : '只顯示譯文'}
+                      icon={<span className={cn('size-4', translationOnly ? 'icon-[mingcute--eye-close-fill] text-accent' : 'icon-[mingcute--eye-close-line]')} />}
+                      onClick={() => setTranslationOnly((v) => !v)}
+                    />
+                  )
+                }
                 const action = getAction(id)
                 if (!action || (action.available && !action.available(entry))) return null
                 const isStarred = id === 'star' && !!entry.starred
@@ -252,12 +305,27 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 items={[
                   ...settings.toolbarMore
                     .map((id): MenuItem | null => {
-                      // readability / zoomIn / zoomOut 是閱讀面板的特殊動作，不在 entry-actions registry
+                      // readability / translate / translationOnly / zoomIn / zoomOut 是閱讀面板的特殊動作，不在 entry-actions registry
                       if (id === 'readability') {
                         return {
                           label: t('entry_content.readability', { defaultValue: '全文模式' }),
                           icon: readabilityOn ? 'icon-[mingcute--document-fill]' : 'icon-[mingcute--document-line]',
                           onClick: () => setReadabilityOn((v) => !v),
+                        }
+                      }
+                      if (id === 'translate') {
+                        return {
+                          label: translateOn ? '關閉翻譯' : '翻譯',
+                          icon: translateOn ? 'icon-[mingcute--translate-2-fill]' : 'icon-[mingcute--translate-2-line]',
+                          onClick: () => setTranslateOn((v) => !v),
+                        }
+                      }
+                      if (id === 'translationOnly') {
+                        if (!translatedContent) return null
+                        return {
+                          label: '只顯示譯文',
+                          icon: translationOnly ? 'icon-[mingcute--eye-close-fill]' : 'icon-[mingcute--eye-close-line]',
+                          onClick: () => setTranslationOnly((v) => !v),
                         }
                       }
                       if (id === 'zoomIn' || id === 'zoomOut') {
@@ -407,9 +475,13 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 <div
                   // key 含 readability 狀態與程式碼主題：切換時重掛，讓 TOC 重掃、shiki 重新上色
                   // （shiki 高亮後的區塊標了 data-highlighted 不會重跑，換主題需要重建 DOM）
-                  key={`${readabilityOn && readabilityQuery.data ? 'readability' : 'raw'}-${settings.codeHighlightThemeLight}-${settings.codeHighlightThemeDark}`}
+                  key={`${showingReadability ? 'readability' : 'raw'}-${translatedContent ? 'translated' : 'original'}-${settings.codeHighlightThemeLight}-${settings.codeHighlightThemeDark}`}
                   ref={attachContentEl}
-                  className="prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg prose-headings:scroll-mt-6"
+                  // 譯文的顯示方式只靠 class 切換，不重新翻；TOC 會監聽 class 變化重新抓標題
+                  className={cn(
+                    'prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg prose-headings:scroll-mt-6',
+                    translatedContent && (translationOnly ? 'fl-translation-only' : 'fl-bilingual'),
+                  )}
                   style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
                   dangerouslySetInnerHTML={contentHtml}
                 />
