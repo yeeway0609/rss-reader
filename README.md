@@ -73,7 +73,7 @@ pnpm dev         # 前端 http://localhost:5173、後端 http://localhost:3456
 
 ## 備份
 
-server 內建每日備份排程（`server/src/backup.js`），**台北時間 03:00 自動備份**，
+server 內建每日備份排程（`server/src/backup.js`），**台北時間 00:00 自動備份**，
 預設保留最新 3 份，寫進 compose 掛在容器 `/backup` 的 Google Drive 目錄。
 不需要設定 cron，`docker compose up -d` 之後就在運作。
 
@@ -111,7 +111,7 @@ docker compose up -d web
 | 欄位 | 說明 |
 | --- | --- |
 | Endpoint | R2 是 `https://<account>.r2.cloudflarestorage.com`；S3 是 `https://s3.<region>.amazonaws.com` |
-| Bucket / 路徑前綴 | 前綴用來和同 bucket 的其他備份分開，例如 `folo-lite/` |
+| Bucket | 備份檔直接放在 bucket 根目錄，建議開一個專放備份的 bucket |
 | Access Key ID / Secret | R2 在儀表板的 R2 API Token 建立 |
 
 介面上有「測試連線」和「立即備份」可以驗證設定，底下會列出遠端現有的備份。
@@ -135,7 +135,7 @@ docker compose up -d web
 | 變數 | 預設 | 說明 |
 | --- | --- | --- |
 | `BACKUP_DIR` | `./data/backups` | 本機備份目的地，掛進容器的 `/backup`。設物件儲存後只在上傳失敗時用到 |
-| `BACKUP_HOUR` | `3` | 每天幾點備份（容器 `TZ`，預設 `Asia/Taipei`） |
+| `BACKUP_HOUR` | `0` | 每天幾點備份（容器 `TZ`，預設 `Asia/Taipei`） |
 | `BACKUP_KEEP` | `3` | 保留份數，超過就淘汰最舊的（`.db` 與 `.opml` 成對） |
 
 幾個設計上的取捨，改動前先看一眼：
@@ -148,7 +148,7 @@ docker compose up -d web
   `/usr/sbin/cron` 沒有「完全取硬碟存取權」會直接 `Operation not permitted`，而且是靜默失敗。
   容器不受 TCC 管轄，排程放這裡才不會哪天默默停擺。
 - **每小時檢查「今天備份了沒」，而不是固定 24 小時計時。** Mac 半夜會睡、容器也可能重啟，
-  固定計時碰上這些就整天空窗；檢查式的做法錯過 03:00 也能在下次醒來補上。
+  固定計時碰上這些就整天空窗；檢查式的做法錯過 00:00 也能在下次醒來補上。
 
 注意備份的來源和目的地都在同一台機器上，**要等 Google Drive 同步完成才算異地備份**。
 另外只留 3 份等於只有約三天的回溯空間，足以應付檔案損毀，但誤刪 feed 這類邏輯性失誤

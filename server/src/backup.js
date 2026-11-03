@@ -29,7 +29,7 @@ export function s3Config() {
   const s = getSettings().s3
   if (!s?.enabled) return null
   if (!s.endpoint || !s.bucket || !s.accessKeyId || !s.secretAccessKey) return null
-  return { ...s, region: s.region || 'auto', prefix: s.prefix ?? '' }
+  return { ...s, region: s.region || 'auto' }
 }
 
 /**
@@ -92,7 +92,7 @@ export async function runBackup() {
 
   try {
     for (const name of [file, opml]) {
-      await putObject(cfg, `${cfg.prefix}${name}`, readFileSync(join(dir, name)),
+      await putObject(cfg, name, readFileSync(join(dir, name)),
         name.endsWith('.opml') ? 'text/x-opml' : 'application/x-sqlite3')
     }
   } catch (err) {
@@ -111,7 +111,7 @@ export async function runBackup() {
 
   for (const name of [file, opml]) unlinkSync(join(dir, name))
   await rotateRemote(cfg)
-  return { file, bytes, opml, target: `${cfg.bucket}/${cfg.prefix}` }
+  return { file, bytes, opml, target: cfg.bucket }
 }
 
 /** 本機輪替，.db 與同時戳的 .opml 成對淘汰 */
@@ -125,9 +125,9 @@ function rotateLocal() {
 
 /** 物件儲存輪替，同樣以 .db 為準成對淘汰 */
 async function rotateRemote(cfg) {
-  const keys = (await listObjects(cfg, cfg.prefix))
+  const keys = (await listObjects(cfg, 'folo-'))
     .map((o) => o.key)
-    .filter((k) => isBackup(k.slice(cfg.prefix.length)))
+    .filter(isBackup)
     .sort()
   for (const key of keys.slice(0, -KEEP)) {
     await deleteObject(cfg, key)
@@ -141,7 +141,7 @@ async function rotateRemote(cfg) {
  * 都能在下次醒來時補上，不會整天空窗。
  */
 export function startBackupSchedule() {
-  const hour = Number(process.env.BACKUP_HOUR ?? 3)
+  const hour = Number(process.env.BACKUP_HOUR ?? 0)
 
   const tick = async () => {
     try {
@@ -155,7 +155,7 @@ export function startBackupSchedule() {
       // 「今天備份過沒」要問備份實際存放的地方。上傳遠端後本地不留檔，
       // 只看本地目錄的話容器一重啟就會重複備份。
       const done = cfg
-        ? (await listObjects(cfg, cfg.prefix)).some((o) => o.key.slice(cfg.prefix.length).startsWith(today))
+        ? (await listObjects(cfg, today)).length > 0
         : readdirSync(BACKUP_DIR).some((f) => f.startsWith(today))
       if (done) return
 

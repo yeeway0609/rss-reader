@@ -93,8 +93,8 @@ export async function listObjects(cfg, prefix = '') {
   return out
 }
 
-/** 測試連線：能列出就算通，回傳該前綴目前的物件數 */
+/** 測試連線：能列出就算通，回傳 bucket 目前的物件數 */
 export async function testConnection(cfg) {
-  const objects = await listObjects(cfg, cfg.prefix || '')
+  const objects = await listObjects(cfg)
   return { ok: true, objects: objects.length }
 }

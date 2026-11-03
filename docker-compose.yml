@@ -9,7 +9,7 @@ services:
       RSSHUB_BASE: http://rsshub:1200
       # 備份排程跑在容器內（host 的 cron 會被 macOS TCC 擋掉），TZ 決定幾點觸發
       TZ: ${TZ:-Asia/Taipei}
-      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_HOUR: ${BACKUP_HOUR:-0}
       BACKUP_KEEP: ${BACKUP_KEEP:-3}
     volumes:
       - ./data:/app/data
