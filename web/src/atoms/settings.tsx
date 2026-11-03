@@ -98,12 +98,14 @@ export const defaultSettings: Settings = {
   codeHighlightThemeLight: 'github-light',
   codeHighlightThemeDark: 'github-dark',
   guessCodeLanguage: true,
-  toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'star', 'markUnread', 'openInBrowser'],
-  toolbarMore: ['openInNewTab', 'markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],
+  toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'star', 'markUnread', 'openInNewTab'],
+  toolbarMore: ['markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],
 }
 
 /** 已從文章選單拿掉的動作（feed 操作改只在 sidebar），舊的工具欄設定可能還存著這些 id */
 const REMOVED_TOOLBAR_ACTIONS = new Set(['copyTitle', 'copyEntryId', 'editFeed', 'moveToCategory', 'unfollow'])
+/** 改名併入其他動作的舊 id：openInBrowser 在 web 上跟 openInNewTab 行為相同 */
+const RENAMED_TOOLBAR_ACTIONS: Record<string, string> = { openInBrowser: 'openInNewTab' }
 
 /* Folo constants.ts 的 accent 色票 */
 export const accentColors: Record<string, string> = {
@@ -177,10 +179,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }
   const raw = { ...defaultSettings, ...query.data }
   // 既有工具欄設定補上新動作（放大/縮小字體）
-  // 已移除的動作要從既有工具欄設定濾掉，不然自訂工具欄會留下空格
-  const dropRemoved = (ids: string[] | undefined) => (ids ?? []).filter((id) => !REMOVED_TOOLBAR_ACTIONS.has(id))
-  const toolbarMain = dropRemoved(raw.toolbarMain)
-  const toolbarMore = dropRemoved(raw.toolbarMore)
+  // 已移除的動作要從既有工具欄設定濾掉、改名的換成新 id，不然自訂工具欄會留下空格。
+  // 兩個舊 id 併成同一個時只留第一次出現的位置（main 優先），免得 sortable 出現重複 id
+  const seen = new Set<string>()
+  const migrateToolbar = (ids: string[] | undefined) => (ids ?? [])
+    .map((id) => RENAMED_TOOLBAR_ACTIONS[id] ?? id)
+    .filter((id) => {
+      if (REMOVED_TOOLBAR_ACTIONS.has(id) || seen.has(id)) return false
+      seen.add(id)
+      return true
+    })
+  const toolbarMain = migrateToolbar(raw.toolbarMain)
+  const toolbarMore = migrateToolbar(raw.toolbarMore)
   if (!toolbarMain.includes('zoomIn') && !toolbarMore.includes('zoomIn')) {
     toolbarMain.unshift('zoomOut', 'zoomIn')
   }

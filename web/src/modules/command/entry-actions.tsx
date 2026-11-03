@@ -61,8 +61,6 @@ export function useEntryActions() {
     }
   }, [t])
 
-  const which = t('words.browser', { ns: 'common', defaultValue: '瀏覽器' })
-
   const actions: ActionDef[] = [
     {
       id: 'star',
@@ -72,18 +70,11 @@ export function useEntryActions() {
       run: (entry) => setEntryState(queryClient, entry.id, { starred: !entry.starred }),
     },
     {
+      // Folo 桌面版另有 openInBrowser（丟給外部瀏覽器）；web 上兩者相同，只留這個
       id: 'openInNewTab',
       label: t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中打開' }),
-      icon: 'icon-[mingcute--external-link-line]',
-      shortcut: 'B',
-      available: (entry) => !!entry.url,
-      run: (entry) => { if (entry.url) window.open(entry.url, '_blank') },
-    },
-    {
-      id: 'openInBrowser',
-      label: t('entry_actions.open_in_browser', { which }),
       icon: 'icon-[mingcute--world-2-line]',
-      shortcut: 'V',
+      shortcut: 'B',
       available: (entry) => !!entry.url,
       run: (entry) => { if (entry.url) window.open(entry.url, '_blank') },
     },

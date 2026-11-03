@@ -72,14 +72,13 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
           </MiniAction>
         )
       }
-      case 'openInBrowser':
       case 'openInNewTab': {
         if (!entry.url || rendered.has('open')) return null
         rendered.add('open')
         return (
           <MiniAction
             key={id}
-            title={t('entry_actions.open_in_browser', { which: t('words.browser', { ns: 'common', defaultValue: '瀏覽器' }) })}
+            title={t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中打開' })}
             onClick={(e) => { e.stopPropagation(); window.open(entry.url!, '_blank') }}
           >
             <WorldIcon className="size-3.5" />
