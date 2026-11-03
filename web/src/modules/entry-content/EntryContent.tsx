@@ -375,13 +375,12 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 </div>
               </div>
             </div>
-            {/* 內文（字級/行高/字體來自設定） */}
+            {/* 內文（字級/行高來自設定；字體固定跟介面一樣用 SN Pro） */}
             <div
               className="mb-32 mt-6 max-w-full cursor-auto select-text"
               style={{
                 fontSize: settings.contentFontSize,
                 lineHeight: settings.contentLineHeight,
-                fontFamily: settings.readerFontFamily === 'inherit' ? undefined : settings.readerFontFamily,
               }}
             >
               {/* Readability 三態（對應 Folo components/entry-content/ReadabilityNotice.tsx） */}

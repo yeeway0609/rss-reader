@@ -28,12 +28,10 @@ export interface Settings {
   pictureViewColumns: 'auto' | '2' | '3' | '4' | '5'
   pictureViewImageOnly: boolean
   uiTextSize: number
-  uiFontFamily: string
   contentFontSize: number
   /** 社群媒體卡片貼文字級（列表 toolbar 的縮放鈕調整） */
   socialMediaFontSize: number
   contentLineHeight: number
-  readerFontFamily: string
   dateFormat: 'relative' | 'absolute'
   codeHighlightThemeLight: string
   codeHighlightThemeDark: string
@@ -89,11 +87,9 @@ export const defaultSettings: Settings = {
   pictureViewColumns: 'auto',
   pictureViewImageOnly: false,
   uiTextSize: 16,
-  uiFontFamily: 'SN Pro',
   contentFontSize: 16,
   socialMediaFontSize: 14,
   contentLineHeight: 1.75,
-  readerFontFamily: 'inherit',
   dateFormat: 'relative',
   codeHighlightThemeLight: 'github-light',
   codeHighlightThemeDark: 'github-dark',
@@ -226,10 +222,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', resolveAccent(settings))
     document.documentElement.style.fontSize = `${settings.uiTextSize}px`
-    document.body.style.fontFamily = settings.uiFontFamily === 'system-ui'
-      ? 'system-ui, sans-serif'
-      : `"${settings.uiFontFamily}", "PingFang TC", system-ui, sans-serif`
-  }, [settings.accentColor, settings.customAccentColor, settings.uiTextSize, settings.uiFontFamily])
+  }, [settings.accentColor, settings.customAccentColor, settings.uiTextSize])
 
   /* 介面語言 */
   useEffect(() => {

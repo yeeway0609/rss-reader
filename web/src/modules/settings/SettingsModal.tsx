@@ -514,16 +514,6 @@ function AppearanceTab() {
       </SettingRow>
 
       <SectionTitle>字體排印</SectionTitle>
-      <SettingRow label="介面字體">
-        <Select
-          value={settings.uiFontFamily}
-          options={[
-            { value: 'SN Pro', label: 'SN Pro（Folo 同款）' },
-            { value: 'system-ui', label: '系統字體' },
-          ]}
-          onChange={(v) => set('uiFontFamily', v)}
-        />
-      </SettingRow>
       <SettingRow label="日期格式">
         <Select
           value={settings.dateFormat}
@@ -553,17 +543,6 @@ function AppearanceTab() {
           value={String(settings.contentLineHeight)}
           options={['1.25', '1.375', '1.5', '1.75', '2'].map((n) => ({ value: n, label: n }))}
           onChange={(v) => set('contentLineHeight', Number(v))}
-        />
-      </SettingRow>
-      <SettingRow label="閱讀字體">
-        <Select
-          value={settings.readerFontFamily}
-          options={[
-            { value: 'inherit', label: '跟隨介面' },
-            { value: 'serif', label: '襯線（明體）' },
-            { value: 'sans-serif', label: '無襯線（黑體）' },
-          ]}
-          onChange={(v) => set('readerFontFamily', v)}
         />
       </SettingRow>
 
