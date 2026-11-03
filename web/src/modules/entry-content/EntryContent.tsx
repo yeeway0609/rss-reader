@@ -26,7 +26,15 @@ import { Spring } from '@/constants/spring'
 import { ContainerToc, EdgeToc, useTocLayout } from './ContainerToc'
 import { CustomizeToolbarModal, FontZoomIcon } from '@/modules/customize-toolbar/modal'
 
-export function EntryContent({ entryId, onClose }: { entryId: number; onClose: () => void }) {
+/** 顯示文字少於這個字數就當成摘要，在內文底部提示可以取得完整內容 */
+const SHORT_CONTENT_CHARS = 300
+
+export function EntryContent({ entryId, onClose, detectShortContent = true }: {
+  entryId: number
+  onClose: () => void
+  /** 是否在短條目底部提示取得完整內容。社群貼文、圖片本來就短，覆蓋層閱讀器不提示 */
+  detectShortContent?: boolean
+}) {
   const { t } = useTranslation()
   const { settings, set } = useSettings()
   const scrollElRef = useRef<HTMLDivElement | null>(null)
@@ -82,14 +90,19 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
   // React 19 比對的是 { __html } 物件本身，每次 render 給新物件就會重設 innerHTML，
   // 把 TOC 抓到的標題、shiki 上色和複製鈕全部洗掉；所以物件也要 memo
   const contentHtml = useMemo(() => ({ __html: displayContent ?? '' }), [displayContent])
-  // 預估閱讀時間：內文純文字長度估算（中文每分鐘 500 字），<200 字不顯示
-  const readingMinutes = useMemo(() => {
+  // 內文實際顯示的字數：去掉 HTML 標籤與空白，只算看得到的文字
+  const textLength = useMemo(() => {
     if (!displayContent) return 0
     const div = document.createElement('div')
     div.innerHTML = displayContent
-    const chars = (div.textContent ?? '').replace(/\s+/g, '').length
-    return chars < 200 ? 0 : Math.max(1, Math.round(chars / 500))
+    return (div.textContent ?? '').replace(/\s+/g, '').length
   }, [displayContent])
+  // 預估閱讀時間（中文每分鐘 500 字），<200 字不顯示
+  const readingMinutes = textLength < 200 ? 0 : Math.max(1, Math.round(textLength / 500))
+  // 有些 Feed 只給摘要，要讀者回原網站；這種短條目在底部提示可以用 Readability 抓全文。
+  // 內容完全空白時上面的 effect 已經自動抓了，不用提示
+  const isShortContent = detectShortContent && !readabilityOn && !!entry?.url
+    && textLength > 0 && textLength < SHORT_CONTENT_CHARS
 
   /* 程式碼高亮（shiki，A6）：lang 缺失時用 flourite 猜測（guessCodeLanguage） */
   const contentElRef = useRef<HTMLDivElement | null>(null)
@@ -401,6 +414,18 @@ export function EntryContent({ entryId, onClose }: { entryId: number; onClose: (
                   style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
                   dangerouslySetInnerHTML={contentHtml}
                 />
+                {isShortContent && (
+                  <div className="mt-8 flex justify-center">
+                    <Button
+                      variant="outline"
+                      className="px-3 py-1 text-xs font-medium text-text-secondary"
+                      onClick={() => setReadabilityOn(true)}
+                    >
+                      <DocumentIcon className="size-3.5" />
+                      取得完整內容
+                    </Button>
+                  </div>
+                )}
                 </>
               ) : (
                 <p className="text-sm text-text-tertiary">
@@ -471,7 +496,7 @@ export function EntryModal({ entryId, onClose }: { entryId: number; onClose: () 
       onClose={onClose}
       contentClassName="h-[90vh] w-[calc(100vw-3rem)] max-w-3xl rounded-lg border border-border bg-background shadow-2xl"
     >
-      <EntryContent entryId={entryId} onClose={onClose} />
+      <EntryContent entryId={entryId} onClose={onClose} detectShortContent={false} />
     </DialogShell>
   )
 }
