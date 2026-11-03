@@ -173,7 +173,8 @@ export function SettingFeedsTab() {
           {/* Header - Sticky */}
           <div
             className={cn(
-              'sticky top-0 z-20 grid h-7 gap-3 border-b border-border bg-background/80 px-1 pb-1.5 text-xs font-medium text-text-secondary backdrop-blur-sm',
+              // 不透明底色，左右用負 margin 蓋滿捲動區的 px-8 內距：半透明或留縫的話，捲動時會從表頭透出底下的列
+              'sticky top-0 z-20 -mx-8 grid h-7 gap-3 border-b border-border bg-background px-9 pb-1.5 text-xs font-medium text-text-secondary',
               GRID_COLS_CLASSNAME,
             )}
           >
