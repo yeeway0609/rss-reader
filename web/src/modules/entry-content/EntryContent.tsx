@@ -103,9 +103,10 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     const el = scrollElRef.current
     if (el) el.scrollTop = 0
   }, [entryId])
-  // 對應 Folo 的 ReadabilityAutoToggleEffect：來源沒給全文時自動抓取一次
+  // 對應 Folo 的 ReadabilityAutoToggleEffect：來源沒給全文、或 feed 設定了自動抓取時，自動開全文模式
   useEffect(() => {
-    if (entryQuery.data && !entryQuery.data.content) setReadabilityOn(true)
+    const e = entryQuery.data
+    if (e && (!e.content || (e.feedAutoReadability && e.url))) setReadabilityOn(true)
   }, [entryQuery.data])
 
   const entry = entryQuery.data

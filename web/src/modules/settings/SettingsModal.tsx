@@ -88,9 +88,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               {activeTab.icon}
               {t(activeTab.labelKey)}
             </div>
-            <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8">
-              {tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'translation' ? <TranslationTab /> : tab === 'feeds' ? <SettingFeedsTab /> : <DataTab />}
-            </ScrollArea>
+            {tab === 'feeds' ? <SettingFeedsTab /> : (
+              <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8">
+                {tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'translation' ? <TranslationTab /> : <DataTab />}
+              </ScrollArea>
+            )}
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

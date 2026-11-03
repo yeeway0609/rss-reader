@@ -18,12 +18,13 @@ import { DropdownMenu } from '@/components/ui/context-menu'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 import { WarningIcon } from '@/components/icons'
 import { Tooltip } from '@/components/ui/tooltip'
+import { ScrollArea } from '@/components/ui/scroll-area'
 
 type SortField = 'name' | 'view' | 'unread' | 'date'
 type SortDirection = 'asc' | 'desc'
-type FeedFilter = 'all' | 'rsshub'
+type FeedFilter = 'all' | 'rsshub' | 'autoReadability'
 
-const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_110px_50px_90px]'
+const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_100px_50px_90px_60px]'
 
 /** RSSHub feed 判斷：後端把 rsshub:// 正規化成 https://rsshub.app/...（對應 Folo 的 url.startsWith("rsshub://")） */
 const isRSSHubFeed = (feed: Feed) => feed.url.startsWith('rsshub://') || feed.url.includes('rsshub.app')
@@ -44,8 +45,14 @@ export function SettingFeedsTab() {
     [allFeeds],
   )
 
+  const autoReadabilityCount = useMemo(
+    () => allFeeds.filter((f) => f.autoReadability).length,
+    [allFeeds],
+  )
+
   const filteredFeeds = useMemo(() => {
     if (filter === 'all') return allFeeds
+    if (filter === 'autoReadability') return allFeeds.filter((f) => f.autoReadability)
     return allFeeds.filter((f) => isRSSHubFeed(f))
   }, [allFeeds, filter])
 
@@ -70,16 +77,12 @@ export function SettingFeedsTab() {
     })
   }, [filteredFeeds, sortField, sortDirection])
 
-  // 找出設定視窗的捲動容器（虛擬化用）與 Radix Content（批次浮條 portal 用）
-  // — 只能改本檔，故從自身 DOM 往上找，避免動 SettingsModal / ScrollArea
+  // 批次浮條 portal 到設定視窗的 Radix Content
   const sectionRef = useRef<HTMLElement>(null)
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null)
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
   const [dialogEl, setDialogEl] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
-    const el = sectionRef.current
-    if (!el) return
-    setScrollEl(el.closest('[data-radix-scroll-area-viewport]') as HTMLElement | null)
-    setDialogEl(el.closest('[role="dialog"]') as HTMLElement | null)
+    setDialogEl(sectionRef.current?.closest('[role="dialog"]') as HTMLElement | null)
   }, [])
 
   const handleSort = useCallback((field: SortField) => {
@@ -125,6 +128,19 @@ export function SettingFeedsTab() {
     onSettled: () => queryClient.invalidateQueries(), // 部分成功也要刷新
   })
 
+  const toggleAutoReadability = useMutation({
+    mutationFn: ({ id, on }: { id: number; on: boolean }) => api.updateFeed(id, { autoReadability: on }),
+    onMutate: ({ id, on }) => {
+      queryClient.setQueryData<Feed[]>(['feeds'], (old) =>
+        old?.map((f) => (f.id === id ? { ...f, autoReadability: on ? 1 : 0 } : f)))
+    },
+    onError: (err) => toast.error(`設定失敗：${err.message}`),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['feeds'] })
+      queryClient.invalidateQueries({ queryKey: ['entry'] })
+    },
+  })
+
   const batchUnsubscribe = useMutation({
     mutationFn: async () => {
       await Promise.all([...selectedFeeds].map((id) => api.deleteFeed(id)))
@@ -153,28 +169,26 @@ export function SettingFeedsTab() {
   )
 
   return (
-    <section ref={sectionRef} className="relative mt-4 pb-8">
-      <div className="mb-2 flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold">{t('feeds.subscription')}</h2>
-        {allFeeds.length > 0 && (
-          <Select
-            value={filter}
-            options={[
-              { value: 'all', label: t('feeds.filter.all', { count: allFeeds.length }) },
-              { value: 'rsshub', label: t('feeds.filter.rsshub', { count: rsshubFeedsCount }) },
-            ]}
-            onChange={(v) => setFilter(v as FeedFilter)}
-          />
-        )}
-      </div>
-
-      {filteredFeeds.length > 0 && (
-        <div className="mt-6 space-y-0.5">
-          {/* Header - Sticky */}
+    <section ref={sectionRef} className="relative flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 px-8 pt-4">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-lg font-semibold">{t('feeds.subscription')}</h2>
+          {allFeeds.length > 0 && (
+            <Select
+              value={filter}
+              options={[
+                { value: 'all', label: t('feeds.filter.all', { count: allFeeds.length }) },
+                { value: 'rsshub', label: t('feeds.filter.rsshub', { count: rsshubFeedsCount }) },
+                { value: 'autoReadability', label: `自動取得完整內容 (${autoReadabilityCount})` },
+              ]}
+              onChange={(v) => setFilter(v as FeedFilter)}
+            />
+          )}
+        </div>
+        {filteredFeeds.length > 0 && (
           <div
             className={cn(
-              // 不透明底色，左右用負 margin 蓋滿捲動區的 px-8 內距：半透明或留縫的話，捲動時會從表頭透出底下的列
-              'sticky top-0 z-20 -mx-8 grid h-7 gap-3 border-b border-border bg-background px-9 pb-1.5 text-xs font-medium text-text-secondary',
+              '-mx-8 mt-3 grid h-8 items-center gap-3 border-b border-border px-9 text-xs font-medium text-text-secondary',
               GRID_COLS_CLASSNAME,
             )}
           >
@@ -186,8 +200,16 @@ export function SettingFeedsTab() {
             <div className="text-left">資料夾</div>
             <HeaderButton field="unread" className="text-center">未讀</HeaderButton>
             <HeaderButton field="date" className="text-nowrap text-center">最後更新</HeaderButton>
+            <Tooltip label="打開文章時自動取得完整內容">
+              <div className="text-nowrap text-center">自動全文</div>
+            </Tooltip>
           </div>
+        )}
+      </div>
 
+      <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8" viewportRef={setScrollEl}>
+      {filteredFeeds.length > 0 && (
+        <div className="mt-0.5">
           {/* Feed List（虛擬化，照 Folo feeds.tsx 的絕對定位 + translateY 版型） */}
           <div className="relative w-full" style={{ height: `${rowVirtualizer.getTotalSize()}px` }}>
             {rowVirtualizer.getVirtualItems().map((virtualRow) => {
@@ -210,6 +232,7 @@ export function SettingFeedsTab() {
                     feed={feed}
                     selected={selectedFeeds.has(feed.id)}
                     onSelect={toggleOne}
+                    onToggleAutoReadability={(id, on) => toggleAutoReadability.mutate({ id, on })}
                   />
                 </div>
               )
@@ -217,6 +240,7 @@ export function SettingFeedsTab() {
           </div>
         </div>
       )}
+      </ScrollArea>
 
       {/* 底部批次操作列（照 Folo 的 accent 玻璃浮條，absolute inset-x-0 bottom-3）：
           portal 到設定視窗的 Radix Content，固定貼在視窗可視範圍底部而不隨內容捲動；
@@ -318,10 +342,11 @@ export function SettingFeedsTab() {
   )
 }
 
-function FeedRow({ feed, selected, onSelect }: {
+function FeedRow({ feed, selected, onSelect, onToggleAutoReadability }: {
   feed: Feed
   selected: boolean
   onSelect: (id: number, checked: boolean) => void
+  onToggleAutoReadability: (id: number, on: boolean) => void
 }) {
   const { t } = useTranslation()
   const viewDef = views.find((v) => v.view === feed.group)
@@ -370,6 +395,9 @@ function FeedRow({ feed, selected, onSelect }: {
       <div className="text-center tabular-nums text-text-secondary">{feed.unread || '—'}</div>
       <div className="text-center text-xs text-text-tertiary">
         {feed.lastFetchedAt ? <RelativeTime date={feed.lastFetchedAt} /> : '—'}
+      </div>
+      <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+        <CheckboxLite checked={!!feed.autoReadability} onChange={(v) => onToggleAutoReadability(feed.id, v)} />
       </div>
     </div>
   )

@@ -53,6 +53,8 @@ if (!entryCols.includes('readability_content')) db.exec('ALTER TABLE entries ADD
 // feeds.image：頻道圖（Threads/Twitter 等社群 feed 的用戶頭貼）
 const feedCols = db.prepare("SELECT name FROM pragma_table_info('feeds')").all().map((c) => c.name)
 if (!feedCols.includes('image')) db.exec('ALTER TABLE feeds ADD COLUMN image TEXT')
+// feeds.auto_readability：只給摘要的 feed，打開文章時自動用全文模式抓原文
+if (!feedCols.includes('auto_readability')) db.exec('ALTER TABLE feeds ADD COLUMN auto_readability INTEGER NOT NULL DEFAULT 0')
 
 // settings：單列 JSON（自架單人版不需要 Folo 的同步佇列）
 db.exec('CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)')
@@ -77,10 +79,11 @@ export function getFeedByUrl(url) {
   return db.prepare('SELECT id, url, title FROM feeds WHERE url = ?').get(url)
 }
 
-export function updateFeed(id, { title, folder, group }) {
+export function updateFeed(id, { title, folder, group, autoReadability }) {
   if (title !== undefined) db.prepare('UPDATE feeds SET title = ? WHERE id = ?').run(title, id)
   if (folder !== undefined) db.prepare('UPDATE feeds SET folder = ? WHERE id = ?').run(folder || null, id)
   if (group !== undefined) db.prepare('UPDATE feeds SET group_name = ? WHERE id = ?').run(group, id)
+  if (autoReadability !== undefined) db.prepare('UPDATE feeds SET auto_readability = ? WHERE id = ?').run(autoReadability ? 1 : 0, id)
 }
 
 export function deleteFeed(id) {
@@ -120,7 +123,7 @@ export function upsertFeed({ url, title, htmlUrl, group, folder }) {
 export function listFeeds() {
   return db.prepare(`
     SELECT f.id, f.url, f.title, f.html_url AS htmlUrl, f.image, f.group_name AS "group", f.folder,
-           f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError,
+           f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError, f.auto_readability AS autoReadability,
            COALESCE(u.unread, 0) AS unread
     FROM feeds f
     LEFT JOIN (SELECT feed_id, COUNT(*) AS unread FROM entries WHERE read = 0 GROUP BY feed_id) u
@@ -226,7 +229,7 @@ export function searchFeeds(keyword, limit) {
   const like = likePattern(keyword)
   return db.prepare(`
     SELECT f.id, f.url, f.title, f.html_url AS htmlUrl, f.image, f.group_name AS "group", f.folder,
-           f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError,
+           f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError, f.auto_readability AS autoReadability,
            COALESCE(u.unread, 0) AS unread
     FROM feeds f
     LEFT JOIN (SELECT feed_id, COUNT(*) AS unread FROM entries WHERE read = 0 GROUP BY feed_id) u
@@ -244,7 +247,7 @@ export function getEntry(id) {
   return db.prepare(`
     SELECT e.id, e.feed_id AS feedId, e.guid, e.title, e.url, e.author, e.content, e.image, e.media,
            e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl,
-           f.image AS feedImage
+           f.image AS feedImage, f.auto_readability AS feedAutoReadability
     FROM entries e JOIN feeds f ON f.id = e.feed_id
     WHERE e.id = ?
   `).get(id)

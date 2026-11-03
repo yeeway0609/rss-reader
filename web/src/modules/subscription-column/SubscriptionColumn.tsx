@@ -317,6 +317,19 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       },
       { type: 'separator' },
       buildMoveToCategorySubmenu(feed),
+      {
+        label: feed.autoReadability ? '關閉自動取得全文' : '自動取得全文',
+        onClick: () => {
+          const next = !feed.autoReadability
+          api.updateFeed(feed.id, { autoReadability: next })
+            .then(() => {
+              toast.success(next ? `「${feed.title}」的文章會自動取得全文` : `「${feed.title}」已關閉自動取得全文`)
+              queryClient.invalidateQueries({ queryKey: ['feeds'] })
+              queryClient.invalidateQueries({ queryKey: ['entry'] })
+            })
+            .catch((err: Error) => toast.error(`設定失敗：${err.message}`))
+        },
+      },
       { type: 'separator' },
       { label: t('sidebar.feed_actions.open_feed_in_browser', { which: whichTab }), onClick: () => window.open(feed.url, '_blank') },
       { label: t('sidebar.feed_actions.open_site_in_browser', { which: whichTab }), onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
