@@ -2,11 +2,11 @@
 // 路由定義改為執行期從自架 RSSHub 的 /api/namespace/:ns 取得（完整、免手工維護），
 // 這裡只留平台清單與 Folo 的 path 解析邏輯（packages/internal/utils/src/path-parser.ts 對應物）。
 
-/** 顯示哪些平台（只保留訂閱中使用的網站） */
+/** 顯示哪些平台（只保留訂閱中使用的網站）；categories 是 common 的 discover.category.* key */
 export const NAMESPACES = [
-  { namespace: 'twitter', name: 'X (Twitter)', url: 'x.com', categories: ['社群媒體'] },
-  { namespace: 'threads', name: 'Threads', url: 'threads.net', categories: ['社群媒體'] },
-  { namespace: 'pixiv', name: 'Pixiv', url: 'pixiv.net', categories: ['圖片'] },
+  { namespace: 'twitter', name: 'X (Twitter)', url: 'x.com', categories: ['social-media'] },
+  { namespace: 'threads', name: 'Threads', url: 'threads.net', categories: ['social-media'] },
+  { namespace: 'pixiv', name: 'Pixiv', url: 'pixiv.net', categories: ['picture'] },
 ] as const
 
 /** 置頂的路由（依 routePath 比對），其餘維持 RSSHub 回傳的順序 */

@@ -24,7 +24,7 @@ type SortField = 'name' | 'view' | 'unread' | 'date'
 type SortDirection = 'asc' | 'desc'
 type FeedFilter = 'all' | 'rsshub' | 'autoReadability'
 
-const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_100px_50px_90px_60px]'
+const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_100px_50px_90px_80px]'
 
 /** RSSHub feed 判斷：後端把 rsshub:// 正規化成 https://rsshub.app/...（對應 Folo 的 url.startsWith("rsshub://")） */
 const isRSSHubFeed = (feed: Feed) => feed.url.startsWith('rsshub://') || feed.url.includes('rsshub.app')
@@ -120,11 +120,11 @@ export function SettingFeedsTab() {
       await Promise.all([...selectedFeeds].map((id) => api.updateFeed(id, { group: view })))
     },
     onSuccess: (_d, view) => {
-      toast.success(`已移動 ${selectedFeeds.size} 個 Feed`)
+      toast.success(t('lite.feeds.moved', { count: selectedFeeds.size }))
       setSelectedFeeds(new Set())
       void view
     },
-    onError: (err) => toast.error(`移動失敗：${err.message}`),
+    onError: (err) => toast.error(t('lite.feeds.move_failed', { message: err.message })),
     onSettled: () => queryClient.invalidateQueries(), // 部分成功也要刷新
   })
 
@@ -134,7 +134,7 @@ export function SettingFeedsTab() {
       queryClient.setQueryData<Feed[]>(['feeds'], (old) =>
         old?.map((f) => (f.id === id ? { ...f, autoReadability: on ? 1 : 0 } : f)))
     },
-    onError: (err) => toast.error(`設定失敗：${err.message}`),
+    onError: (err) => toast.error(t('lite.feeds.update_failed', { message: err.message })),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['feeds'] })
       queryClient.invalidateQueries({ queryKey: ['entry'] })
@@ -146,10 +146,10 @@ export function SettingFeedsTab() {
       await Promise.all([...selectedFeeds].map((id) => api.deleteFeed(id)))
     },
     onSuccess: () => {
-      toast.success(`已取消訂閱 ${selectedFeeds.size} 個 Feed`)
+      toast.success(t('lite.feeds.unsubscribed', { count: selectedFeeds.size }))
       setSelectedFeeds(new Set())
     },
-    onError: (err) => toast.error(`取消訂閱失敗：${err.message}`),
+    onError: (err) => toast.error(t('lite.feeds.unsubscribe_failed', { message: err.message })),
     onSettled: () => queryClient.invalidateQueries(),
   })
 
@@ -170,16 +170,15 @@ export function SettingFeedsTab() {
 
   return (
     <section ref={sectionRef} className="relative flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 px-8 pt-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">{t('feeds.subscription')}</h2>
+      <div className="shrink-0 px-8">
+        <div className="flex items-center justify-end gap-4">
           {allFeeds.length > 0 && (
             <Select
               value={filter}
               options={[
                 { value: 'all', label: t('feeds.filter.all', { count: allFeeds.length }) },
                 { value: 'rsshub', label: t('feeds.filter.rsshub', { count: rsshubFeedsCount }) },
-                { value: 'autoReadability', label: `自動取得完整內容 (${autoReadabilityCount})` },
+                { value: 'autoReadability', label: t('lite.feeds.filter.auto_readability', { count: autoReadabilityCount }) },
               ]}
               onChange={(v) => setFilter(v as FeedFilter)}
             />
@@ -197,10 +196,10 @@ export function SettingFeedsTab() {
             </div>
             <HeaderButton field="name">{t('feeds.tableHeaders.name')}</HeaderButton>
             <HeaderButton field="view" className="ml-4">{t('feeds.tableHeaders.view')}</HeaderButton>
-            <div className="text-left">資料夾</div>
-            <HeaderButton field="unread" className="text-center">未讀</HeaderButton>
-            <HeaderButton field="date" className="text-nowrap text-center">最後更新</HeaderButton>
-            <div className="text-nowrap text-center">自動全文</div>
+            <div className="text-left">{t('feed_form.category', { ns: 'app' })}</div>
+            <HeaderButton field="unread" className="text-center">{t('words.unread', { ns: 'app' })}</HeaderButton>
+            <HeaderButton field="date" className="text-nowrap text-center">{t('lite.feeds.column.last_updated')}</HeaderButton>
+            <div className="text-nowrap text-center">{t('lite.feeds.column.auto_readability')}</div>
           </div>
         )}
       </div>
@@ -319,7 +318,7 @@ export function SettingFeedsTab() {
                     onClick={async () => {
                       if (await confirmDialog({
                         title: t('feeds.tableSelected.unsubscribe', { defaultValue: '取消訂閱' }),
-                        description: `此操作將取消訂閱選取的 ${selectedFeeds.size} 個 Feed，且無法復原。`,
+                        description: t('lite.feeds.unsubscribe_confirm', { count: selectedFeeds.size }),
                         confirmText: t('feeds.tableSelected.unsubscribe', { defaultValue: '取消訂閱' }),
                         danger: true,
                       })) batchUnsubscribe.mutate()
@@ -389,10 +388,10 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability }: {
       <div className="ml-4 truncate text-text-secondary">
         {viewDef ? t(viewDef.i18nKey, { ns: 'common', defaultValue: viewDef.label }) : feed.group}
       </div>
-      <div className="truncate text-text-secondary">{feed.folder ?? '—'}</div>
-      <div className="text-center tabular-nums text-text-secondary">{feed.unread || '—'}</div>
+      <div className="truncate text-text-secondary">{feed.folder ?? '-'}</div>
+      <div className="text-center tabular-nums text-text-secondary">{feed.unread || '-'}</div>
       <div className="text-center text-xs text-text-tertiary">
-        {feed.lastFetchedAt ? <RelativeTime date={feed.lastFetchedAt} /> : '—'}
+        {feed.lastFetchedAt ? <RelativeTime date={feed.lastFetchedAt} /> : '-'}
       </div>
       <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
         <CheckboxLite checked={!!feed.autoReadability} onChange={(v) => onToggleAutoReadability(feed.id, v)} />

@@ -1,4 +1,5 @@
 import type { ViewName } from './constants/views'
+import i18next from './i18n'
 
 export interface Feed {
   id: number
@@ -69,7 +70,7 @@ export interface Selection {
  * 這裡統一換成中文；中途取消的 AbortError 不是 TypeError，照原樣往上丟 */
 function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   return fetch(input, init).catch((err: unknown) => {
-    if (err instanceof TypeError) throw new Error('無法連線到伺服器', { cause: err })
+    if (err instanceof TypeError) throw new Error(i18next.t('lite.api.connection_failed'), { cause: err })
     throw err
   })
 }

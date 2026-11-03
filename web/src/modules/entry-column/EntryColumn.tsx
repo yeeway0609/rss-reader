@@ -18,6 +18,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { IconSwap } from '@/components/ui/icon-swap'
 import { useTranslation } from 'react-i18next'
+import i18next from 'i18next'
 import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEntryActions } from '@/modules/command/entry-actions'
@@ -212,7 +213,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           if (!status.running) {
             clearInterval(poll)
             queryClient.invalidateQueries()
-            toast.success(`已完成更新（${status.done} 個 Feed）`)
+            toast.success(t('lite.entry.refresh_done', { count: status.done }))
             resolve()
           }
         } catch {
@@ -367,7 +368,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
             {selection.view === 'SocialMedia' && (['zoomOut', 'zoomIn'] as const).map((id) => (
               <HeaderButton
                 key={id}
-                title={`${id === 'zoomIn' ? '放大' : '縮小'}貼文字體（${settings.socialMediaFontSize}px）`}
+                title={t(id === 'zoomIn' ? 'lite.entry.post_zoom_in_size' : 'lite.entry.post_zoom_out_size', { size: settings.socialMediaFontSize })}
                 onClick={() => set('socialMediaFontSize',
                   Math.min(24, Math.max(12, settings.socialMediaFontSize + (id === 'zoomIn' ? 2 : -2))))}
               >
@@ -486,7 +487,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
           ) : (
             <>
               <FoloLogo className="size-9" />
-              <p className="text-sm">這裡還沒有內容</p>
+              <p className="text-sm">{t('lite.entry.empty')}</p>
             </>
           )}
         </div>
@@ -651,8 +652,8 @@ function dateLabel(ts: number): string {
   const today = new Date()
   const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const diffDays = Math.round((startOfDay(today) - startOfDay(d)) / 86400000)
-  if (diffDays === 0) return '今天'
-  if (diffDays === 1) return '昨天'
+  if (diffDays === 0) return i18next.t('time.today', { ns: 'common' })
+  if (diffDays === 1) return i18next.t('time.yesterday', { ns: 'common' })
   return d.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric' })
 }
 

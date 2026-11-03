@@ -4,6 +4,7 @@
 // 差異：Folo 用 Fuse.js 查瀏覽器端本地 DB，這裡打後端 /api/search。
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { Command } from 'cmdk'
+import { useTranslation } from 'react-i18next'
 import { api, type Feed, type SearchEntry, type SearchResult } from '@/api'
 import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
@@ -21,17 +22,18 @@ const PAGE_SIZE = 16
 
 type SearchType = 'all' | 'entry' | 'feed'
 
-const TYPE_OPTIONS: { value: SearchType; label: string }[] = [
-  { value: 'all', label: '全部' },
-  { value: 'entry', label: '條目' },
-  { value: 'feed', label: 'Feed' },
-]
 
 export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
   onClose: () => void
   onSelectEntry: (entry: SearchEntry) => void
   onSelectFeed: (feed: Feed) => void
 }) {
+  const { t } = useTranslation()
+  const typeOptions: { value: SearchType; label: string }[] = [
+    { value: 'all', label: t('search.options.all') },
+    { value: 'entry', label: t('search.options.entry') },
+    { value: 'feed', label: 'Feed' },
+  ]
   const [keyword, setKeyword] = useState('')
   const [result, setResult] = useState<SearchResult>(EMPTY)
   const [type, setType] = useState<SearchType>('all')
@@ -115,7 +117,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
       onOpenChange={(open) => !open && onClose()}
       shouldFilter={false}
       loop
-      label="搜尋"
+      label={t('words.search')}
       onKeyDown={handleKeyDown}
       overlayClassName="dialog-overlay pointer-events-none fixed inset-0 z-50 bg-black/40"
       contentClassName={cn(
@@ -133,7 +135,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
         onValueChange={setKeyword}
         onCompositionStart={onCompositionStart}
         onCompositionEnd={onCompositionEnd}
-        placeholder="搜尋條目、網址與 Feed"
+        placeholder={t('lite.search.placeholder')}
         className="w-full shrink-0 border-b border-border bg-transparent p-4 px-5 text-lg leading-4 outline-none placeholder:text-text-tertiary"
       />
       {/* 對應 Folo 的 status-bar：查詢中時跑一條掃描線 */}
@@ -150,7 +152,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
               {hasKeyword ? (
                 <>
                   <SadIcon className="size-8 opacity-60" />
-                  <span className="text-sm">找不到符合的結果</span>
+                  <span className="text-sm">{t('lite.search.no_results')}</span>
                 </>
               ) : (
                 <SearchIcon className="size-12 opacity-30" />
@@ -159,14 +161,14 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 
             {renderedEntries.length > 0 && (
               <Command.Group
-                heading={<GroupHeading icon={<PaperIcon className="size-4" />} title="條目" />}
+                heading={<GroupHeading icon={<PaperIcon className="size-4" />} title={t('search.group.entries')} />}
                 className="flex w-full min-w-0 flex-col py-2"
               >
                 {renderedEntries.map((entry) => (
                   <SearchItem
                     key={`entry-${entry.id}`}
                     value={`entry-${entry.id}`}
-                    title={entry.title || '（無標題）'}
+                    title={entry.title || t('lite.search.untitled')}
                     subtitle={entry.feedTitle}
                     iconTitle={entry.feedTitle}
                     siteUrl={entry.feedHtmlUrl}
@@ -198,19 +200,19 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
             )}
 
             {canLoadMore && (
-              <div className="py-3 text-center text-xs text-text-tertiary">捲動載入更多…</div>
+              <div className="py-3 text-center text-xs text-text-tertiary">{t('lite.search.scroll_more')}</div>
             )}
           </Command.List>
         </ScrollArea>
 
         <div className="relative flex items-center justify-between px-3 py-2">
           <div className="flex items-center gap-2 text-sm text-text">
-            <span className="shrink-0">搜尋類型</span>
-            <Select value={type} options={TYPE_OPTIONS} onChange={setType} />
+            <span className="shrink-0">{t('search.options.search_type')}</span>
+            <Select value={type} options={typeOptions} onChange={setType} />
           </div>
-          <Tooltip label="搜尋只涵蓋已下載到本機的內容，不會連到原站">
+          <Tooltip label={t('lite.search.local_hint')}>
             <small className="flex shrink-0 items-center gap-1 opacity-80">
-              <span>{hasKeyword ? `${total} 筆結果` : '本地搜尋'}</span>
+              <span>{hasKeyword ? t('lite.search.result_count', { count: total }) : t('lite.search.local')}</span>
               <span className="icon-[mingcute--question-line] size-3.5" />
             </small>
           </Tooltip>

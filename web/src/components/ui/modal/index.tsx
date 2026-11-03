@@ -4,6 +4,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
 import { CloseIcon } from '@/components/icons'
+import { useTranslation } from 'react-i18next'
 
 /** modal 開啟期間掛起全域清單快速鍵（Esc/←→ 等交給 Radix） */
 export function useOverlayFlag() {
@@ -80,6 +81,7 @@ export function DialogShell({ onClose, children, contentClassName }: {
   children: ReactNode
   contentClassName?: string
 }) {
+  const { t } = useTranslation('common')
   useOverlayFlag()
   const zIndex = useOverlayZIndex()
   return (
@@ -93,7 +95,7 @@ export function DialogShell({ onClose, children, contentClassName }: {
             contentClassName,
           )}
         >
-          <DialogPrimitive.Title className="sr-only">內容</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">{t('lite.ui.dialog_content')}</DialogPrimitive.Title>
           {children}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

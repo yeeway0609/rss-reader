@@ -20,6 +20,7 @@ import { ShortcutsModal } from '@/modules/shortcuts/ShortcutsModal'
 import { SearchCmdK } from '@/modules/command/SearchCmdK'
 import { ConfirmDialogHost } from '@/components/ui/modal/confirm'
 import { Tooltip } from '@/components/ui/tooltip'
+import { useTranslation } from 'react-i18next'
 import { MotionConfig } from 'motion/react'
 import type { EntrySummary, Feed, SearchEntry } from '@/api'
 
@@ -337,6 +338,7 @@ function Splitter({ onDrag, getStart, onEnd, onReset }: {
   /** 雙擊還原預設寬度（對應 Folo PanelSplitter 的 onDoubleClick 用法） */
   onReset: () => void
 }) {
+  const { t } = useTranslation()
   const [dragging, setDragging] = useState(false)
   const state = useRef({ startX: 0, startWidth: 0 })
   // onEnd 走 ref：pointerdown 當下捕的 closure 抓的是拖拉前的寬度 state，
@@ -376,7 +378,7 @@ function Splitter({ onDrag, getStart, onEnd, onReset }: {
 
   return (
     <div className="relative h-full w-0 shrink-0">
-      <Tooltip label="拖曳調整寬度・雙擊還原預設">
+      <Tooltip label={t('lite.layout.splitter_hint')}>
         <div
           tabIndex={-1}
           onPointerDown={onPointerDown}

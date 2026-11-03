@@ -72,7 +72,6 @@ export interface S3Settings {
   endpoint: string
   region: string
   bucket: string
-  prefix: string
   accessKeyId: string
   /** 空字串＝不變更（沿用後端既有的金鑰）；null＝明確清除 */
   secretAccessKey: string | null
@@ -84,7 +83,6 @@ export const defaultS3Settings: S3Settings = {
   endpoint: '',
   region: 'auto',
   bucket: '',
-  prefix: 'folo-lite/',
   accessKeyId: '',
   secretAccessKey: '',
 }

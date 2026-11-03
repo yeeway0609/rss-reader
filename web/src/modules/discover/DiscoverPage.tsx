@@ -52,7 +52,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
     <div className="relative flex size-full flex-col overflow-y-auto p-6">
       <button
         onClick={onClose}
-        title="關閉 (Esc)"
+        title={t('lite.discover.close')}
         className="absolute right-4 top-4 z-10 flex size-8 items-center justify-center rounded-full text-text-secondary hover:bg-fill hover:text-text"
       >
         <CloseIcon className="size-5" />
@@ -73,14 +73,14 @@ export function DiscoverPage({ feeds, onClose }: Props) {
                   autoFocus
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="輸入網址或 rsshub:// 路由…"
+                  placeholder={t('lite.discover.input_placeholder')}
                   className="h-12 text-base"
                 />
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
                   <span>💡 {t('discover.tips.auto_detect')}</span>
                   <span>•</span>
-                  {detectedType === 'search' && <span>單機版不支援關鍵字搜尋，請貼上網址（Feed、網站或 rsshub:// 路由都可以）</span>}
-                  {detectedType === 'rss' && <span>網站網址會自動探索頁面裡的 Feed</span>}
+                  {detectedType === 'search' && <span>{t('lite.discover.search_unsupported')}</span>}
+                  {detectedType === 'rss' && <span>{t('lite.discover.rss_autodetect')}</span>}
                   {detectedType === 'rsshub' && (
                     <a
                       href="https://rsshub-doc.pages.dev/"
@@ -235,6 +235,7 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
   isSubscribed: boolean
   onSubscribe: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <div className="select-text overflow-hidden rounded-lg border border-border bg-background/80 backdrop-blur-xl">
       <div className="p-4 pb-2">
@@ -277,7 +278,7 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
           </div>
         )}
         <div className="mt-4 flex items-center justify-between gap-4">
-          <div className="text-sm text-text-secondary">{data.itemCount} 個條目</div>
+          <div className="text-sm text-text-secondary">{t('lite.discover.item_count', { count: data.itemCount })}</div>
           <div className="flex items-center gap-2">
             {/* 對應 Folo FeedCardActions 的預覽鈕：lite 沒有 feed 內頁路由，改開新分頁 */}
             {!isSubscribed && (
@@ -285,12 +286,12 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
                 variant="ghost"
                 onClick={() => window.open(data.siteUrl ?? data.feedUrl, '_blank', 'noopener')}
               >
-                預覽
+                {t('discover.preview')}
               </Button>
             )}
             {/* 已跟隨也可再開表單更新（對應 Folo DiscoverFeedCard 的 Followed 按鈕） */}
             <Button variant={isSubscribed ? 'outline' : 'primary'} onClick={onSubscribe}>
-              {isSubscribed ? '已訂閱' : '訂閱'}
+              {isSubscribed ? t('lite.discover.subscribed') : t('feed_form.follow')}
             </Button>
           </div>
         </div>
@@ -304,6 +305,7 @@ function PlatformCard({ meta, onRouteClick }: {
   meta: (typeof NAMESPACES)[number]
   onRouteClick: (route: RSSHubRoute, nsName: string) => void
 }) {
+  const { t } = useTranslation()
   const nsQuery = useQuery<RSSHubNamespace>({
     queryKey: ['rsshub-ns', meta.namespace],
     queryFn: () => api.rsshubNamespace(meta.namespace),
@@ -334,19 +336,19 @@ function PlatformCard({ meta, onRouteClick }: {
           </h3>
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             {!nsQuery.isLoading && !nsQuery.isError && (
-              <span className="text-text-tertiary">{routes.length} 條路由</span>
+              <span className="text-text-tertiary">{t('lite.discover.route_count', { count: routes.length })}</span>
             )}
             {meta.categories.map((c) => (
-              <span key={c} className="rounded-full bg-accent/10 px-2 py-0.5 leading-5 text-accent">{c}</span>
+              <span key={c} className="rounded-full bg-accent/10 px-2 py-0.5 leading-5 text-accent">{t(`discover.category.${c}`, { ns: 'common' })}</span>
             ))}
           </div>
         </div>
       </div>
       <div className="p-4 pt-2">
-        {nsQuery.isLoading && <p className="py-2 text-sm text-text-tertiary">正在從 RSSHub 讀取路由…</p>}
+        {nsQuery.isLoading && <p className="py-2 text-sm text-text-tertiary">{t('lite.discover.loading_routes')}</p>}
         {nsQuery.isError && (
           <p className="py-2 text-sm text-red-500">
-            無法取得路由清單：{(nsQuery.error as Error).message}（確認本地 RSSHub 有在運行）
+            {t('lite.discover.routes_load_failed', { error: (nsQuery.error as Error).message })}
           </p>
         )}
         <ul className="text-text">
@@ -367,7 +369,7 @@ function PlatformCard({ meta, onRouteClick }: {
                 </div>
                 {route.features && (route.features.requireConfig === true ||
                   (Array.isArray(route.features.requireConfig) && route.features.requireConfig.length > 0)) && (
-                  <span title="此路由需要實例設定憑證" className="shrink-0 text-xs text-amber-500">需憑證</span>
+                  <span title={t('lite.discover.requires_config_tooltip')} className="shrink-0 text-xs text-amber-500">{t('lite.discover.requires_config')}</span>
                 )}
               </div>
             </li>
@@ -386,6 +388,7 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
   onClose: () => void
   onPreview: (url: string) => void
 }) {
+  const { t } = useTranslation()
   const params = useMemo(() => parseRouteParams(route, namespace), [route, namespace])
   const defaults = useMemo(
     () => Object.fromEntries(params.filter((p) => p.defaultValue).map((p) => [p.key, p.defaultValue!])),
@@ -429,7 +432,7 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
           <button
             type="button"
             onClick={copyUrl}
-            title="複製"
+            title={t('words.copy', { ns: 'common' })}
             className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded text-text-tertiary opacity-0 transition-opacity hover:bg-fill hover:text-text group-hover:opacity-100"
           >
             <span className={cn('size-3.5', copied ? 'icon-[mingcute--check-line] text-green-500' : 'icon-[mingcute--copy-2-line]')} />
@@ -439,7 +442,7 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
           <p className="whitespace-pre-line text-xs text-text-secondary">{route.description}</p>
         )}
         {params.length === 0 && (
-          <p className="text-sm text-text-tertiary">這條路由不需要參數，直接預覽即可。</p>
+          <p className="text-sm text-text-tertiary">{t('lite.discover.no_params')}</p>
         )}
         {params.map((p, i) => {
           const showRequired = isMissing(p) && (triedPreview || touched[p.key])
@@ -454,7 +457,7 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
                 <Select
                   value={(values[p.key] ?? p.defaultValue) || '__default__'}
                   options={[
-                    ...(p.optional ? [{ value: '__default__', label: '（預設）' }] : []),
+                    ...(p.optional ? [{ value: '__default__', label: t('discover.default_option') }] : []),
                     ...p.options.map((o) => ({ value: o.value, label: o.label })),
                   ]}
                   onChange={(v) => {
@@ -475,7 +478,7 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
                 />
               )}
               {showRequired && (
-                <p id={`route-param-${p.key}-error`} className="pl-3 text-xs text-red-500">必填</p>
+                <p id={`route-param-${p.key}-error`} className="pl-3 text-xs text-red-500">{t('lite.discover.required')}</p>
               )}
               {p.description && (
                 <p className="w-full break-all pl-3 text-xs text-text-secondary">{p.description}</p>
@@ -485,7 +488,7 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
         })}
         {/* 不 disable：按下去才能告訴使用者還缺哪個參數 */}
         <Button type="submit" className="w-full">
-          預覽
+          {t('discover.preview')}
         </Button>
       </form>
     </Modal>
@@ -531,9 +534,9 @@ function ImportOpmlModal({ onClose }: { onClose: () => void }) {
         </label>
         {importMutation.isSuccess && (
           <p className="text-sm text-green-600">
-            匯入完成：新增 {importMutation.data.added} 個 Feed
-            {importMutation.data.existing > 0 && `，${importMutation.data.existing} 個原本就已訂閱`}
-            {importMutation.data.added > 0 ? '，正在背景抓取內容。' : '。'}
+            {t('lite.discover.import_done', { count: importMutation.data.added })}
+            {importMutation.data.existing > 0 && t('lite.discover.import_existing', { count: importMutation.data.existing })}
+            {importMutation.data.added > 0 ? t('lite.discover.import_fetching') : t('lite.discover.import_end')}
           </p>
         )}
         {importMutation.isError && (
@@ -545,7 +548,7 @@ function ImportOpmlModal({ onClose }: { onClose: () => void }) {
           isLoading={importMutation.isPending}
           className="w-full"
         >
-          匯入
+          {t('words.import')}
         </Button>
       </div>
     </Modal>

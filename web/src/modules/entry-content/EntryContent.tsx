@@ -78,7 +78,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   // 失敗就關掉翻譯，並清掉這筆快取：留著錯誤狀態的話，下次再按會立刻又被這裡關掉，沒機會重試
   useEffect(() => {
     if (!translateOn || !translationQuery.error) return
-    toast.error(`翻譯失敗：${(translationQuery.error as Error).message}`)
+    toast.error(t('lite.reader.translate_failed', { message: (translationQuery.error as Error).message }))
     setTranslateOn(false)
     queryClient.removeQueries({ queryKey: translationOptions.queryKey, exact: true })
   }, [translateOn, translationQuery.error]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -180,7 +180,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
             const copyBtn = document.createElement('button')
             copyBtn.className = 'absolute right-2 top-2 z-[1] flex size-7 items-center justify-center rounded-md bg-black/30 text-white/80 opacity-0 backdrop-blur transition-opacity duration-200 group-hover/code:opacity-100 hover:bg-black/50'
             copyBtn.innerHTML = '<span class="icon-[mingcute--copy-line] size-3.5"></span>'
-            copyBtn.title = '複製程式碼'
+            copyBtn.title = t('lite.reader.copy_code')
             copyBtn.addEventListener('click', async () => {
               // 複製失敗（非安全來源、權限被拒）就不要亮打勾
               try { await navigator.clipboard.writeText(text) } catch { return }
@@ -204,7 +204,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
         <div className="flex min-w-0 flex-1 items-center gap-1 truncate leading-tight text-text-secondary">
           <button
             onClick={onClose}
-            title="關閉 (Esc)"
+            title={t('lite.reader.close_esc')}
             className="inline-flex shrink-0 items-center rounded-full bg-transparent p-2 text-text-secondary hover:bg-fill hover:text-text"
           >
             <CloseIcon className="size-5" />
@@ -241,7 +241,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                   return (
                     <ActionButton
                       key={id}
-                      tooltip={`${id === 'zoomIn' ? '放大' : '縮小'}內文字體（${settings.contentFontSize}px）`}
+                      tooltip={t(id === 'zoomIn' ? 'lite.reader.zoom_in_size' : 'lite.reader.zoom_out_size', { size: settings.contentFontSize })}
                       icon={<FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />}
                       onClick={() => set('contentFontSize', next)}
                     />
@@ -263,7 +263,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                   return (
                     <ActionButton
                       key={id}
-                      tooltip={translateOn ? '關閉翻譯' : '翻譯'}
+                      tooltip={translateOn ? t('lite.reader.translate_off') : t('lite.reader.translate')}
                       icon={translating
                         ? <span className="icon-[mingcute--loading-3-line] size-4 animate-spin" />
                         : <span className={cn('size-4', translateOn ? 'icon-[mingcute--translate-2-fill] text-accent' : 'icon-[mingcute--translate-2-line]')} />}
@@ -277,7 +277,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                   return (
                     <ActionButton
                       key={id}
-                      tooltip={translationOnly ? '顯示雙語對照' : '只顯示譯文'}
+                      tooltip={translationOnly ? t('lite.reader.show_bilingual') : t('lite.reader.translation_only')}
                       icon={<span className={cn('size-4', translationOnly ? 'icon-[mingcute--eye-close-fill] text-accent' : 'icon-[mingcute--eye-close-line]')} />}
                       onClick={() => setTranslationOnly((v) => !v)}
                     />
@@ -316,7 +316,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                       }
                       if (id === 'translate') {
                         return {
-                          label: translateOn ? '關閉翻譯' : '翻譯',
+                          label: translateOn ? t('lite.reader.translate_off') : t('lite.reader.translate'),
                           icon: translateOn ? 'icon-[mingcute--translate-2-fill]' : 'icon-[mingcute--translate-2-line]',
                           onClick: () => setTranslateOn((v) => !v),
                         }
@@ -324,7 +324,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                       if (id === 'translationOnly') {
                         if (!translatedContent) return null
                         return {
-                          label: '只顯示譯文',
+                          label: t('lite.reader.translation_only'),
                           icon: translationOnly ? 'icon-[mingcute--eye-close-fill]' : 'icon-[mingcute--eye-close-line]',
                           onClick: () => setTranslationOnly((v) => !v),
                         }
@@ -332,7 +332,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                       if (id === 'zoomIn' || id === 'zoomOut') {
                         const delta = id === 'zoomIn' ? 2 : -2
                         return {
-                          label: id === 'zoomIn' ? '放大內文字體' : '縮小內文字體',
+                          label: id === 'zoomIn' ? t('lite.reader.zoom_in') : t('lite.reader.zoom_out'),
                           icon: <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />,
                           onClick: () => set('contentFontSize', Math.min(24, Math.max(12, settings.contentFontSize + delta))),
                         }
@@ -396,7 +396,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
             }
           }}
         >
-        {entryQuery.isLoading && <p className="p-8 text-sm text-text-tertiary">載入中…</p>}
+        {entryQuery.isLoading && <p className="p-8 text-sm text-text-tertiary">{t('lite.reader.loading')}</p>}
         {entry && (
           <motion.div
             key={entryId}
@@ -437,7 +437,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                     {readingMinutes > 0 && (
                       <div className="flex items-center gap-1.5">
                         <span className="icon-[mingcute--time-line] size-4" />
-                        <span className="text-xs tabular-nums">{readingMinutes} 分鐘</span>
+                        <span className="text-xs tabular-nums">{t('lite.reader.reading_minutes', { count: readingMinutes })}</span>
                       </div>
                     )}
                   </div>
@@ -494,17 +494,17 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                       onClick={() => setReadabilityOn(true)}
                     >
                       <DocumentIcon className="size-3.5" />
-                      取得完整內容
+                      {t('lite.reader.fetch_full_content')}
                     </Button>
                   </div>
                 )}
                 </>
               ) : (
                 <p className="text-sm text-text-tertiary">
-                  這個 Feed 沒有提供全文，可按上方 <DocumentIcon className="inline size-3.5 align-[-2px]" /> 抓取原文，或
+                  {t('lite.reader.no_full_text_before_icon')}<DocumentIcon className="inline size-3.5 align-[-2px]" />{t('lite.reader.no_full_text_after_icon')}
                   {entry.url && (
                     <a href={entry.url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
-                      直接閱讀原文 ↗
+                      {t('lite.reader.read_original')}
                     </a>
                   )}
                 </p>
@@ -546,15 +546,16 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
 
 /* 對應 Folo 的 EntryContentPlaceholder（AI 面板換成快捷鍵提示） */
 export function EntryContentPlaceholder() {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-1 select-none items-center justify-center px-8">
       <div className="text-center text-text-tertiary">
         <FoloLogo className="mx-auto size-12" />
-        <p className="mt-4 text-sm">選一個條目開始閱讀</p>
+        <p className="mt-4 text-sm">{t('lite.reader.placeholder')}</p>
         <p className="mt-2 flex items-center justify-center gap-1 text-2xl">
           <Kbd className="font-sans">arrowleft</Kbd>
           <Kbd className="font-sans">arrowright</Kbd>
-          <span className="ml-1 text-xs">切換條目</span>
+          <span className="ml-1 text-xs">{t('lite.reader.switch_entry')}</span>
         </p>
       </div>
     </div>

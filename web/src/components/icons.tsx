@@ -22,7 +22,6 @@ export const RoundOutlineIcon = make('icon-[mingcute--round-line]')     // i-mgc
 export const CheckCircleIcon = make('icon-[mingcute--check-circle-line]')
 export const CheckCircleFillIcon = make('icon-[mingcute--check-circle-fill]')
 export const RefreshIcon = make('icon-[mingcute--refresh-2-line]')
-export const WorldIcon = make('icon-[mingcute--world-2-line]')          // i-mgc-world-2-cute-re
 export const CloseIcon = make('icon-[mingcute--close-line]')            // i-mingcute-close-line
 export const UserIcon = make('icon-[mingcute--user-3-line]')            // i-mgc-user-3-cute-re
 export const CalendarIcon = make('icon-[mingcute--calendar-time-add-line]') // i-mgc-calendar-time-add-cute-re

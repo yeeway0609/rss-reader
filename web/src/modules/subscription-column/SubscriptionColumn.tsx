@@ -139,7 +139,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
 
   const copyText = (text: string, what: string) => {
     navigator.clipboard.writeText(text)
-    toast.success(`${what}已複製到剪貼簿`)
+    toast.success(t('entry_actions.copied_notify', { which: what }))
   }
 
   /* ── 多選＋拖放狀態（對應 Folo SubscriptionList.tsx:151-235 的 Selecto 用法） ── */
@@ -233,11 +233,11 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       await Promise.all(ids.map((id) => api.updateFeed(id, data)))
       toast.success(done)
     } catch (err) {
-      toast.error(`批次操作部分失敗：${String((err as Error).message ?? err)}`)
+      toast.error(t('lite.sidebar.batch_partial_failed', { error: String((err as Error).message ?? err) }))
     } finally {
       queryClient.invalidateQueries() // 部分成功也要刷新，讓 UI 反映實際狀態
     }
-  }, [queryClient])
+  }, [queryClient, t])
 
   /* HTML5 拖曳：拖的是已多選的 feed 就整批帶走，否則只拖單顆 */
   const onFeedDragStart = useCallback((e: React.DragEvent, feedId: number) => {
@@ -257,9 +257,9 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     draggingIdsRef.current = []
     setDropTarget(null)
     if (!ids.length) return
-    moveFeedsBatch(ids, { folder: folderName }, `已將 ${ids.length} 個 Feed 移入「${folderName}」`)
+    moveFeedsBatch(ids, { folder: folderName }, t('lite.sidebar.moved_into_folder', { count: ids.length, folder: folderName }))
     setSelectedFeedIds([])
-  }, [moveFeedsBatch])
+  }, [moveFeedsBatch, t])
 
   const dropToView = useCallback((view: ViewName) => {
     const ids = draggingIdsRef.current
@@ -267,7 +267,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     setDropTarget(null)
     if (!ids.length) return
     const label = t(getView(view).i18nKey, { ns: 'common', defaultValue: getView(view).label })
-    moveFeedsBatch(ids, { group: view }, `已將 ${ids.length} 個 Feed 移到「${label}」`)
+    moveFeedsBatch(ids, { group: view }, t('lite.sidebar.moved_to_view', { count: ids.length, view: label }))
     setSelectedFeedIds([])
   }, [moveFeedsBatch, t])
 
@@ -304,13 +304,13 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         onClick: async () => {
           if (await confirmDialog({
             title: t('sidebar.feed_actions.unfollow_feed'),
-            description: `確定要取消訂閱「${feed.title}」？已抓取的條目會一併刪除。`,
+            description: t('lite.sidebar.unfollow_confirm', { title: feed.title }),
             confirmText: t('sidebar.feed_actions.unfollow'),
             danger: true,
           })) {
             api.deleteFeed(feed.id).then(() => {
               queryClient.invalidateQueries()
-              toast.success(`已取消訂閱「${feed.title}」`)
+              toast.success(t('lite.sidebar.unfollowed', { title: feed.title }))
             })
           }
         },
@@ -318,16 +318,16 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       { type: 'separator' },
       buildMoveToCategorySubmenu(feed),
       {
-        label: feed.autoReadability ? '關閉自動取得全文' : '自動取得全文',
+        label: feed.autoReadability ? t('lite.sidebar.auto_readability_off') : t('lite.sidebar.auto_readability_on'),
         onClick: () => {
           const next = !feed.autoReadability
           api.updateFeed(feed.id, { autoReadability: next })
             .then(() => {
-              toast.success(next ? `「${feed.title}」的文章會自動取得全文` : `「${feed.title}」已關閉自動取得全文`)
+              toast.success(t(next ? 'lite.sidebar.auto_readability_enabled' : 'lite.sidebar.auto_readability_disabled', { title: feed.title }))
               queryClient.invalidateQueries({ queryKey: ['feeds'] })
               queryClient.invalidateQueries({ queryKey: ['entry'] })
             })
-            .catch((err: Error) => toast.error(`設定失敗：${err.message}`))
+            .catch((err: Error) => toast.error(t('lite.sidebar.update_failed', { error: err.message })))
         },
       },
       { type: 'separator' },
@@ -345,7 +345,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         await Promise.all(folderFeeds.map(fn))
         toast.success(done)
       } catch (err) {
-        toast.error(`批次操作部分失敗：${String((err as Error).message ?? err)}`)
+        toast.error(t('lite.sidebar.batch_partial_failed', { error: String((err as Error).message ?? err) }))
       } finally {
         queryClient.invalidateQueries() // 部分成功也要刷新，讓 UI 反映實際狀態
       }
@@ -365,7 +365,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         label: t('sidebar.feed_column.context_menu.change_to_other_view', { defaultValue: '更改視圖' }),
         children: views.map((v) => ({
           label: t(v.i18nKey, { ns: 'common', defaultValue: v.label }),
-          onClick: () => batch((f) => api.updateFeed(f.id, { group: v.view }), `已將 ${folderFeeds.length} 個 Feed 移到「${t(v.i18nKey, { ns: 'common', defaultValue: v.label })}」`),
+          onClick: () => batch((f) => api.updateFeed(f.id, { group: v.view }), t('lite.sidebar.moved_to_view', { count: folderFeeds.length, view: t(v.i18nKey, { ns: 'common', defaultValue: v.label }) })),
         })),
       },
       ...(!isAutoGroup ? [{
@@ -393,7 +393,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
             cancelText: t('sidebar.category_unsubscribe_dialog.cancel'),
             danger: true,
           })) {
-            batch((f) => api.deleteFeed(f.id), `已取消訂閱 ${folderFeeds.length} 個 Feed`)
+            batch((f) => api.deleteFeed(f.id), t('lite.sidebar.unfollowed_count', { count: folderFeeds.length }))
           }
         },
       },
@@ -621,6 +621,7 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
   isFeedsLoading: boolean
   feedsLoadError?: FeedsLoadError
 }) {
+  const { t } = useTranslation()
   const { settings } = useSettings()
   const { folders, noFolder } = useMemo(() => {
     const folders = new Map<string, Feed[]>()
@@ -666,7 +667,7 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
     // 載入中或抓取失敗時還不知道有沒有訂閱源，不能顯示空狀態（對應 Folo d56fd521f）
     if (isFeedsLoading) return <LoadingCircle size="small" className="py-8 text-text-tertiary" />
     if (feedsLoadError) return <SubscriptionLoadError {...feedsLoadError} />
-    return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">這個視圖還沒有 Feed</div>
+    return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">{t('lite.sidebar.feed_list_empty')}</div>
   }
 
   return (
@@ -715,6 +716,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
   buildFeedMenu: (feed: Feed) => MenuItem[]
   buildFolderMenu: (folderName: string, folderFeeds: Feed[]) => MenuItem[]
 }) {
+  const { t } = useTranslation()
   const dnd = useContext(SidebarDndContext)
   const [open, setOpen] = useState(false)
   const unread = feeds.reduce((s, f) => s + f.unread, 0)
@@ -789,7 +791,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
             <button
               type="button"
               tabIndex={-1}
-              aria-label="取消重新命名"
+              aria-label={t('lite.sidebar.cancel_rename')}
               onClick={(e) => { e.stopPropagation(); dnd.setRenamingFolder(null) }}
               className="-ml-1 mr-1 flex size-5 shrink-0 items-center justify-center rounded-lg hover:bg-item-hover"
             >
@@ -802,7 +804,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
               data-state={open ? 'open' : 'close'}
               tabIndex={-1}
               // 狀態交給 aria-expanded，名稱固定不跟著切換
-              aria-label="展開資料夾"
+              aria-label={t('lite.sidebar.expand_folder')}
               aria-expanded={open}
               onClick={(e) => { e.stopPropagation(); setOpen((v) => !v) }}
               className="flex h-8 items-center"
@@ -816,7 +818,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
             <InlineRenameForm
               initialValue={folderName}
               save={(name) => Promise.all(feeds.map((f) => api.updateFeed(f.id, { folder: name })))}
-              successMessage="資料夾已重新命名"
+              successMessage={t('lite.sidebar.folder_renamed')}
               onFinished={() => dnd.setRenamingFolder(null)}
             />
           ) : (
@@ -857,6 +859,7 @@ function InlineRenameForm({ initialValue, save: saveFn, successMessage, onFinish
   successMessage: string
   onFinished: () => void
 }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [value, setValue] = useState(initialValue)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -876,7 +879,7 @@ function InlineRenameForm({ initialValue, save: saveFn, successMessage, onFinish
       toast.success(successMessage)
       onFinished()
     },
-    onError: (err) => toast.error(`儲存失敗：${err.message}`),
+    onError: (err) => toast.error(t('lite.sidebar.save_failed', { error: err.message })),
   })
   return (
     <form
@@ -918,6 +921,7 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
   menu: MenuItem[]
   indentClass: string
 }) {
+  const { t } = useTranslation()
   const dnd = useContext(SidebarDndContext)
   const isSelected = dnd.selectedFeedIds.includes(feed.id)
   const isRenaming = dnd.renamingFeedId === feed.id
@@ -940,7 +944,7 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
         onDragStart={(e) => dnd.onFeedDragStart(e, feed.id)}
         onDragEnd={dnd.onFeedDragEnd}
         onContextMenu={() => dnd.setCtxMenuKey(`feed-${feed.id}`)}
-        title={feed.lastError ? `抓取失敗：${feed.lastError}` : feed.title}
+        title={feed.lastError ? t('lite.sidebar.fetch_failed', { error: feed.lastError }) : feed.title}
         className={clsx(
           itemStyle,
           'justify-between py-0.5',
@@ -962,7 +966,7 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
             <button
               type="button"
               tabIndex={-1}
-              aria-label="取消重新命名"
+              aria-label={t('lite.sidebar.cancel_rename')}
               onClick={(e) => { e.stopPropagation(); dnd.setRenamingFeedId(null) }}
               className="-ml-0.5 mr-1.5 flex size-5 shrink-0 items-center justify-center rounded-lg hover:bg-item-hover"
             >
@@ -971,7 +975,7 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
             <InlineRenameForm
               initialValue={feed.title}
               save={(title) => api.updateFeed(feed.id, { title })}
-              successMessage="已更新標題"
+              successMessage={t('lite.sidebar.title_updated')}
               onFinished={() => dnd.setRenamingFeedId(null)}
             />
           </div>

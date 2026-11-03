@@ -60,9 +60,9 @@ export function FeedFormModal({ feeds, url, defaultView = 'Articles', onClose }:
       title={existing ? t('feed_form.update_follow') : t('feed_form.add_follow')}
       onClose={onClose}
       onBeforeClose={() => !isDirtyRef.current || confirmDialog({
-        title: '捨棄變更？',
-        description: '要捨棄尚未儲存的變更嗎？',
-        confirmText: '捨棄',
+        title: t('lite.discover.discard_changes_title'),
+        description: t('lite.discover.discard_changes_description'),
+        confirmText: t('lite.discover.discard'),
         danger: true,
       })}
     >
@@ -219,6 +219,7 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
 
 /* 對應 Folo modules/feed/feed-summary.tsx 的 FollowSummary + FeedSummary 的分析列 */
 function FollowSummary({ feed, sourceUrl }: { feed: PreviewData; sourceUrl: string }) {
+  const { t } = useTranslation()
   const isRSSHub = sourceUrl.startsWith('rsshub://')
   return (
     <div className="flex select-text flex-col gap-2 text-sm">
@@ -242,10 +243,10 @@ function FollowSummary({ feed, sourceUrl }: { feed: PreviewData; sourceUrl: stri
         <div className="truncate pl-10 text-[13px] font-normal text-text/80">{feed.description}</div>
       )}
       <div className="flex items-center gap-3 pl-10 text-xs text-text-secondary">
-        <span>{feed.itemCount} 個條目</span>
+        <span>{t('lite.discover.item_count', { count: feed.itemCount })}</span>
         {feed.items[0]?.publishedAt && (
           <span className="flex items-center gap-1">
-            最近更新 <RelativeTime date={feed.items[0].publishedAt} />
+            {t('lite.discover.last_updated')} <RelativeTime date={feed.items[0].publishedAt} />
           </span>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { useSettings } from '@/atoms/settings'
+import i18next from '@/i18n'
 
 /* 全域每分鐘一次的 tick：讓「剛剛／N 分鐘前」會自己更新，又不必每個實例各開 timer */
 let tick = 0
@@ -17,12 +18,12 @@ const useMinuteTick = () => useSyncExternalStore(subscribeTick, () => tick, () =
 export function formatRelativeTime(ts: number): string {
   const diff = Date.now() - ts
   const m = Math.floor(diff / 60000)
-  if (m < 1) return '剛剛'
-  if (m < 60) return `${m} 分鐘前`
+  if (m < 1) return i18next.t('lite.ui.time.just_now', { ns: 'common' })
+  if (m < 60) return i18next.t('lite.ui.time.minutes_ago', { ns: 'common', count: m })
   const h = Math.floor(m / 60)
-  if (h < 24) return `${h} 小時前`
+  if (h < 24) return i18next.t('lite.ui.time.hours_ago', { ns: 'common', count: h })
   const d = Math.floor(h / 24)
-  if (d < 30) return `${d} 天前`
+  if (d < 30) return i18next.t('lite.ui.time.days_ago', { ns: 'common', count: d })
   return new Date(ts).toLocaleDateString('zh-TW', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 

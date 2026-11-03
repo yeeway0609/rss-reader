@@ -6,7 +6,7 @@
 import { useTranslation } from 'react-i18next'
 import { motion } from 'motion/react'
 import type { EntrySummary } from '@/api'
-import { RoundIcon, RoundOutlineIcon, StarIcon, StarOutlineIcon, WorldIcon } from '@/components/icons'
+import { ExternalLinkIcon, RoundIcon, RoundOutlineIcon, StarIcon, StarOutlineIcon } from '@/components/icons'
 import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { IconSwap } from '@/components/ui/icon-swap'
@@ -15,9 +15,11 @@ import { useSettings } from '@/atoms/settings'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { toggleEntryTranslation, useEntryTranslationOn } from '@/lib/translation'
 
-export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, onMenuOpenChange, translatable, className }: {
+export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, isFirstItem, onMenuOpenChange, translatable, className }: {
   entry: EntrySummary
   toggleState: (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) => void
+  /** 要顯示的按鈕；未提供則依 settings.toolbarMain */
+  actionIds?: string[]
   /** ⋯ 更多操作選單（buildEntryMenu 的結果）；未提供則不顯示 ⋯ 鈕 */
   moreItems?: MenuItem[]
   /** 第一列往下收進容器內（Folo 同款），避免被捲動容器上緣裁掉 */
@@ -39,7 +41,7 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
    * 其餘 id 走 entry-actions.tsx 的 ActionDef（readability / zoom 等閱讀面板專屬 id
    * 沒有對應 ActionDef，自然被略過——它們本來就放不進列項 hover 列） */
   const rendered = new Set<string>()
-  const buttons = settings.toolbarMain.map((id) => {
+  const buttons = (actionIds ?? settings.toolbarMain).map((id) => {
     switch (id) {
       case 'star': {
         if (rendered.has('star')) return null
@@ -85,7 +87,7 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
             title={t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中開啟' })}
             onClick={(e) => { e.stopPropagation(); window.open(entry.url!, '_blank') }}
           >
-            <WorldIcon className="size-3.5" />
+            <ExternalLinkIcon className="size-3.5" />
           </MiniAction>
         )
       }
@@ -94,7 +96,7 @@ export function EntryHoverActions({ entry, toggleState, moreItems, isFirstItem, 
         return (
           <MiniAction
             key={id}
-            title={translationOn ? '關閉翻譯' : '翻譯'}
+            title={translationOn ? t('lite.reader.translate_off') : t('lite.reader.translate')}
             onClick={(e) => { e.stopPropagation(); toggleEntryTranslation(entry.id) }}
           >
             <span className={cn('size-3.5', translationOn ? 'icon-[mingcute--translate-2-fill] text-accent' : 'icon-[mingcute--translate-2-line]')} />

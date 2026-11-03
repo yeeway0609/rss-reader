@@ -8,6 +8,7 @@ import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { useTranslation } from 'react-i18next'
 import type { EntrySummary, MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
 import { setEntryState } from '@/lib/entry-state'
@@ -352,7 +353,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
   const toggleState = (e: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
     setEntryState(queryClient, e.id, state)
   const [showAction, setShowAction] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const { t } = useTranslation()
 
   return (
     <ContextMenu items={buildEntryMenu(entry, { mediaCard: true })}>
@@ -409,13 +410,12 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
             />
           )}
           <AnimatePresence>
-            {(showAction || menuOpen) && (
+            {showAction && (
               <EntryHoverActions
                 key="hover-actions"
                 entry={entry}
                 toggleState={toggleState}
-                moreItems={buildEntryMenu(entry, { mediaCard: true })}
-                onMenuOpenChange={setMenuOpen}
+                actionIds={['copyLink', 'markRead', 'star', 'openInNewTab']}
               />
             )}
           </AnimatePresence>
@@ -423,7 +423,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
       ) : (
         <div className="center aspect-video flex-col gap-1 rounded-md bg-material-medium text-xs text-text-secondary">
           <SadIcon className="size-6" />
-          沒有可顯示的媒體
+          {t('lite.entry.no_media')}
         </div>
       )}
       {/* GridItemFooter（pictureViewImageOnly 時隱藏） */}
@@ -459,17 +459,18 @@ function getMediaPermalink(entryUrl: string | null | undefined, media: MediaItem
 
 /* 張數標示旁的複製連結鈕：複製「目前這一張」的連結（右鍵選單的複製連結是整篇貼文） */
 function CopyMediaLinkButton({ url }: { url: string }) {
+  const { t } = useTranslation()
   return (
     <button
       type="button"
-      title="複製這張的連結"
-      aria-label="複製這張的連結"
+      title={t('lite.entry.copy_media_link')}
+      aria-label={t('lite.entry.copy_media_link')}
       onClick={(e) => {
         // 同勾選鈕：不讓事件冒到卡片開 lightbox，也不讓 embla 當成拖曳起手式
         e.stopPropagation()
         e.preventDefault()
         navigator.clipboard.writeText(url)
-        toast.success('圖片連結已複製到剪貼簿')
+        toast.success(t('lite.entry.media_link_copied'))
       }}
       onPointerDown={(e) => e.stopPropagation()}
       className="flex size-5 items-center justify-center rounded-md bg-black/50 text-white transition-colors hover:bg-black/70"

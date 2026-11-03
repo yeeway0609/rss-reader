@@ -4,6 +4,7 @@
 import * as HoverCard from '@radix-ui/react-hover-card'
 import { AnimatePresence, motion } from 'motion/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import { Spring } from '@/constants/spring'
 import { springScrollTo } from '@/lib/scroller'
@@ -393,6 +394,7 @@ const BackTopIndicator = memo(({ scrollEl, className }: {
   scrollEl: HTMLElement | null
   className?: string
 }) => {
+  const { t } = useTranslation()
   const readPercent = useReadPercent(scrollEl)
   return (
     <span className={cn('mt-2 flex grow flex-col px-2 font-sans text-sm text-gray-800 dark:text-neutral-300', className)}>
@@ -410,7 +412,7 @@ const BackTopIndicator = memo(({ scrollEl, className }: {
         )}
       >
         <span className="icon-[mingcute--arrow-up-circle-line] size-4" />
-        <span className="whitespace-nowrap">回頂部</span>
+        <span className="whitespace-nowrap">{t('lite.reader.back_to_top')}</span>
       </button>
     </span>
   )

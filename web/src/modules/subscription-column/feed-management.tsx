@@ -38,10 +38,10 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
     mutationFn: (value: string) => api.updateFeed(feed.id, { folder: value.trim() || null }),
     onSuccess: () => {
       queryClient.invalidateQueries()
-      toast.success('已移動')
+      toast.success(t('lite.sidebar.moved'))
       onClose()
     },
-    onError: (err) => toast.error(`儲存失敗：${err.message}`),
+    onError: (err) => toast.error(t('lite.sidebar.save_failed', { error: err.message })),
   })
 
   return (
@@ -49,9 +49,9 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
       title={t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' })}
       onClose={onClose}
       onBeforeClose={() => !isDirty || confirmDialog({
-        title: '捨棄變更？',
-        description: '要捨棄尚未儲存的變更嗎？',
-        confirmText: '捨棄',
+        title: t('lite.discover.discard_changes_title'),
+        description: t('lite.discover.discard_changes_description'),
+        confirmText: t('lite.discover.discard'),
         danger: true,
       })}
     >
@@ -60,7 +60,7 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
           autoFocus
           {...form.register('value')}
           list="move-folder-options"
-          placeholder="留空 = 移出資料夾"
+          placeholder={t('lite.sidebar.folder_placeholder')}
         />
         <datalist id="move-folder-options">
           {folders.map((f) => <option key={f} value={f} />)}

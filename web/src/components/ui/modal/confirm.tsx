@@ -2,6 +2,7 @@
 // w-[45ch] 描述 + 右對齊「outline 取消 / primary 確認」按鈕列。
 // confirmDialog() 可在任何地方呼叫（Promise<boolean>），由 ConfirmDialogHost 呈現。
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Modal } from './index'
 import { Button } from '@/components/ui/button'
 
@@ -25,6 +26,7 @@ export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
 }
 
 export function ConfirmDialogHost() {
+  const { t } = useTranslation('common')
   const [state, setState] = useState<{ opts: ConfirmOptions; resolve: (v: boolean) => void } | null>(null)
 
   useEffect(() => {
@@ -53,13 +55,13 @@ export function ConfirmDialogHost() {
         <p className="text-sm text-text">{state.opts.description}</p>
         <div className="flex items-center justify-end gap-3">
           <Button variant="outline" onClick={() => close(false)}>
-            {state.opts.cancelText ?? '取消'}
+            {state.opts.cancelText ?? t('words.cancel')}
           </Button>
           <Button
             onClick={() => close(true)}
             className={state.opts.danger ? 'bg-red-500 hover:opacity-90' : undefined}
           >
-            {state.opts.confirmText ?? '確認'}
+            {state.opts.confirmText ?? t('words.confirm')}
           </Button>
         </div>
       </div>

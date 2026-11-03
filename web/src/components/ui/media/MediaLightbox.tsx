@@ -4,6 +4,7 @@
 // 鼠標為中心縮放、雙擊定點縮放、邊界回彈；未縮放時可往下拖曳關閉
 // （拖曳距離連動 scale/opacity，對應 Folo PreviewMediaContent.tsx:27-49,102-125）
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
@@ -40,6 +41,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
   onOpenEntry?: () => void
   onClose: () => void
 }) {
+  const { t } = useTranslation('common')
   const current = media[index] ?? media[0]
   /* 縮放百分比改讀 react-zoom-pan-pinch 的 scale（onTransform 回報） */
   const [scale, setScale] = useState(1)
@@ -155,22 +157,22 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
               onClick={(e) => { e.stopPropagation(); onOpenEntry() }}
               className="rounded-md px-2 py-1 text-xs hover:bg-white/10"
             >
-              查看內文
+              {t('lite.ui.view_entry')}
             </button>
           )}
           {entryUrl && (
             <button
-              title="開啟原文"
+              title={t('lite.ui.open_original')}
               onClick={(e) => { e.stopPropagation(); window.open(entryUrl, '_blank') }}
               className="center size-8 rounded-md hover:bg-white/10"
             >
               <ExternalLinkIcon className="size-4" />
             </button>
           )}
-          <button title="下載" onClick={onDownload} className="center size-8 rounded-md hover:bg-white/10">
+          <button title={t('words.download')} onClick={onDownload} className="center size-8 rounded-md hover:bg-white/10">
             <span className="icon-[mingcute--download-2-line] size-4" />
           </button>
-          <button title="關閉 (Esc)" aria-label="關閉" onClick={onClose} className="center size-8 rounded-md hover:bg-white/10">
+          <button title={t('lite.ui.close_esc')} aria-label={t('words.close')} onClick={onClose} className="center size-8 rounded-md hover:bg-white/10">
             <CloseIcon className="size-4" />
           </button>
         </div>
@@ -244,12 +246,12 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
           )}
         </motion.div>
         {index > 0 && (
-          <NavArrow side="left" label="上一個" onClick={(e) => { e.stopPropagation(); onIndexChange(index - 1) }}>
+          <NavArrow side="left" label={t('lite.ui.previous')} onClick={(e) => { e.stopPropagation(); onIndexChange(index - 1) }}>
             <LeftIcon className="size-5" />
           </NavArrow>
         )}
         {index < media.length - 1 && (
-          <NavArrow side="right" label="下一個" onClick={(e) => { e.stopPropagation(); onIndexChange(index + 1) }}>
+          <NavArrow side="right" label={t('lite.ui.next')} onClick={(e) => { e.stopPropagation(); onIndexChange(index + 1) }}>
             <RightArrowIcon className="size-5" />
           </NavArrow>
         )}

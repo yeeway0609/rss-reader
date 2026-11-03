@@ -3,6 +3,7 @@
 // popper 預覽（由外層 lightbox 處理）、IndexedDB 尺寸快取（改由 onLoad 回報）
 // 有 width/height 時用 AspectRatio 佔位防版面跳動（對應 Folo Media.tsx:394-421）
 import { memo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import { VideoPlayer, type VideoPlayerRef } from './VideoPlayer'
 
@@ -132,7 +133,9 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
 export const Media: FC<MediaProps> = memo((props) => <MediaImpl {...props} key={props.src} />)
 
 /* 對應 Folo 的 FallbackMedia */
-const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...props }) => (
+const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...props }) => {
+  const { t } = useTranslation('common')
+  return (
   <div className={className} style={props.style}>
     <div
       className={cn(
@@ -143,7 +146,7 @@ const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...
       )}
     >
       <span className="icon-[mingcute--close-line] text-xl text-red-500" />
-      <p className="text-xs text-text-secondary">媒體載入失敗</p>
+      <p className="text-xs text-text-secondary">{t('lite.ui.media_load_failed')}</p>
       {/* 對應 Folo FallbackMedia 的 original media url 連結 */}
       {props.src && (
         <a
@@ -153,13 +156,14 @@ const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...
           onClick={(e) => e.stopPropagation()}
           className="center gap-0.5 text-xs text-text-secondary underline underline-offset-2 hover:text-accent"
         >
-          開啟原始媒體
+          {t('lite.ui.open_original_media')}
           <span className="icon-[mingcute--external-link-line] size-3 shrink-0" />
         </a>
       )}
     </div>
   </div>
-)
+  )
+}
 
 /* 對應 Folo Media.tsx:453-498 的 AspectRatio：以 scaleFactor 邏輯決定內容寬度。
  * 差異：Folo 用 JS 量測 containerWidth 算 scaleFactor，lite 改用等價的 CSS——

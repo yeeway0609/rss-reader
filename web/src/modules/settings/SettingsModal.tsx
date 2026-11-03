@@ -52,12 +52,12 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             'flex h-[800px] max-h-[90vh] w-[950px] max-w-[90vw] overflow-hidden rounded-xl border border-border shadow-2xl',
           )}
         >
-          <DialogPrimitive.Title className="sr-only">設定</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">{t('lite.title')}</DialogPrimitive.Title>
           {/* 左側導航欄（layout.tsx 的 sidebar） */}
           <div className="flex min-h-0 min-w-44 max-w-[20ch] flex-col rounded-l-xl border-r border-r-border bg-sidebar px-2 py-6">
             <div className="mb-4 flex h-8 items-center gap-2 px-2 font-bold">
               <FoloLogo className="mr-1 size-5" />
-              <span>設定</span>
+              <span>{t('lite.title')}</span>
             </div>
             <nav className="flex grow flex-col">
               {TABS.map((item) => (
@@ -101,11 +101,12 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 }
 
 function GeneralTab() {
+  const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
   return (
     <div>
-      <SectionTitle>語言</SectionTitle>
-      <SettingRow label="介面語言">
+      <SectionTitle>{t('general.language.title')}</SectionTitle>
+      <SettingRow label={t('lite.general.ui_language')}>
         <Select
           value={settings.language}
           options={[
@@ -116,30 +117,30 @@ function GeneralTab() {
         />
       </SettingRow>
 
-      <SectionTitle>時間軸</SectionTitle>
-      <SettingRow label="只顯示未讀" description="開啟後列表預設過濾已讀條目">
+      <SectionTitle>{t('general.timeline')}</SectionTitle>
+      <SettingRow label={t('lite.general.unread_only.label')} description={t('lite.general.unread_only.description')}>
         <Switch checked={settings.unreadOnly} onChange={(v) => set('unreadOnly', v)} />
       </SettingRow>
-      <SettingRow label="按日期分組" description="列表加入「今天／昨天」分隔標題">
+      <SettingRow label={t('general.group_by_date.label')} description={t('lite.general.group_by_date.description')}>
         <Switch checked={settings.groupByDate} onChange={(v) => set('groupByDate', v)} />
       </SettingRow>
-      <SettingRow label="已讀項目變暗">
+      <SettingRow label={t('lite.general.dim_read')}>
         <Switch checked={settings.dimRead} onChange={(v) => set('dimRead', v)} />
       </SettingRow>
-      <SettingRow label="社群長文自動展開" description="關閉時超過 300px 摺疊並顯示「顯示更多」">
+      <SettingRow label={t('lite.general.auto_expand.label')} description={t('lite.general.auto_expand.description')}>
         <Switch checked={settings.autoExpandLongSocialMedia} onChange={(v) => set('autoExpandLongSocialMedia', v)} />
       </SettingRow>
 
-      <SectionTitle>標為已讀</SectionTitle>
-      <p className="pb-1 text-xs text-text-tertiary">每個視圖可個別設定</p>
+      <SectionTitle>{t('lite.general.mark_read.title')}</SectionTitle>
+      <p className="pb-1 text-xs text-text-tertiary">{t('lite.general.mark_read.hint')}</p>
       <MarkReadMatrix />
 
 
-      <SectionTitle>訂閱列表</SectionTitle>
-      <SettingRow label="自動分組" description="沒有資料夾的 Feed 依網站自動聚合（同網域 2 個以上成組）">
+      <SectionTitle>{t('appearance.subscription_list.title')}</SectionTitle>
+      <SettingRow label={t('general.auto_group.label')} description={t('lite.general.auto_group.description')}>
         <Switch checked={settings.autoGroup} onChange={(v) => set('autoGroup', v)} />
       </SettingRow>
-      <SettingRow label="隱藏全部已讀的 Feed" description="僅在「只顯示未讀」開啟時生效">
+      <SettingRow label={t('lite.general.hide_all_read.label')} description={t('lite.general.hide_all_read.description')}>
         <Switch checked={settings.hideAllReadSubscriptions} onChange={(v) => set('hideAllReadSubscriptions', v)} />
       </SettingRow>
     </div>
@@ -157,6 +158,7 @@ type TranslationServiceDraft = Pick<TranslationSettings, 'baseUrl' | 'model' | '
 
 /* 翻譯分頁。服務設定含金鑰，跟 S3 一樣用本地草稿 + 明確「儲存」；偏好設定改了就存 */
 function TranslationTab() {
+  const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
   const { baseUrl, model, apiKey, hasApiKey } = settings.translation
   const [draft, setDraft] = useState<TranslationServiceDraft>({ baseUrl, model, apiKey, hasApiKey })
@@ -186,11 +188,11 @@ function TranslationTab() {
     }))
     setDraft(masked)
     setDirty(false)
-    toast.success('已儲存翻譯服務設定')
+    toast.success(t('lite.translation.saved'))
   }
   const test = useMutation({
     mutationFn: api.translateTest,
-    onSuccess: () => toast.success('連線成功'),
+    onSuccess: () => toast.success(t('lite.translation.test_success')),
     onError: (e: Error) => toast.error(e.message),
   })
   const setPreference = (patch: Partial<Pick<TranslationSettings, 'targetLang' | 'displayMode'>>) =>
@@ -201,16 +203,16 @@ function TranslationTab() {
 
   return (
     <div>
-      <SectionTitle>翻譯服務</SectionTitle>
-      <p className="-mt-2 pb-4 text-[13px] text-text-secondary">支援任何 OpenAI 相容的 API</p>
+      <SectionTitle>{t('lite.translation.service.title')}</SectionTitle>
+      <p className="-mt-2 pb-4 text-[13px] text-text-secondary">{t('lite.translation.service.description')}</p>
       <div className="space-y-4">
         <label className="block">
-          <span className={label}>API 位址</span>
+          <span className={label}>{t('lite.translation.base_url')}</span>
           <input {...field('baseUrl')} className={input} spellCheck={false} placeholder="https://api.example.com/v1/" />
         </label>
         <label className="block">
-          <span className={label}>模型</span>
-          <input {...field('model')} className={input} spellCheck={false} placeholder="例如 gemini-3.5-flash-lite" />
+          <span className={label}>{t('lite.translation.model')}</span>
+          <input {...field('model')} className={input} spellCheck={false} placeholder={t('lite.translation.model_placeholder')} />
         </label>
         <label className="block">
           <span className={label}>API key</span>
@@ -220,34 +222,34 @@ function TranslationTab() {
               type="password"
               className={input}
               autoComplete="new-password"
-              placeholder={draft.hasApiKey ? '已設定，留空則不變更' : ''}
+              placeholder={draft.hasApiKey ? t('lite.secret.placeholder') : ''}
             />
             {draft.hasApiKey && (
               <Button variant="outline" className="shrink-0" onClick={() => update({ apiKey: null, hasApiKey: false })}>
-                清除
+                {t('feeds.tableSelected.clear')}
               </Button>
             )}
           </div>
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={save} disabled={!dirty}>儲存</Button>
+          <Button onClick={save} disabled={!dirty}>{t('words.save', { ns: 'common' })}</Button>
           <Button variant="outline" isLoading={test.isPending} disabled={dirty || !configured} onClick={() => test.mutate()}>
-            測試連線
+            {t('lite.test_connection')}
           </Button>
-          {dirty && <small className="text-text-secondary">有未儲存的變更，先儲存才能測試</small>}
+          {dirty && <small className="text-text-secondary">{t('lite.translation.unsaved_hint')}</small>}
         </div>
       </div>
 
-      <SectionTitle>翻譯偏好</SectionTitle>
-      <SettingRow label="目標語言">
+      <SectionTitle>{t('lite.translation.preferences')}</SectionTitle>
+      <SettingRow label={t('lite.translation.target_lang')}>
         <Select value={settings.translation.targetLang} options={TARGET_LANGUAGES} onChange={(v) => setPreference({ targetLang: v })} />
       </SettingRow>
-      <SettingRow label="預設顯示方式">
+      <SettingRow label={t('lite.translation.display_mode')}>
         <Select<TranslationDisplayMode>
           value={settings.translation.displayMode}
           options={[
-            { value: 'bilingual', label: '雙語對照' },
-            { value: 'translation-only', label: '只顯示譯文' },
+            { value: 'bilingual', label: t('general.translation_mode.bilingual') },
+            { value: 'translation-only', label: t('lite.translation.translation_only') },
           ]}
           onChange={(v) => setPreference({ displayMode: v })}
         />
@@ -258,6 +260,7 @@ function TranslationTab() {
 
 /* 資料管理（對應 Folo data-control tab，依本專案 SQLite 調整） */
 function DataTab() {
+  const { t } = useTranslation('settings')
   const queryClient = useQueryClient()
   const statsQuery = useQuery({ queryKey: ['data-stats'], queryFn: api.dataStats })
   const [cleanupDays, setCleanupDays] = useState('90')
@@ -273,28 +276,28 @@ function DataTab() {
     mutationFn: () => api.dataCleanup(Number(cleanupDays)),
     onSuccess: (r) => {
       queryClient.invalidateQueries()
-      toast.success(`已清理 ${r.deleted} 個舊條目`)
+      toast.success(t('lite.data.cleanup.done', { count: r.deleted }))
     },
   })
   const clearReadability = useMutation({
     mutationFn: api.dataClearReadability,
     onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: ['data-stats'] })
-      toast.success(`已清除 ${r.cleared} 個全文快取`)
+      toast.success(t('lite.data.clear_readability.done', { count: r.cleared }))
     },
   })
 
   return (
     <div>
-      <SectionTitle>統計</SectionTitle>
+      <SectionTitle>{t('lite.data.stats.title')}</SectionTitle>
       <div className="grid grid-cols-3 gap-3">
         {[
-          ['Feed', stats?.feeds],
-          ['條目', stats?.entries],
-          ['未讀', stats?.unread],
-          ['收藏', stats?.starred],
-          ['全文快取', stats?.readabilityCached],
-          ['資料庫大小', stats ? fmtBytes(stats.dbSizeBytes) : undefined],
+          [t('lite.data.stats.feeds'), stats?.feeds],
+          [t('lite.data.stats.entries'), stats?.entries],
+          [t('lite.data.stats.unread'), stats?.unread],
+          [t('lite.data.stats.starred'), stats?.starred],
+          [t('lite.data.stats.readability_cached'), stats?.readabilityCached],
+          [t('lite.data.stats.db_size'), stats ? fmtBytes(stats.dbSizeBytes) : undefined],
         ].map(([label, value]) => (
           <div key={label as string} className="rounded-lg border border-border p-3">
             <div className="text-xs text-text-secondary">{label}</div>
@@ -303,22 +306,22 @@ function DataTab() {
         ))}
       </div>
 
-      <SectionTitle>備份與匯出</SectionTitle>
-      <SettingRow label="下載資料庫備份" description="完整快照（訂閱＋條目＋已讀狀態＋設定），可直接放回 data/ 還原">
-        <Button variant="outline" onClick={() => window.open('/api/data/backup', '_blank')}>下載 .db</Button>
+      <SectionTitle>{t('lite.data.backup_export')}</SectionTitle>
+      <SettingRow label={t('lite.data.download_db.label')} description={t('lite.data.download_db.description')}>
+        <Button variant="outline" onClick={() => window.open('/api/data/backup', '_blank')}>{t('lite.data.download_db.button')}</Button>
       </SettingRow>
-      <SettingRow label="匯出 OPML" description="僅訂閱清單（換閱讀器用，不含已讀狀態）">
-        <Button variant="outline" onClick={() => window.open('/api/export-opml', '_blank')}>匯出</Button>
+      <SettingRow label={t('lite.data.export_opml.label')} description={t('lite.data.export_opml.description')}>
+        <Button variant="outline" onClick={() => window.open('/api/export-opml', '_blank')}>{t('general.export.button')}</Button>
       </SettingRow>
 
       <S3BackupSection />
 
-      <SectionTitle>清理</SectionTitle>
-      <SettingRow label="清理舊條目" description="刪除超過指定天數的已讀條目（收藏保留），並壓縮資料庫">
+      <SectionTitle>{t('lite.data.cleanup.title')}</SectionTitle>
+      <SettingRow label={t('lite.data.cleanup.label')} description={t('lite.data.cleanup.description')}>
         <div className="flex items-center gap-2">
           <Select
             value={cleanupDays}
-            options={['30', '90', '180', '365'].map((d) => ({ value: d, label: `${d} 天前` }))}
+            options={['30', '90', '180', '365'].map((d) => ({ value: d, label: t('lite.data.cleanup.days_ago', { count: Number(d) }) }))}
             onChange={setCleanupDays}
           />
           <Button
@@ -326,20 +329,20 @@ function DataTab() {
             isLoading={cleanup.isPending}
             onClick={async () => {
               if (await confirmDialog({
-                title: '清理舊條目',
-                description: `將刪除 ${cleanupDays} 天前的已讀條目（收藏保留），此操作無法復原。`,
-                confirmText: '清理',
+                title: t('lite.data.cleanup.label'),
+                description: t('lite.data.cleanup.confirm', { count: Number(cleanupDays) }),
+                confirmText: t('data_control.clean_cache.clear'),
                 danger: true,
               })) cleanup.mutate()
             }}
           >
-            清理
+            {t('data_control.clean_cache.clear')}
           </Button>
         </div>
       </SettingRow>
-      <SettingRow label="清除全文快取" description="釋放 Readability 抓取的原文全文空間（可隨時重新抓取）">
+      <SettingRow label={t('lite.data.clear_readability.label')} description={t('lite.data.clear_readability.description')}>
         <Button variant="outline" isLoading={clearReadability.isPending} onClick={() => clearReadability.mutate()}>
-          清除
+          {t('feeds.tableSelected.clear')}
         </Button>
       </SettingRow>
     </div>
@@ -348,12 +351,12 @@ function DataTab() {
 
 /* 標為已讀行為 × 視圖 的矩陣（per-view 設定） */
 function MarkReadMatrix() {
-  const { t } = useTranslation()
+  const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
   const behaviors = [
-    { key: 'scrollMarkUnread', label: '滾動即標已讀', description: '項目捲出視野頂端時自動標為已讀' },
-    { key: 'hoverMarkUnread', label: '滑鼠停留標已讀', description: '游標停在項目上 0.2 秒即標為已讀' },
-    { key: 'renderMarkUnread', label: '渲染即標已讀', description: '項目顯示後即標為已讀（僅圖片牆生效）' },
+    { key: 'scrollMarkUnread', label: t('lite.mark_read.scroll.label'), description: t('lite.mark_read.scroll.description') },
+    { key: 'hoverMarkUnread', label: t('lite.mark_read.hover.label'), description: t('lite.mark_read.hover.description') },
+    { key: 'renderMarkUnread', label: t('lite.mark_read.render.label'), description: t('lite.mark_read.render.description') },
   ] as const
 
   return (
@@ -390,6 +393,7 @@ function MarkReadMatrix() {
 /* 物件儲存備份（S3 / R2）。設定是多欄位且含金鑰，用本地草稿 + 明確「儲存」，
  * 不像其他設定那樣改一個字就 PUT 一次 */
 function S3BackupSection() {
+  const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
   const [draft, setDraft] = useState<S3Settings>(settings.s3)
   const [dirty, setDirty] = useState(false)
@@ -415,18 +419,18 @@ function S3BackupSection() {
   const save = () => {
     set('s3', draft)
     setDirty(false)
-    toast.success('已儲存物件儲存設定')
+    toast.success(t('lite.backup.saved'))
   }
 
   const test = useMutation({
     mutationFn: api.backupTest,
-    onSuccess: (r) => toast.success(`連線成功，該前綴下目前有 ${r.objects} 個物件`),
+    onSuccess: (r) => toast.success(t('lite.backup.test_success', { count: r.objects })),
     onError: (e: Error) => toast.error(e.message),
   })
   const runNow = useMutation({
     mutationFn: api.backupRun,
     onSuccess: (r) => {
-      toast.success(`已備份 ${r.file}（${(r.bytes / 1048576).toFixed(1)} MB）→ ${r.target}`)
+      toast.success(t('lite.backup.done', { file: r.file, size: (r.bytes / 1048576).toFixed(1), target: r.target }))
       void listQuery.refetch()
     },
     onError: (e: Error) => toast.error(e.message),
@@ -436,10 +440,10 @@ function S3BackupSection() {
 
   return (
     <>
-      <SectionTitle>物件儲存備份（S3 / R2）</SectionTitle>
+      <SectionTitle>{t('lite.backup.title')}</SectionTitle>
       <SettingRow
-        label="啟用"
-        description="每天備份資料庫與 OPML 上傳到物件儲存，成功後不留本機副本；上傳失敗會保留本機暫存，下次重試"
+        label={t('lite.backup.enable')}
+        description={t('lite.backup.enable_description')}
       >
         <Switch
           checked={draft.enabled}
@@ -457,15 +461,11 @@ function S3BackupSection() {
             </label>
             <label className="block">
               <span className="mb-1 block text-xs text-text-secondary">Bucket</span>
-              <input {...field('bucket')} className={input} spellCheck={false} placeholder="folo-backup" />
+              <input {...field('bucket')} className={input} spellCheck={false} />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs text-text-secondary">Region（R2 填 auto）</span>
+              <span className="mb-1 block text-xs text-text-secondary">{t('lite.backup.region')}</span>
               <input {...field('region')} className={input} spellCheck={false} placeholder="auto" />
-            </label>
-            <label className="col-span-2 block">
-              <span className="mb-1 block text-xs text-text-secondary">路徑前綴</span>
-              <input {...field('prefix')} className={input} spellCheck={false} placeholder="folo-lite/" />
             </label>
             <label className="block">
               <span className="mb-1 block text-xs text-text-secondary">Access Key ID</span>
@@ -477,44 +477,40 @@ function S3BackupSection() {
                 <input
                   {...field('secretAccessKey')}
                   type="password"
-                  className={input}
+                  className={`${input} min-w-0`}
                   autoComplete="new-password"
-                  placeholder={draft.hasSecret ? '已設定，留空則不變更' : ''}
+                  placeholder={draft.hasSecret ? t('lite.secret.placeholder') : ''}
                 />
                 {draft.hasSecret && (
                   <Button
                     variant="outline"
+                    className="shrink-0"
                     onClick={() => {
                       setDraft((d) => ({ ...d, secretAccessKey: null, hasSecret: false }))
                       setDirty(true)
                     }}
                   >
-                    清除
+                    {t('feeds.tableSelected.clear')}
                   </Button>
                 )}
               </div>
             </label>
           </div>
 
-          <small className="block leading-snug text-text-secondary">
-            金鑰存在資料庫裡，但寫進備份檔前會被抽掉——備份檔本身要送上這個 bucket，
-            金鑰跟著走等於把鑰匙鎖在它保護的箱子裡。用備份還原後要重新填一次。
-          </small>
-
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button onClick={save} disabled={!dirty}>儲存</Button>
+            <Button onClick={save} disabled={!dirty}>{t('words.save', { ns: 'common' })}</Button>
             <Button variant="outline" isLoading={test.isPending} disabled={dirty || !configured}
-              onClick={() => test.mutate()}>測試連線</Button>
+              onClick={() => test.mutate()}>{t('lite.test_connection')}</Button>
             <Button variant="outline" isLoading={runNow.isPending} disabled={dirty || !configured}
-              onClick={() => runNow.mutate()}>立即備份</Button>
+              onClick={() => runNow.mutate()}>{t('lite.backup.run_now')}</Button>
           </div>
-          {dirty && <small className="block text-text-secondary">有未儲存的變更，先儲存才能測試或備份</small>}
+          {dirty && <small className="block text-text-secondary">{t('lite.backup.unsaved_hint')}</small>}
 
           {listQuery.data && (
             <div className="pt-2">
-              <div className="mb-1 text-xs text-text-secondary">遠端備份（{listQuery.data.length}）</div>
+              <div className="mb-1 text-xs text-text-secondary">{t('lite.backup.remote_list', { total: listQuery.data.length })}</div>
               {listQuery.data.length === 0
-                ? <div className="text-sm text-text-secondary">尚無備份</div>
+                ? <div className="text-sm text-text-secondary">{t('lite.backup.empty')}</div>
                 : (
                   <ul className="space-y-1">
                     {listQuery.data.map((o) => (
@@ -528,7 +524,7 @@ function S3BackupSection() {
             </div>
           )}
           {listQuery.error && (
-            <div className="text-sm text-red-500">讀取遠端清單失敗：{(listQuery.error as Error).message}</div>
+            <div className="text-sm text-red-500">{t('lite.backup.list_failed', { message: (listQuery.error as Error).message })}</div>
           )}
         </div>
       )}
@@ -537,6 +533,7 @@ function S3BackupSection() {
 }
 
 function AppearanceTab() {
+  const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
   const [showCustomizeToolbar, setShowCustomizeToolbar] = useState(false)
   const [colorMode, setColorModeState] = useState<ColorMode>(getColorMode())
@@ -547,19 +544,19 @@ function AppearanceTab() {
 
   return (
     <div>
-      <SectionTitle>主題</SectionTitle>
-      <SettingRow label="外觀模式" description="儲存在此裝置">
+      <SectionTitle>{t('appearance.theme.label')}</SectionTitle>
+      <SettingRow label={t('lite.appearance.color_mode.label')} description={t('lite.appearance.color_mode.description')}>
         <Select
           value={colorMode}
           options={[
-            { value: 'system', label: '跟隨系統' },
-            { value: 'light', label: '淺色' },
-            { value: 'dark', label: '深色' },
+            { value: 'system', label: t('appearance.theme.system') },
+            { value: 'light', label: t('appearance.theme.light') },
+            { value: 'dark', label: t('appearance.theme.dark') },
           ]}
           onChange={changeColorMode}
         />
       </SettingRow>
-      <SettingRow label="強調色">
+      <SettingRow label={t('appearance.accent_color.label')}>
         <div className="flex items-center gap-1.5">
           {Object.entries(accentColors).map(([name, hex]) => (
             <button
@@ -575,7 +572,7 @@ function AppearanceTab() {
           ))}
           <input
             type="color"
-            title="自訂顏色"
+            title={t('lite.appearance.custom_color')}
             value={settings.accentColor === 'custom' ? settings.customAccentColor || '#ff5c00' : '#ff5c00'}
             onChange={(e) => { set('customAccentColor', e.target.value); set('accentColor', 'custom') }}
             className="size-6 cursor-pointer rounded border border-border bg-transparent"
@@ -583,78 +580,78 @@ function AppearanceTab() {
         </div>
       </SettingRow>
 
-      <SectionTitle>訂閱列表</SectionTitle>
-      <SettingRow label="顯示未讀數字" description="關閉時以小圓點表示有未讀">
+      <SectionTitle>{t('appearance.subscription_list.title')}</SectionTitle>
+      <SettingRow label={t('lite.appearance.show_unread_count.label')} description={t('lite.appearance.show_unread_count.description')}>
         <Switch checked={settings.sidebarShowUnreadCount} onChange={(v) => set('sidebarShowUnreadCount', v)} />
       </SettingRow>
-      <SettingRow label="排序方式">
+      <SettingRow label={t('lite.appearance.sort.label')}>
         <Select
           value={settings.sidebarSort}
           options={[
-            { value: 'alphabet', label: '按字母' },
-            { value: 'unread', label: '按未讀數' },
+            { value: 'alphabet', label: t('lite.appearance.sort.alphabet') },
+            { value: 'unread', label: t('lite.appearance.sort.unread') },
           ]}
           onChange={(v) => set('sidebarSort', v)}
         />
       </SettingRow>
 
-      <SectionTitle>時間軸</SectionTitle>
-      <SettingRow label="縮圖比例">
+      <SectionTitle>{t('general.timeline')}</SectionTitle>
+      <SettingRow label={t('lite.appearance.thumbnail_ratio')}>
         <Select
           value={settings.thumbnailRatio}
           options={[
-            { value: 'square', label: '方形' },
-            { value: 'original', label: '原始比例' },
+            { value: 'square', label: t('lite.appearance.thumbnail_square') },
+            { value: 'original', label: t('appearance.thumbnail_ratio.original') },
           ]}
           onChange={(v) => set('thumbnailRatio', v)}
         />
       </SettingRow>
-      <SettingRow label="瀑布式佈局" description="關閉時圖片牆改用固定方形網格">
+      <SettingRow label={t('entry_list_header.masonry', { ns: 'app' })} description={t('lite.appearance.masonry_description')}>
         <Switch checked={settings.pictureViewMasonry} onChange={(v) => set('pictureViewMasonry', v)} />
       </SettingRow>
-      <SettingRow label="佈局列數">
+      <SettingRow label={t('entry_list_header.masonry_column', { ns: 'app' })}>
         <Select
           value={settings.pictureViewColumns}
           options={[
-            { value: 'auto', label: '自動' },
-            { value: '2', label: '2 欄' },
-            { value: '3', label: '3 欄' },
-            { value: '4', label: '4 欄' },
-            { value: '5', label: '5 欄' },
+            { value: 'auto', label: t('lite.appearance.columns.auto') },
+            { value: '2', label: t('lite.appearance.columns.count', { count: 2 }) },
+            { value: '3', label: t('lite.appearance.columns.count', { count: 3 }) },
+            { value: '4', label: t('lite.appearance.columns.count', { count: 4 }) },
+            { value: '5', label: t('lite.appearance.columns.count', { count: 5 }) },
           ]}
           onChange={(v) => set('pictureViewColumns', v)}
         />
       </SettingRow>
-      <SettingRow label="圖片牆只顯示圖片" description="隱藏瀑布牆下方的標題與 Feed 列">
+      <SettingRow label={t('lite.appearance.image_only.label')} description={t('lite.appearance.image_only.description')}>
         <Switch checked={settings.pictureViewImageOnly} onChange={(v) => set('pictureViewImageOnly', v)} />
       </SettingRow>
 
-      <SectionTitle>字體排印</SectionTitle>
-      <SettingRow label="日期格式">
+      <SectionTitle>{t('lite.appearance.typography')}</SectionTitle>
+      <SettingRow label={t('appearance.date_format.label')}>
         <Select
           value={settings.dateFormat}
           options={[
-            { value: 'relative', label: '相對時間（3 小時前）' },
-            { value: 'absolute', label: '絕對時間（8月15日 14:30）' },
+            { value: 'relative', label: t('lite.appearance.date_format.relative') },
+            { value: 'absolute', label: t('lite.appearance.date_format.absolute') },
           ]}
           onChange={(v) => set('dateFormat', v)}
         />
       </SettingRow>
-      <SettingRow label="介面文字大小">
+      <SettingRow label={t('lite.appearance.ui_text_size')}>
         <Select
           value={String(settings.uiTextSize)}
           options={[14, 15, 16, 17, 18].map((n) => ({ value: String(n), label: `${n}px` }))}
           onChange={(v) => set('uiTextSize', Number(v))}
         />
       </SettingRow>
-      <SettingRow label="內文字體大小">
+      <SettingRow label={t('lite.appearance.content_font_size')}>
         <Select
           value={String(settings.contentFontSize)}
           options={[14, 15, 16, 17, 18, 20].map((n) => ({ value: String(n), label: `${n}px` }))}
           onChange={(v) => set('contentFontSize', Number(v))}
         />
       </SettingRow>
-      <SettingRow label="內文行高">
+      <SettingRow label={t('lite.appearance.content_line_height')}>
         <Select
           value={String(settings.contentLineHeight)}
           options={['1.25', '1.375', '1.5', '1.75', '2'].map((n) => ({ value: n, label: n }))}
@@ -662,28 +659,28 @@ function AppearanceTab() {
         />
       </SettingRow>
 
-      <SectionTitle>程式碼高亮</SectionTitle>
-      <SettingRow label="淺色主題">
+      <SectionTitle>{t('lite.appearance.code_highlight')}</SectionTitle>
+      <SettingRow label={t('lite.appearance.code_theme_light')}>
         <Select
           value={settings.codeHighlightThemeLight}
           options={['github-light', 'vitesse-light', 'one-light', 'catppuccin-latte'].map((v) => ({ value: v, label: v }))}
           onChange={(v) => set('codeHighlightThemeLight', v)}
         />
       </SettingRow>
-      <SettingRow label="深色主題">
+      <SettingRow label={t('lite.appearance.code_theme_dark')}>
         <Select
           value={settings.codeHighlightThemeDark}
           options={['github-dark', 'vitesse-dark', 'one-dark-pro', 'nord', 'dracula'].map((v) => ({ value: v, label: v }))}
           onChange={(v) => set('codeHighlightThemeDark', v)}
         />
       </SettingRow>
-      <SettingRow label="自動判斷程式語言" description="程式碼區塊未標明語言時自動猜測">
+      <SettingRow label={t('lite.appearance.guess_code_language.label')} description={t('lite.appearance.guess_code_language.description')}>
         <Switch checked={settings.guessCodeLanguage} onChange={(v) => set('guessCodeLanguage', v)} />
       </SettingRow>
 
-      <SectionTitle>自訂工具列</SectionTitle>
-      <SettingRow label="自訂工具列" description="自訂條目內容工具列。">
-        <Button variant="outline" onClick={() => setShowCustomizeToolbar(true)}>自訂</Button>
+      <SectionTitle>{t('customizeToolbar.title')}</SectionTitle>
+      <SettingRow label={t('customizeToolbar.title')} description={t('appearance.customize_toolbar.description')}>
+        <Button variant="outline" onClick={() => setShowCustomizeToolbar(true)}>{t('appearance.words.customize')}</Button>
       </SettingRow>
       {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}
     </div>

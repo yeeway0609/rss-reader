@@ -65,6 +65,7 @@ function getSocialMeta(entry: EntrySummary): SocialMeta | null {
 }
 
 export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
+  const { t } = useTranslation()
   const { settings } = useSettings()
   const { openGallery } = useContext(EntryActionsContext)
   const isRead = !!entry.read
@@ -77,7 +78,7 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   // 失敗就關掉並清掉快取，否則留著的錯誤會讓下次一按又立刻被關掉
   useEffect(() => {
     if (!translateOn || !translationQuery.error) return
-    toast.error(`翻譯失敗：${(translationQuery.error as Error).message}`)
+    toast.error(t('lite.reader.translate_failed', { message: (translationQuery.error as Error).message }))
     toggleEntryTranslation(entry.id)
     queryClient.removeQueries({ queryKey: translationOptions.queryKey, exact: true })
   }, [translateOn, translationQuery.error, entry.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -149,7 +150,7 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
             {translateOn && translationQuery.isFetching && (
               <div className="mt-1 flex items-center gap-1 text-xs text-text-secondary">
                 <span className="icon-[mingcute--loading-3-line] size-3.5 animate-spin" />
-                翻譯中…
+                {t('lite.entry.translating')}
               </div>
             )}
             {!!entry.starred && <StarIcon className="absolute right-0 top-0 size-3.5 text-amber-500" />}

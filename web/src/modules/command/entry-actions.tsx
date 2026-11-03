@@ -43,13 +43,13 @@ export function useEntryActions() {
 
   const markBatch = useCallback((ids: number[]) => {
     if (!ids.length) {
-      toast.info('沒有可標記的未讀條目')
+      toast.info(t('lite.entry.nothing_to_mark'))
       return
     }
     markEntriesRead(queryClient, ids).then(() => {
-      toast.success(`已將 ${ids.length} 個條目標記為已讀`)
+      toast.success(t('lite.entry.marked_read', { count: ids.length }))
     })
-  }, [queryClient])
+  }, [queryClient, t])
 
   const copy = useCallback(async (text: string, which: string) => {
     // writeText 會因權限或頁面沒有焦點而失敗，要等結果才知道該報成功還是失敗
@@ -57,7 +57,7 @@ export function useEntryActions() {
       await navigator.clipboard.writeText(text)
       toast.success(t('entry_actions.copied_notify', { which, defaultValue: `${which}已複製到剪貼簿` }))
     } catch {
-      toast.error(`${which}複製失敗`)
+      toast.error(t('lite.entry.copy_failed', { which }))
     }
   }, [t])
 
@@ -73,7 +73,7 @@ export function useEntryActions() {
       // Folo 桌面版另有 openInBrowser（丟給外部瀏覽器）；web 上兩者相同，只留這個
       id: 'openInNewTab',
       label: t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中開啟' }),
-      icon: 'icon-[mingcute--world-2-line]',
+      icon: 'icon-[mingcute--external-link-line]',
       shortcut: 'B',
       available: (entry) => !!entry.url,
       run: (entry) => { if (entry.url) window.open(entry.url, '_blank') },
@@ -123,7 +123,7 @@ export function useEntryActions() {
       label: t('entry_actions.copy_link'),
       icon: 'icon-[mingcute--link-line]',
       available: (entry) => !!entry.url,
-      run: (entry) => { if (entry.url) copy(entry.url, '連結') },
+      run: (entry) => { if (entry.url) copy(entry.url, t('words.link')) },
     },
   ]
 
@@ -145,8 +145,8 @@ export function useEntryActions() {
           label: category,
           checked: feed.folder === category,
           onClick: () => feed.folder === category
-            ? setCategory(null, `已從「${category}」移出`)
-            : setCategory(category, `已移動到「${category}」`),
+            ? setCategory(null, t('lite.entry.removed_from_folder', { folder: category }))
+            : setCategory(category, t('lite.entry.moved_to_folder', { folder: category })),
         })),
         ...(categories.length ? [{ type: 'separator' } as MenuItem] : []),
         {

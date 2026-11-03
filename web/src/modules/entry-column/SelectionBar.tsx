@@ -1,6 +1,7 @@
 // 選取模式的浮動工具列：停在列表底部中央，顯示已選篇數並提供複製原始貼文連結。
 // 複製出來的是一行一個 URL 的純文字，給 opencli 那條流程直接吃。
 import { useTranslation } from 'react-i18next'
+import i18next from 'i18next'
 import { motion } from 'motion/react'
 import { toast } from 'sonner'
 import type { EntrySummary } from '@/api'
@@ -20,7 +21,7 @@ async function writeClipboard(text: string) {
   document.body.appendChild(ta)
   ta.select()
   try {
-    if (!document.execCommand('copy')) throw new Error('execCommand copy 失敗')
+    if (!document.execCommand('copy')) throw new Error(i18next.t('lite.entry.exec_copy_failed'))
   } finally {
     document.body.removeChild(ta)
   }
@@ -55,7 +56,7 @@ export function SelectionBar({ entries, selectedIds, onSelectAll, onClear, onExi
     const missing = picked.length - urls.length
     toast.success(
       t('entry_list_header.selection.copied', { count: urls.length, defaultValue: `已複製 ${urls.length} 個連結` }) +
-      (missing ? `（${missing} 個沒有連結，已略過）` : ''),
+      (missing ? t('lite.entry.selection_skipped', { count: missing }) : ''),
     )
   }
 
