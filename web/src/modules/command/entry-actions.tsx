@@ -167,7 +167,6 @@ export function useEntryActions() {
       if (!a || (a.available && !a.available(entry))) return null
       return { label: a.label, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
     }
-    const sep: MenuItem = { type: 'separator' }
     const compact = (list: (MenuItem | null)[]) => list.filter(Boolean) as MenuItem[]
     return compact([
       item('star'),
@@ -178,7 +177,6 @@ export function useEntryActions() {
         item('markBelowAsRead'),
         item('imageGallery'),
       ]),
-      sep,
       item('copyLink'),
     ])
   }

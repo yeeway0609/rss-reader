@@ -22,7 +22,7 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
   actionIds?: string[]
   /** ⋯ 更多操作選單（buildEntryMenu 的結果）；未提供則不顯示 ⋯ 鈕 */
   moreItems?: MenuItem[]
-  /** 第一列往下收進容器內（Folo 同款），避免被捲動容器上緣裁掉 */
+  /** 第一列改成貼齊列的上緣，避免被捲動容器上緣裁掉 */
   isFirstItem?: boolean
   /** ⋯ 選單開闔通知：宿主用來在滑鼠離開時保住工具列不被卸載 */
   onMenuOpenChange?: (open: boolean) => void
@@ -127,8 +127,8 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
   return (
     <div
       className={cn(
-        'absolute -right-2 top-0 z-[2] -translate-y-1/2',
-        isFirstItem && 'top-4 translate-y-0',
+        'absolute right-2 top-0 z-[2] -translate-y-1/2',
+        isFirstItem && 'translate-y-0',
         className,
       )}
       onClick={(e) => { e.stopPropagation(); e.preventDefault() }}
