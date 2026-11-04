@@ -294,12 +294,13 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
   const buildFeedMenu = (feed: Feed): MenuItem[] => {
     const whichTab = t('words.newTab', { ns: 'common', defaultValue: '新分頁' })
     return [
-      { label: t('sidebar.feed_actions.mark_all_as_read'), onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
+      { label: t('sidebar.feed_actions.mark_all_as_read'), icon: 'icon-[mingcute--check-circle-line]', onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
       { type: 'separator' },
       // lite 的 feed 只能改標題，「編輯」改成「重新命名」並比照資料夾就地編輯
-      { label: t('sidebar.feed_actions.rename'), shortcut: 'E', onClick: () => onRenamingFeedIdChange(feed.id) },
+      { label: t('sidebar.feed_actions.rename'), icon: 'icon-[mingcute--edit-line]', shortcut: 'E', onClick: () => onRenamingFeedIdChange(feed.id) },
       {
         label: t('sidebar.feed_actions.unfollow'),
+        icon: 'icon-[mingcute--delete-2-line]',
         shortcut: '⌘⌫',
         onClick: async () => {
           if (await confirmDialog({
@@ -319,6 +320,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       buildMoveToCategorySubmenu(feed),
       {
         label: feed.autoReadability ? t('lite.sidebar.auto_readability_off') : t('lite.sidebar.auto_readability_on'),
+        icon: feed.autoReadability ? 'icon-[mingcute--document-fill]' : 'icon-[mingcute--document-line]',
         onClick: () => {
           const next = !feed.autoReadability
           api.updateFeed(feed.id, { autoReadability: next })
@@ -331,9 +333,9 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         },
       },
       { type: 'separator' },
-      { label: t('sidebar.feed_actions.open_feed_in_browser', { which: whichTab }), onClick: () => window.open(feed.url, '_blank') },
-      { label: t('sidebar.feed_actions.open_site_in_browser', { which: whichTab }), onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
-      { label: t('sidebar.feed_actions.copy_feed_id'), shortcut: '⌘⇧C', onClick: () => copyText(String(feed.id), 'Feed ID') },
+      { label: t('sidebar.feed_actions.open_feed_in_browser', { which: whichTab }), icon: 'icon-[mingcute--rss-line]', onClick: () => window.open(feed.url, '_blank') },
+      { label: t('sidebar.feed_actions.open_site_in_browser', { which: whichTab }), icon: 'icon-[mingcute--external-link-line]', onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },
+      { label: t('sidebar.feed_actions.copy_feed_id'), icon: 'icon-[mingcute--copy-line]', shortcut: '⌘⇧C', onClick: () => copyText(String(feed.id), 'Feed ID') },
     ]
   }
 
@@ -353,23 +355,28 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     return [
       {
         label: t('sidebar.feed_actions.mark_all_as_read'),
+        icon: 'icon-[mingcute--check-circle-line]',
         onClick: () => api.markAllRead({ view: folderFeeds[0]?.group ?? selection.view, feedIds: folderFeeds.map((f) => f.id) })
           .then(() => queryClient.invalidateQueries()),
       },
       ...(!isAutoGroup ? [{
         label: t('sidebar.feed_column.context_menu.rename_category', { defaultValue: '重新命名資料夾' }),
+        icon: 'icon-[mingcute--edit-line]',
         // 就地編輯（照 Folo FeedCategory.tsx 的 setIsCategoryEditing），不再開 modal
         onClick: () => setRenamingFolder(folderName),
       } as MenuItem] : []),
       {
         label: t('sidebar.feed_column.context_menu.change_to_other_view', { defaultValue: '更改視圖' }),
+        icon: 'icon-[mingcute--switch-line]',
         children: views.map((v) => ({
           label: t(v.i18nKey, { ns: 'common', defaultValue: v.label }),
+          icon: v.icon,
           onClick: () => batch((f) => api.updateFeed(f.id, { group: v.view }), t('lite.sidebar.moved_to_view', { count: folderFeeds.length, view: t(v.i18nKey, { ns: 'common', defaultValue: v.label }) })),
         })),
       },
       ...(!isAutoGroup ? [{
         label: t('sidebar.category_remove_dialog.title'),
+        icon: 'icon-[mingcute--folder-minus-line]',
         onClick: async () => {
           if (await confirmDialog({
             title: t('sidebar.category_remove_dialog.title'),
@@ -384,6 +391,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       { type: 'separator' },
       {
         label: t('sidebar.category_unsubscribe_dialog.confirm', { count: folderFeeds.length, defaultValue: `取消訂閱 ${folderFeeds.length} 個 Feed` }),
+        icon: 'icon-[mingcute--delete-2-line]',
         danger: true,
         onClick: async () => {
           if (await confirmDialog({

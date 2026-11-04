@@ -24,6 +24,7 @@ export type MenuItem =
   | {
       type?: 'sub'
       label: string
+      icon?: string | ReactNode
       /** 子選單項目 */
       children: MenuItem[]
     }
@@ -62,11 +63,7 @@ function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => vo
           <span className="icon-[mingcute--check-line] size-3.5" />
         </span>
       )}
-      {item.icon && (
-        typeof item.icon === 'string'
-          ? <span className={cn(item.icon, '-ml-0.5 size-4 shrink-0')} />
-          : <span className="-ml-0.5 inline-flex size-4 shrink-0 items-center justify-center">{item.icon}</span>
-      )}
+      <MenuIcon icon={item.icon} />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {/* 有 icon 時右側補等寬佔位讓文字置中對齊（對應 Folo dropdown-menu.tsx:189 的 Justify Fill） */}
       {item.icon && <span className="size-4 shrink-0" />}
@@ -75,8 +72,16 @@ function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => vo
   )
 }
 
-const subTriggerContent = (label: string) => (
+function MenuIcon({ icon }: { icon?: string | ReactNode }) {
+  if (!icon) return null
+  return typeof icon === 'string'
+    ? <span className={cn(icon, '-ml-0.5 size-4 shrink-0')} />
+    : <span className="-ml-0.5 inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>
+}
+
+const subTriggerContent = (label: string, icon?: string | ReactNode) => (
   <>
+    <MenuIcon icon={icon} />
     <span className="min-w-0 flex-1 truncate">{label}</span>
     <span className="icon-[mingcute--right-line] -mr-1 ml-auto size-3.5 shrink-0" />
   </>
@@ -97,7 +102,7 @@ function renderContextItems(items: MenuItem[]) {
       return (
         <ContextMenuPrimitive.Sub key={item.label}>
           <ContextMenuPrimitive.SubTrigger className={cn(menuItemStyle(), 'data-[state=open]:text-accent data-[state=open]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent,#ff5c00))]')}>
-            {subTriggerContent(item.label)}
+            {subTriggerContent(item.label, item.icon)}
           </ContextMenuPrimitive.SubTrigger>
           <ContextMenuPrimitive.Portal>
             <ContextMenuPrimitive.SubContent className={cn(menuContentStyle, 'z-[61]')} sideOffset={2}>
@@ -144,7 +149,7 @@ function renderDropdownItems(items: MenuItem[]) {
       return (
         <DropdownMenuPrimitive.Sub key={item.label}>
           <DropdownMenuPrimitive.SubTrigger className={cn(menuItemStyle(), 'data-[state=open]:text-accent data-[state=open]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent,#ff5c00))]')}>
-            {subTriggerContent(item.label)}
+            {subTriggerContent(item.label, item.icon)}
           </DropdownMenuPrimitive.SubTrigger>
           <DropdownMenuPrimitive.Portal>
             <DropdownMenuPrimitive.SubContent className={cn(menuContentStyle, 'z-[61]')} sideOffset={2}>

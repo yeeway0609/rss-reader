@@ -140,9 +140,11 @@ export function useEntryActions() {
       })
     return {
       label: t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' }),
+      icon: 'icon-[mingcute--folder-line]',
       children: [
         ...categories.map((category): MenuItem => ({
           label: category,
+          icon: 'icon-[mingcute--folder-line]',
           checked: feed.folder === category,
           onClick: () => feed.folder === category
             ? setCategory(null, t('lite.entry.removed_from_folder', { folder: category }))
@@ -165,7 +167,7 @@ export function useEntryActions() {
     const item = (id: string): MenuItem | null => {
       const a = getAction(id)
       if (!a || (a.available && !a.available(entry))) return null
-      return { label: a.label, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
+      return { label: a.label, icon: a.getIcon?.(entry) ?? a.icon, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
     }
     const compact = (list: (MenuItem | null)[]) => list.filter(Boolean) as MenuItem[]
     return compact([
