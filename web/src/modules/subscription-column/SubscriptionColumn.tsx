@@ -20,6 +20,7 @@ import { confirmDialog } from '@/components/ui/modal/confirm'
 import { Button } from '@/components/ui/button'
 import { LoadingCircle } from '@/components/ui/loading'
 import { SortButton } from './SortButton'
+import { useGroupedFeeds } from './group-feeds'
 
 /* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
  * 方向感知的視圖橫向滑動切換，Spring.presets.snappy（duration 0.4 / bounce 0.15） */
@@ -623,17 +624,6 @@ function StarredItem({ active, onClick }: { active: boolean; onClick: () => void
   )
 }
 
-/** autoGroup：無資料夾的訂閱源依網域自動聚合（≥2 個同網域才成組），對應 Folo general.autoGroup */
-function domainOf(feed: Feed): string | null {
-  try {
-    const host = new URL(feed.htmlUrl ?? feed.url).host.replace(/^www\./, '')
-    const parts = host.split('.')
-    return parts.length > 2 ? parts.slice(-2)[0] : parts[0]
-  } catch {
-    return null
-  }
-}
-
 function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFolderMenu, isFeedsLoading, feedsLoadError }: {
   feeds: Feed[]
   selection: Selection
@@ -644,46 +634,7 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
   feedsLoadError?: FeedsLoadError
 }) {
   const { t } = useTranslation()
-  const { settings } = useSettings()
-  const { folders, noFolder } = useMemo(() => {
-    const folders = new Map<string, Feed[]>()
-    let noFolder: Feed[] = []
-    for (const f of feeds) {
-      if (f.folder) {
-        if (!folders.has(f.folder)) folders.set(f.folder, [])
-        folders.get(f.folder)!.push(f)
-      } else noFolder.push(f)
-    }
-    if (settings.autoGroup) {
-      const byDomain = new Map<string, Feed[]>()
-      for (const f of noFolder) {
-        const d = domainOf(f)
-        if (d) {
-          if (!byDomain.has(d)) byDomain.set(d, [])
-          byDomain.get(d)!.push(f)
-        }
-      }
-      for (const [domain, group] of byDomain) {
-        if (group.length >= 2 && !folders.has(domain)) {
-          folders.set(domain, group)
-          noFolder = noFolder.filter((f) => !group.includes(f))
-        }
-      }
-    }
-    // 排序（C3）：資料夾與訂閱源按字母或未讀數
-    // 固定方向：未讀多到少、名稱 A-Z
-    const sortFeeds = (list: Feed[]) =>
-      [...list].sort((a, b) =>
-        settings.sidebarSort === 'unread' ? b.unread - a.unread : a.title.localeCompare(b.title))
-    const sortedFolders = new Map(
-      [...folders.entries()]
-        .map(([name, list]) => [name, sortFeeds(list)] as const)
-        .sort((a, b) => settings.sidebarSort === 'unread'
-          ? b[1].reduce((s, f) => s + f.unread, 0) - a[1].reduce((s, f) => s + f.unread, 0)
-          : a[0].localeCompare(b[0])),
-    )
-    return { folders: sortedFolders, noFolder: sortFeeds(noFolder) }
-  }, [feeds, settings.autoGroup, settings.sidebarSort])
+  const { folders, noFolder } = useGroupedFeeds(feeds)
 
   if (feeds.length === 0) {
     // 載入中或抓取失敗時還不知道有沒有訂閱源，不能顯示空狀態（對應 Folo d56fd521f）

@@ -23,7 +23,10 @@ type SortField = 'name' | 'view' | 'unread' | 'date'
 type SortDirection = 'asc' | 'desc'
 type FeedFilter = 'all' | 'rsshub' | 'autoReadability' | 'autoTranslate'
 
-const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_100px_50px_90px_80px_80px]'
+// 手機版只留勾選、名稱、未讀三欄，其他欄位（視圖、分類、時間、自動全文／翻譯）掛 max-md:hidden；
+// 管理訂閱源以桌面為主，手機上只求看得清楚、不爆版
+const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_100px_50px_90px_80px_80px] max-md:grid-cols-[30px_minmax(0,1fr)_44px]'
+const DESKTOP_ONLY = 'max-md:hidden'
 
 /** RSSHub feed 判斷：後端把 rsshub:// 正規化成 https://rsshub.app/...（對應 Folo 的 url.startsWith("rsshub://")） */
 const isRSSHubFeed = (feed: Feed) => feed.url.startsWith('rsshub://') || feed.url.includes('rsshub.app')
@@ -277,7 +280,7 @@ export function SettingFeedsTab() {
 
   return (
     <section ref={sectionRef} className="relative flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 px-8">
+      <div className="shrink-0 px-8 max-md:px-4 max-md:pt-3">
         {allFeeds.length > 0 && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             {/* 已套用的篩選條件，× 個別移除 */}
@@ -312,7 +315,7 @@ export function SettingFeedsTab() {
         {filteredFeeds.length > 0 && (
           <div
             className={cn(
-              '-mx-8 mt-3 grid h-8 items-center gap-3 border-b border-border px-9 text-xs font-medium text-text-secondary',
+              '-mx-8 mt-3 grid h-8 items-center gap-3 border-b border-border px-9 text-xs font-medium text-text-secondary max-md:-mx-4 max-md:px-5',
               GRID_COLS_CLASSNAME,
             )}
           >
@@ -320,17 +323,17 @@ export function SettingFeedsTab() {
               <CheckboxLite checked={isAllSelected} onChange={toggleAll} />
             </div>
             <HeaderButton field="name">{t('feeds.tableHeaders.name')}</HeaderButton>
-            <HeaderButton field="view" className="ml-4">{t('feeds.tableHeaders.view')}</HeaderButton>
-            <div className="text-left">{t('feed_form.category', { ns: 'app' })}</div>
+            <HeaderButton field="view" className={cn('ml-4', DESKTOP_ONLY)}>{t('feeds.tableHeaders.view')}</HeaderButton>
+            <div className={cn('text-left', DESKTOP_ONLY)}>{t('feed_form.category', { ns: 'app' })}</div>
             <HeaderButton field="unread" className="text-center">{t('words.unread', { ns: 'app' })}</HeaderButton>
-            <HeaderButton field="date" className="text-nowrap text-center">{t('lite.feeds.column.last_updated')}</HeaderButton>
-            <div className="text-nowrap text-center">{t('lite.feeds.column.auto_readability')}</div>
-            <div className="text-nowrap text-center">{t('lite.feeds.column.auto_translate')}</div>
+            <HeaderButton field="date" className={cn('text-nowrap text-center', DESKTOP_ONLY)}>{t('lite.feeds.column.last_updated')}</HeaderButton>
+            <div className={cn('text-nowrap text-center', DESKTOP_ONLY)}>{t('lite.feeds.column.auto_readability')}</div>
+            <div className={cn('text-nowrap text-center', DESKTOP_ONLY)}>{t('lite.feeds.column.auto_translate')}</div>
           </div>
         )}
       </div>
 
-      <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8" viewportRef={setScrollEl}>
+      <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8 max-md:px-4" viewportRef={setScrollEl}>
       {filteredFeeds.length > 0 && (
         <div className="mt-0.5">
           {/* Feed List（虛擬化，照 Folo feeds.tsx 的絕對定位 + translateY 版型） */}
@@ -381,6 +384,8 @@ export function SettingFeedsTab() {
             className={cn(
               'z-10 flex justify-center px-3',
               dialogEl ? 'absolute inset-x-0 bottom-3' : 'fixed inset-x-0 bottom-6',
+              // 手機版要浮在底部 tab bar 上面
+              !dialogEl && 'max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]',
             )}
           >
             <div
@@ -513,18 +518,18 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability, onToggleAu
           </span>
         )}
       </div>
-      <div className="ml-4 truncate text-text-secondary">
+      <div className={cn('ml-4 truncate text-text-secondary', DESKTOP_ONLY)}>
         {viewDef ? t(viewDef.i18nKey, { ns: 'common', defaultValue: viewDef.label }) : feed.group}
       </div>
-      <div className="truncate text-text-secondary">{feed.folder ?? '-'}</div>
+      <div className={cn('truncate text-text-secondary', DESKTOP_ONLY)}>{feed.folder ?? '-'}</div>
       <div className="text-center tabular-nums text-text-secondary">{feed.unread || '-'}</div>
-      <div className="text-center text-xs text-text-tertiary">
+      <div className={cn('text-center text-xs text-text-tertiary', DESKTOP_ONLY)}>
         {feed.lastFetchedAt ? <RelativeTime date={feed.lastFetchedAt} /> : '-'}
       </div>
-      <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+      <div className={cn('flex items-center justify-center', DESKTOP_ONLY)} onClick={(e) => e.stopPropagation()}>
         <CheckboxLite checked={!!feed.autoReadability} onChange={(v) => onToggleAutoReadability(feed.id, v)} />
       </div>
-      <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+      <div className={cn('flex items-center justify-center', DESKTOP_ONLY)} onClick={(e) => e.stopPropagation()}>
         <CheckboxLite checked={!!feed.autoTranslate} onChange={(v) => onToggleAutoTranslate(feed.id, v)} />
       </div>
     </div>

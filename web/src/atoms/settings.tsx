@@ -1,5 +1,5 @@
-// 設定系統：閱讀行為/外觀存後端 SQLite（跨裝置同一份），主題與欄寬存 localStorage（裝置各自）
-import { createContext, useCallback, useContext, useEffect, type ReactNode } from 'react'
+// 設定系統：閱讀行為/外觀存後端 SQLite（跨裝置同一份），主題、欄寬與「標為已讀」行為存 localStorage（裝置各自）
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ViewName } from '@/constants/views'
 
@@ -164,6 +164,24 @@ export function initTheme() {
   })
 }
 
+/* ---- 裝置各自的設定（localStorage） ----
+ * 「標為已讀」行為手機和電腦的習慣不一樣（例如電腦會滑過即標已讀、手機沒有滑鼠），
+ * 所以不跟著後端同步。這台裝置還沒設定過的 key 沿用後端那份，升級後行為不會突然改變 */
+const DEVICE_KEYS = ['scrollMarkUnread', 'hoverMarkUnread', 'renderMarkUnread'] as const
+type DeviceKey = (typeof DEVICE_KEYS)[number]
+type DeviceSettings = Partial<Pick<Settings, DeviceKey>>
+const DEVICE_SETTINGS_KEY = 'folo-lite:device-settings'
+const isDeviceKey = (key: string): key is DeviceKey => (DEVICE_KEYS as readonly string[]).includes(key)
+
+function loadDeviceSettings(): DeviceSettings {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DEVICE_SETTINGS_KEY) ?? '{}')
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
 /* ---- Context ---- */
 interface SettingsContextValue {
   settings: Settings
@@ -181,6 +199,7 @@ export const useSettings = () => useContext(SettingsContext)
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
+  const [deviceSettings, setDeviceSettings] = useState(loadDeviceSettings)
   const query = useQuery({
     queryKey: ['settings'],
     queryFn: () => fetch('/api/settings').then((r) => r.json() as Promise<Partial<Settings>>),
@@ -196,7 +215,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (v && typeof v === 'object') return { ...fallback, ...v }
     return fallback
   }
-  const raw = { ...defaultSettings, ...query.data }
+  const raw = { ...defaultSettings, ...query.data, ...deviceSettings }
   // 既有工具欄設定補上新動作（放大/縮小字體）
   // 已移除的動作要從既有工具欄設定濾掉、改名的換成新 id，不然自訂工具欄會留下空格。
   // 兩個舊 id 併成同一個時只留第一次出現的位置（main 優先），免得 sortable 出現重複 id
@@ -237,7 +256,22 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   /* 一次寫入多個 key（單次 PUT）：需要原子更新兩個欄位時用（如自訂工具欄跨容器拖拉），
    * 避免兩次 set() 產生「項目兩邊都不在」的中間狀態 PUT 亂序覆蓋 */
   const setMany = useCallback((partial: Partial<Settings>) => {
-    const next = { ...defaultSettings, ...(queryClient.getQueryData(['settings']) as Partial<Settings>), ...partial }
+    // 裝置各自的 key 只寫 localStorage，其餘才送後端
+    const devicePart: DeviceSettings = {}
+    const serverPart: Partial<Settings> = {}
+    for (const [key, value] of Object.entries(partial)) {
+      if (isDeviceKey(key)) Object.assign(devicePart, { [key]: value })
+      else Object.assign(serverPart, { [key]: value })
+    }
+    if (Object.keys(devicePart).length) {
+      setDeviceSettings((prev) => {
+        const nextDevice = { ...prev, ...devicePart }
+        try { localStorage.setItem(DEVICE_SETTINGS_KEY, JSON.stringify(nextDevice)) } catch { /* 無痕模式等存不了就只留在記憶體 */ }
+        return nextDevice
+      })
+    }
+    if (!Object.keys(serverPart).length) return
+    const next = { ...defaultSettings, ...(queryClient.getQueryData(['settings']) as Partial<Settings>), ...serverPart }
     queryClient.setQueryData(['settings'], next)
     fetch('/api/settings', {
       method: 'PUT',

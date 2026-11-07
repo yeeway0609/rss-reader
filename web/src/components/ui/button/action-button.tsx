@@ -21,7 +21,8 @@ export interface ActionButtonProps {
   children?: React.ReactNode
 }
 
-const sizeStyle = { base: 'size-8 text-xl', sm: 'size-7 text-lg' } as const
+// 手機版放大成 40px，手指比較點得到
+const sizeStyle = { base: 'size-8 text-xl max-md:size-10', sm: 'size-7 text-lg' } as const
 
 export function ActionButton({
   icon, onClick, tooltip, shortcut, active, disabled, size = 'base', className, children,

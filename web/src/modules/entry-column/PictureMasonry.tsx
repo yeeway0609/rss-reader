@@ -23,13 +23,16 @@ import { ContextMenu } from '@/components/ui/context-menu'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { EntryHoverActions } from './EntryHoverActions'
 import { scrollElementIntoView } from './scroll-into-view'
+import { useMobile } from '@/hooks/useMobile'
 
 /* packages/internal/components/src/ui/masonry/utils.ts 的欄數斷點 */
 const breakpoints: [number, number][] = [
   [2048, 9], [1792, 8], [1536, 7], [1280, 6], [1024, 5], [768, 4], [512, 3], [0, 2],
 ]
 const getCurrentColumn = (w: number) => breakpoints.find(([bp]) => w >= bp)?.[1] ?? 2
-const GUTTER = 24
+/* 手機版欄寬只有 ~170px，24px 間距太浪費 */
+const DESKTOP_GUTTER = 24
+const MOBILE_GUTTER = 8
 
 /* 對應 Folo picture-masonry.tsx 的 FirstScreenReadyCountDown：首屏 150ms 淡入 */
 const FIRST_SCREEN_READY_COUNTDOWN = 150
@@ -52,6 +55,8 @@ interface Props {
 
 export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId, onScrolledPast, onRendered, selectMode = false, selectedIds, onToggleSelect }: Props) {
   const { settings } = useSettings()
+  const isMobile = useMobile()
+  const GUTTER = isMobile ? MOBILE_GUTTER : DESKTOP_GUTTER
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [ratios, setRatios] = useState<Map<string, number>>(new Map())
@@ -88,7 +93,8 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     })
   }, [])
 
-  const columnCount = settings.pictureViewColumns !== 'auto'
+  // 手機固定 2 欄（同 Folo App 的 EntryListContentPicture），設定裡的欄數只管桌面
+  const columnCount = isMobile ? 2 : settings.pictureViewColumns !== 'auto'
     ? Number(settings.pictureViewColumns)
     : getCurrentColumn(width || window.innerWidth)
   const itemWidth = width ? Math.trunc(width - GUTTER * (columnCount - 1)) / columnCount : 0
@@ -354,6 +360,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
     setEntryState(queryClient, e.id, state)
   const [showAction, setShowAction] = useState(false)
   const { t } = useTranslation()
+  const isMobile = useMobile()
 
   return (
     <ContextMenu items={buildEntryMenu(entry, { mediaCard: true })}>
@@ -367,7 +374,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
         (isActive || isSelected) && 'ring-2 ring-accent ring-offset-2 ring-offset-background',
         className,
       )}
-      onMouseEnter={() => setShowAction(true)}
+      onMouseEnter={() => { if (!isMobile) setShowAction(true) }}
       onMouseLeave={(e) => {
         // 滑進工具列（是自己的子節點）不算離開（Folo 同款 relatedTarget 判斷）
         const { relatedTarget, currentTarget } = e

@@ -98,6 +98,18 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
   const onDragEnd = async (_: unknown, info: PanInfo) => {
     const dragDistance = Math.hypot(info.offset.x, info.offset.y)
     const velocityDistance = Math.hypot(info.velocity.x, info.velocity.y)
+    /* 橫向為主的滑動＝切換上一張／下一張（對應 Folo App 燈箱的左右翻頁）。
+     * 到了第一張／最後一張就回彈，不要當成關閉 */
+    const horizontal = Math.abs(info.offset.x) > Math.abs(info.offset.y)
+    if (horizontal && media.length > 1) {
+      const swipe = Math.abs(info.offset.x) > 60 || Math.abs(info.velocity.x) > 400
+      const dir = info.offset.x < 0 ? 1 : -1
+      const target = index + dir
+      lastDragEndAt.current = performance.now()
+      controls.start({ x: 0, y: 0, scale: 1, opacity: 1 }, { type: 'spring', stiffness: 500, damping: 40 })
+      if (swipe && target >= 0 && target < media.length) onIndexChange(target)
+      return
+    }
     /* 閾值照 Folo PreviewMediaContent.tsx:122-123 */
     const shouldClose =
       info.offset.y > 100 || dragDistance > 150 || info.velocity.y > 300 || velocityDistance > 500
@@ -146,7 +158,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
         onClose()
       }}
     >
-      <div className="flex h-12 shrink-0 items-center justify-between px-4 text-white/80">
+      <div className="box-content flex h-12 shrink-0 items-center justify-between px-4 text-white/80 max-md:pt-(--mobile-top-inset) max-md:px-2">
         <span className="min-w-0 truncate text-sm">{title}</span>
         <div className="flex items-center gap-1">
           {isZoomed && (
@@ -155,7 +167,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
           {onOpenEntry && (
             <button
               onClick={(e) => { e.stopPropagation(); onOpenEntry() }}
-              className="rounded-md px-2 py-1 text-xs hover:bg-white/10"
+              className="shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs hover:bg-white/10"
             >
               {t('lite.ui.view_entry')}
             </button>
@@ -164,15 +176,15 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
             <button
               title={t('lite.ui.open_original')}
               onClick={(e) => { e.stopPropagation(); window.open(entryUrl, '_blank') }}
-              className="center size-8 rounded-md hover:bg-white/10"
+              className="center size-8 rounded-md hover:bg-white/10 max-md:size-10"
             >
               <ExternalLinkIcon className="size-4" />
             </button>
           )}
-          <button title={t('words.download')} onClick={onDownload} className="center size-8 rounded-md hover:bg-white/10">
+          <button title={t('words.download')} onClick={onDownload} className="center size-8 rounded-md hover:bg-white/10 max-md:size-10">
             <span className="icon-[mingcute--download-2-line] size-4" />
           </button>
-          <button title={t('lite.ui.close_esc')} aria-label={t('words.close')} onClick={onClose} className="center size-8 rounded-md hover:bg-white/10">
+          <button title={t('lite.ui.close_esc')} aria-label={t('words.close')} onClick={onClose} className="center size-8 rounded-md hover:bg-white/10 max-md:size-10">
             <CloseIcon className="size-4" />
           </button>
         </div>
@@ -259,7 +271,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
 
       {/* 底部縮圖列（對應 PreviewMediaContent 的 thumbnail strip） */}
       {media.length > 1 && (
-        <div className="flex h-16 shrink-0 items-center justify-center gap-2 overflow-x-auto px-4 pb-2">
+        <div className="box-content flex h-16 shrink-0 items-center justify-center gap-2 overflow-x-auto px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {media.map((m, i) => (
             <button
               key={m.url}
@@ -301,6 +313,8 @@ function NavArrow({ side, label, onClick, children }: {
       className={cn(
         'absolute top-1/2 center size-10 -translate-y-1/2 rounded-full bg-white/10 text-white',
         'opacity-0 transition-opacity duration-200 hover:bg-white/20 group-hover:opacity-100',
+        // 觸控裝置沒有 hover，改用左右滑動換張
+        'pointer-coarse:hidden',
         side === 'left' ? 'left-4' : 'right-4',
       )}
     >

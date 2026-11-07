@@ -18,7 +18,7 @@ export interface ViewDef {
 }
 
 export const views: ViewDef[] = [
-  { view: 'Articles', label: '文章', i18nKey: 'feed_view_type.articles', icon: <PaperIcon />, className: 'text-lime-600 dark:text-lime-500', activeColor: '#FF5C00' },
+  { view: 'Articles', label: '文章', i18nKey: 'feed_view_type.articles', icon: <PaperIcon />, className: 'text-red-500 dark:text-red-400', activeColor: '#ef4444' },
   { view: 'SocialMedia', label: '社群媒體', i18nKey: 'feed_view_type.social_media', icon: <ThoughtIcon />, className: 'text-sky-600 dark:text-sky-500', activeColor: '#0ea5e9', wideMode: true },
   { view: 'Pictures', label: '圖片', i18nKey: 'feed_view_type.pictures', icon: <PicIcon />, className: 'text-green-600 dark:text-green-500', activeColor: '#22c55e', gridMode: true, wideMode: true },
 ]

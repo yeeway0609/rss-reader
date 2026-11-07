@@ -665,5 +665,7 @@
   "words.user": "User",
   "words.view": "View",
   "words.which.all": "all",
-  "words.zero_items": "Zero items"
+  "words.zero_items": "Zero items",
+  "lite.mobile.prev_entry": "Previous entry",
+  "lite.mobile.next_entry": "Next entry"
 }

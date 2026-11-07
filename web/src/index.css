@@ -113,6 +113,31 @@ body {
 .dialog-content[data-state="open"] { animation: dialog-content-show var(--duration-fast) var(--ease-smooth-out) }
 .dialog-content[data-state="closed"] { animation: dialog-content-hide var(--duration-quick) var(--ease-smooth-out) }
 
+/* 手機版底部 sheet（右鍵選單／⋯ 選單）從下方滑入 */
+@keyframes sheet-show { from { transform: translateY(100%) } }
+.sheet-content[data-state="open"] { animation: sheet-show var(--duration-fast) var(--ease-smooth-out) }
+
+/* 手機版各頁 header 上緣的留白：瀏海／狀態列的 safe area 再多留一點，
+ * 避開 iOS 26 Safari 在畫面頂端的光暈（Liquid Glass）效果。要調整只改這裡 */
+:root {
+  --mobile-top-inset: calc(env(safe-area-inset-top) + 12px);
+}
+
+/* ── 手機版（< 768px，與 hooks/useMobile.ts 同一個斷點） ── */
+@media (max-width: 767px) {
+  /* iOS Safari 遇到字級小於 16px 的輸入框會在 focus 時自動放大畫面。
+   * 刻意不放進 @layer，才能蓋過各處 text-sm 之類的 utility */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  /* 點擊時不要閃 iOS 預設的灰色高亮 */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
 /* 照抄 Folo modules/panel/cmdk.module.css：搜尋面板的查詢進度掃描線與長列表最佳化 */
 .cmdk-status-bar {
   position: relative;

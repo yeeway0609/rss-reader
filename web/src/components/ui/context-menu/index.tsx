@@ -1,9 +1,11 @@
 // 對應 Folo ui/context-menu + ui/dropdown-menu（此處合併共用 MenuItem 與樣式）
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { cn } from '@/lib/cn'
 import { Kbd } from '@/components/ui/kbd'
+import { useMobile } from '@/hooks/useMobile'
+import { MobileMenuSheet } from './MobileMenuSheet'
 
 export type MenuItem =
   | { type: 'separator' }
@@ -127,6 +129,8 @@ function renderContextItems(items: MenuItem[]) {
 }
 
 export function ContextMenu({ items, children }: { items: MenuItem[]; children: ReactNode }) {
+  const isMobile = useMobile()
+  if (isMobile) return <LongPressMenu items={items}>{children}</LongPressMenu>
   return (
     <ContextMenuPrimitive.Root>
       <ContextMenuPrimitive.Trigger asChild>{children}</ContextMenuPrimitive.Trigger>
@@ -179,6 +183,21 @@ export function DropdownMenu({ items, children, onOpenChange }: {
   children: ReactNode
   onOpenChange?: (open: boolean) => void
 }) {
+  const isMobile = useMobile()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  if (isMobile) {
+    const setOpen = (open: boolean) => {
+      setSheetOpen(open)
+      onOpenChange?.(open)
+    }
+    return (
+      <>
+        {/* display: contents 不影響版面，只借它接住觸發鈕冒泡上來的點擊 */}
+        <div className="contents" onClick={(e) => { e.stopPropagation(); setOpen(true) }}>{children}</div>
+        <MobileMenuSheet open={sheetOpen} onOpenChange={setOpen} items={items} />
+      </>
+    )
+  }
   return (
     <DropdownMenuPrimitive.Root onOpenChange={onOpenChange}>
       <DropdownMenuPrimitive.Trigger asChild>{children}</DropdownMenuPrimitive.Trigger>
@@ -189,5 +208,66 @@ export function DropdownMenu({ items, children, onOpenChange }: {
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>
     </DropdownMenuPrimitive.Root>
+  )
+}
+
+/* 手機版右鍵選單：長按 500ms 打開底部 sheet。
+ * iOS Safari 長按不會發 contextmenu，只能自己計時；Android Chrome 會發，兩邊誰先到都算。
+ * 長按觸發後，手指放開補發的 click 要吃掉，不然會順便打開文章 */
+const LONG_PRESS_MS = 500
+const MOVE_TOLERANCE = 10
+
+function LongPressMenu({ items, children }: { items: MenuItem[]; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const startRef = useRef<{ x: number; y: number } | null>(null)
+  const firedRef = useRef(false)
+
+  const cancel = () => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = null
+    startRef.current = null
+  }
+  const fire = () => {
+    cancel()
+    firedRef.current = true
+    navigator.vibrate?.(10)
+    setOpen(true)
+  }
+
+  return (
+    <>
+      <div
+        className="contents"
+        // 長按圖片／連結時不要跳出 iOS 的預覽與「拷貝」選單（屬性會繼承給子元素）
+        style={{ WebkitTouchCallout: 'none' } as React.CSSProperties}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse') return
+          firedRef.current = false
+          startRef.current = { x: e.clientX, y: e.clientY }
+          if (timerRef.current) clearTimeout(timerRef.current)
+          timerRef.current = setTimeout(fire, LONG_PRESS_MS)
+        }}
+        onPointerMove={(e) => {
+          const start = startRef.current
+          if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > MOVE_TOLERANCE) cancel()
+        }}
+        onPointerUp={cancel}
+        onPointerCancel={cancel}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          if (!firedRef.current) fire()
+        }}
+        onClickCapture={(e) => {
+          if (!firedRef.current) return
+          firedRef.current = false
+          e.preventDefault()
+          e.stopPropagation()
+        }}
+      >
+        {children}
+      </div>
+      <MobileMenuSheet open={open} onOpenChange={setOpen} items={items} />
+    </>
   )
 }

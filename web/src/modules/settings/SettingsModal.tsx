@@ -1,6 +1,6 @@
 // 對應 Folo modules/settings/modal/layout.tsx：內部 sidebar 導航的設定彈窗
 // （預設尺寸 950×800、左側 bg-sidebar 導航欄、右側內容區）
-import { Fragment, useState, type ChangeEvent } from 'react'
+import { Fragment, useState, type ChangeEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +22,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/api'
 import { SettingFeedsTab } from './tabs/feeds'
+import { useMobile } from '@/hooks/useMobile'
 
 /* label 為 settings ns 的 titles.* key（一般 / 外觀） */
 const TABS = [
@@ -90,13 +91,98 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             </div>
             {tab === 'feeds' ? <SettingFeedsTab /> : (
               <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8">
-                {tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'translation' ? <TranslationTab /> : <DataTab />}
+                <TabContent tab={tab} />
               </ScrollArea>
             )}
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  )
+}
+
+function TabContent({ tab }: { tab: Exclude<TabKey, 'feeds'> }) {
+  return tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'translation' ? <TranslationTab /> : <DataTab />
+}
+
+/* 手機版設定（對應 Folo App 的 SettingsList）：從列表 header 的齒輪進來，
+ * 上面是分類清單（點進去推入該分類頁），下面直接是訂閱列表。
+ * 目前在哪一頁由網址決定（MobileLayout 的 ?settings=<tab>），這裡只負責畫面 */
+export function MobileSettingsPage({ tab, onOpenTab, onBack, subscriptions }: {
+  /** 目前的分類頁；null 或不認得的值就是第一層 */
+  tab: string | null
+  onOpenTab: (tab: TabKey) => void
+  /** 左上角返回：在分類頁是回第一層，在第一層是關掉設定 */
+  onBack: () => void
+  /** 訂閱列表（手機沒有側欄，放在設定頁第一層） */
+  subscriptions?: ReactNode
+}) {
+  const { t } = useTranslation('settings')
+  const active = TABS.find((x) => x.key === tab)
+
+  if (!active) {
+    return (
+      <div className="flex h-full flex-col bg-sidebar">
+        <div className="flex h-[3.25rem] shrink-0 items-center gap-1 px-1 text-lg font-bold">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={t('words.back', { ns: 'common' })}
+            className="center size-10 shrink-0 rounded-full text-text-secondary active:bg-item-hover"
+          >
+            <span className="icon-[mingcute--left-line] size-6" />
+          </button>
+          {t('lite.title')}
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="shrink-0 overflow-hidden rounded-xl bg-background">
+            {TABS.map((item, i) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => onOpenTab(item.key)}
+                className={clsx(
+                  'flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium active:bg-item-hover',
+                  i > 0 && 'border-t border-border',
+                )}
+              >
+                {item.icon}
+                <span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>
+                <span className="icon-[mingcute--right-line] size-4 shrink-0 text-text-tertiary" />
+              </button>
+            ))}
+          </div>
+          {subscriptions && (
+            // 訂閱列表自己有捲動區，這裡吃掉剩下的高度
+            <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-background">
+              {subscriptions}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-background">
+      <div className="flex h-[3.25rem] shrink-0 items-center gap-1 border-b border-border px-1 text-lg font-bold">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={t('words.back', { ns: 'common' })}
+          className="center size-10 shrink-0 rounded-full text-text-secondary active:bg-item-hover"
+        >
+          <span className="icon-[mingcute--left-line] size-6" />
+        </button>
+        {active.icon}
+        <span className="truncate">{t(active.labelKey)}</span>
+      </div>
+      {active.key === 'feeds' ? <SettingFeedsTab /> : (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-4">
+          <TabContent tab={active.key} />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -132,7 +218,7 @@ function GeneralTab() {
       </SettingRow>
 
       <SectionTitle>{t('lite.general.mark_read.title')}</SectionTitle>
-      <p className="pb-1 text-xs text-text-tertiary">{t('lite.general.mark_read.hint')}</p>
+      <p className="pb-1 text-xs text-text-tertiary">{t('lite.general.mark_read.hint')}・{t('lite.appearance.color_mode.description')}</p>
       <MarkReadMatrix />
 
 
@@ -353,11 +439,13 @@ function DataTab() {
 function MarkReadMatrix() {
   const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
-  const behaviors = [
+  const isMobile = useMobile()
+  const behaviors = ([
     { key: 'scrollMarkUnread', label: t('lite.mark_read.scroll.label'), description: t('lite.mark_read.scroll.description') },
     { key: 'hoverMarkUnread', label: t('lite.mark_read.hover.label'), description: t('lite.mark_read.hover.description') },
     { key: 'renderMarkUnread', label: t('lite.mark_read.render.label'), description: t('lite.mark_read.render.description') },
-  ] as const
+  // 手機沒有滑鼠，「滑過標已讀」在手機上不會發生，不顯示
+  ] as const).filter((b) => !(isMobile && b.key === 'hoverMarkUnread'))
 
   return (
     <div className="py-1">
@@ -536,6 +624,7 @@ function AppearanceTab() {
   const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
   const [showCustomizeToolbar, setShowCustomizeToolbar] = useState(false)
+  const isMobile = useMobile()
   const [colorMode, setColorModeState] = useState<ColorMode>(getColorMode())
   const changeColorMode = (mode: ColorMode) => {
     setColorModeState(mode)
@@ -609,7 +698,8 @@ function AppearanceTab() {
       <SettingRow label={t('entry_list_header.masonry', { ns: 'app' })} description={t('lite.appearance.masonry_description')}>
         <Switch checked={settings.pictureViewMasonry} onChange={(v) => set('pictureViewMasonry', v)} />
       </SettingRow>
-      <SettingRow label={t('entry_list_header.masonry_column', { ns: 'app' })}>
+      {/* 手機固定 2 欄，欄數只影響桌面 */}
+      {!isMobile && <SettingRow label={t('entry_list_header.masonry_column', { ns: 'app' })}>
         <Select
           value={settings.pictureViewColumns}
           options={[
@@ -621,7 +711,7 @@ function AppearanceTab() {
           ]}
           onChange={(v) => set('pictureViewColumns', v)}
         />
-      </SettingRow>
+      </SettingRow>}
       <SettingRow label={t('lite.appearance.image_only.label')} description={t('lite.appearance.image_only.description')}>
         <Switch checked={settings.pictureViewImageOnly} onChange={(v) => set('pictureViewImageOnly', v)} />
       </SettingRow>
@@ -678,10 +768,15 @@ function AppearanceTab() {
         <Switch checked={settings.guessCodeLanguage} onChange={(v) => set('guessCodeLanguage', v)} />
       </SettingRow>
 
-      <SectionTitle>{t('customizeToolbar.title')}</SectionTitle>
-      <SettingRow label={t('customizeToolbar.title')} description={t('appearance.customize_toolbar.description')}>
-        <Button variant="outline" onClick={() => setShowCustomizeToolbar(true)}>{t('appearance.words.customize')}</Button>
-      </SettingRow>
+      {/* 自訂工具列只影響桌面（手機閱讀頁的按鈕是固定的） */}
+      {!isMobile && (
+        <>
+          <SectionTitle>{t('customizeToolbar.title')}</SectionTitle>
+          <SettingRow label={t('customizeToolbar.title')} description={t('appearance.customize_toolbar.description')}>
+            <Button variant="outline" onClick={() => setShowCustomizeToolbar(true)}>{t('appearance.words.customize')}</Button>
+          </SettingRow>
+        </>
+      )}
       {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}
     </div>
   )

@@ -7,6 +7,7 @@ import App from './modules/app-layout'
 import { SettingsProvider, initTheme } from './atoms/settings'
 import './i18n'
 import './index.css'
+import { useMobile } from './hooks/useMobile'
 
 initTheme()
 
@@ -25,8 +26,22 @@ createRoot(document.getElementById('root')!).render(
             <Route path="*" element={<Navigate to="/timeline/articles/all" replace />} />
           </Routes>
         </BrowserRouter>
-        <Toaster position="bottom-right" theme="system" richColors closeButton />
+        <AppToaster />
       </SettingsProvider>
     </QueryClientProvider>
   </StrictMode>,
 )
+
+/* 手機版通知改從上方出現，避免蓋住底部 tab bar 與閱讀頁的上下篇按鈕 */
+function AppToaster() {
+  const isMobile = useMobile()
+  return (
+    <Toaster
+      position={isMobile ? 'top-center' : 'bottom-right'}
+      theme="system"
+      richColors
+      closeButton={!isMobile}
+      mobileOffset={{ top: 'calc(var(--mobile-top-inset) + 8px)' }}
+    />
+  )
+}

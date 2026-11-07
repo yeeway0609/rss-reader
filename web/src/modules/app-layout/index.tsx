@@ -22,6 +22,8 @@ import { ConfirmDialogHost } from '@/components/ui/modal/confirm'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useTranslation } from 'react-i18next'
 import { MotionConfig } from 'motion/react'
+import { useMobile } from '@/hooks/useMobile'
+import { MobileLayout } from './mobile'
 import type { EntrySummary, Feed, SearchEntry } from '@/api'
 
 /* Folo defaults.ts：entryColWidth 450；sidebar 固定寬度，不提供拖曳 */
@@ -42,6 +44,7 @@ export default function App() {
   const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', ENTRY_COL_DEFAULT))
   const queryClient = useQueryClient()
   const { settings, set } = useSettings()
+  const isMobile = useMobile()
 
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds, refetchInterval: 60_000 })
 
@@ -64,12 +67,20 @@ export default function App() {
   const view = getView(selection.view)
   const wideMode = !!view.wideMode || !!view.gridMode
 
+  /* 手機版：從列表點進文章時記一下，關閉時用上一頁回列表，瀏覽器／系統的返回手勢才對得上；
+   * 閱讀頁裡切上下篇用 replace，不然一路累積的歷史紀錄要按好幾次返回才回得了列表 */
+  const entryPushedRef = useRef(false)
   const selectEntry = useCallback((id: number) => {
-    navigate(selectionToPath(paramsToSelection(params, feedsQuery.data ?? []), id))
+    const path = selectionToPath(paramsToSelection(params, feedsQuery.data ?? []), id)
+    if (isMobile && selectedEntryId != null) navigate(path, { replace: true })
+    else {
+      if (isMobile) entryPushedRef.current = true
+      navigate(path)
+    }
     // 就地更新列表快取的已讀狀態（不重抓、不跳動），側欄計數重新抓
     setEntryState(queryClient, id, { read: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryClient, navigate, params.timelineId, params.feedId, feedsQuery.data])
+  }, [queryClient, navigate, params.timelineId, params.feedId, feedsQuery.data, isMobile, selectedEntryId])
 
   const changeSelection = useCallback((sel: Selection) => {
     navigate(selectionToPath(sel))
@@ -101,8 +112,23 @@ export default function App() {
   feedsRef.current = feedsQuery.data
 
   const closeEntry = useCallback(() => {
-    navigate(selectionToPath(selection))
-  }, [navigate, selection])
+    if (isMobile && entryPushedRef.current) {
+      entryPushedRef.current = false
+      navigate(-1)
+      return
+    }
+    navigate(selectionToPath(selection), isMobile ? { replace: true } : undefined)
+  }, [navigate, selection, isMobile])
+
+  /* 手機版：用系統返回手勢離開閱讀頁時，上面的旗標也要跟著清掉 */
+  useEffect(() => {
+    if (selectedEntryId == null) entryPushedRef.current = false
+  }, [selectedEntryId])
+
+  /* 手機版沒有「發現」頁，直接開 /discover 的話導回時間軸 */
+  useEffect(() => {
+    if (isMobile && showDiscover) navigate('/timeline/articles/all', { replace: true })
+  }, [isMobile, showDiscover, navigate])
 
   const closeDiscover = useCallback(() => {
     if (location.key !== 'default') navigate(-1)
@@ -229,7 +255,20 @@ export default function App() {
         openGallery: (entry, index = 0) => setGallery({ entry, index }),
       }}
     >
-    <div className="relative z-0 flex h-screen overflow-hidden bg-background text-text">
+    <div className={'relative z-0 flex h-dvh overflow-hidden bg-background text-text' + (isMobile ? ' flex-col' : '')}>
+      {isMobile ? (
+        <MobileLayout
+          feeds={feedsQuery.data ?? []}
+          isFeedsLoading={feedsQuery.isPending}
+          selection={selection}
+          onChangeSelection={changeSelection}
+          selectedEntryId={selectedEntryId}
+          onSelectEntry={selectEntry}
+          onCloseEntry={closeEntry}
+          wideMode={wideMode}
+        />
+      ) : (
+      <>
       <SubscriptionColumn
         feeds={feedsQuery.data ?? []}
         selection={selection}
@@ -295,6 +334,8 @@ export default function App() {
       {/* 寬模式：覆蓋層閱讀器 */}
       {wideMode && selectedEntryId != null && (
         <EntryModal entryId={selectedEntryId} onClose={closeEntry} />
+      )}
+      </>
       )}
 
       {moveFeed && (

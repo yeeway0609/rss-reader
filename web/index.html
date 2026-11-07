@@ -2,7 +2,15 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover：加到主畫面以獨立 App 開啟時畫面延伸到瀏海與底部橫條下，靠 env(safe-area-inset-*) 讓開 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 前面有 Cloudflare Access：manifest 預設不帶 cookie 會被導去登入頁，要明確帶上憑證 -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Folo Lite" />
     <!-- video.twimg.com 看到非 x.com 的 Referer 會回 403；<video> 沒有 referrerpolicy 屬性，只能全域關掉 -->
     <meta name="referrer" content="no-referrer" />
     <title>Folo Lite</title>

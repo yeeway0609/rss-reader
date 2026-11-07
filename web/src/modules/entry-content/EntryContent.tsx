@@ -9,15 +9,12 @@ import { useSettings } from '@/atoms/settings'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
 import {
-  CalendarIcon, CloseIcon, DocumentFillIcon, DocumentIcon, FoloLogo, StarIcon, UserIcon,
+  CalendarIcon, DocumentIcon, FoloLogo, UserIcon,
 } from '@/components/icons'
 import { DialogShell } from '@/components/ui/modal'
-import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
-import { ActionButton } from '@/components/ui/button/action-button'
 import { Button } from '@/components/ui/button'
 import { LoadingCircle } from '@/components/ui/loading'
 import { useTranslation } from 'react-i18next'
-import { useEntryActions } from '@/modules/command/entry-actions'
 import { MediaLightbox } from '@/components/ui/media/MediaLightbox'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Kbd } from '@/components/ui/kbd'
@@ -25,8 +22,11 @@ import { motion } from 'motion/react'
 import { cn } from '@/lib/cn'
 import { Spring } from '@/constants/spring'
 import { ContainerToc, EdgeToc, useTocLayout } from './ContainerToc'
-import { CustomizeToolbarModal, FontZoomIcon } from '@/modules/customize-toolbar/modal'
 import { translationQueryOptions, type TranslationSource } from '@/lib/translation'
+import { useMobile } from '@/hooks/useMobile'
+import { EntryHeader } from './entry-header'
+import { MobileEntryHeader, MobileEntryNavigator } from './mobile-reader'
+import type { ReaderControls } from './reader-actions'
 
 /** 顯示文字少於這個字數就當成摘要，在內文底部提示可以取得完整內容 */
 const SHORT_CONTENT_CHARS = 300
@@ -38,7 +38,8 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   detectShortContent?: boolean
 }) {
   const { t } = useTranslation()
-  const { settings, set } = useSettings()
+  const { settings } = useSettings()
+  const isMobile = useMobile()
   const scrollElRef = useRef<HTMLDivElement | null>(null)
   // TOC / 閱讀進度需要在元素掛載後重新渲染，故同時存進 state（callback-ref 模式）
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
@@ -47,7 +48,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     setScrollEl(el)
   }, [])
   const [readabilityOn, setReadabilityOn] = useState(false)
-  const [showCustomizeToolbar, setShowCustomizeToolbar] = useState(false)
 
   const entryQuery = useQuery({
     queryKey: ['entry', entryId],
@@ -83,8 +83,12 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     queryClient.removeQueries({ queryKey: translationOptions.queryKey, exact: true })
   }, [translateOn, translationQuery.error]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { getAction } = useEntryActions()
   const [isAtTop, setIsAtTop] = useState(true)
+  /* 手機版：往下捲時把 header 收起來、往上捲再叫回來（對應 Folo App EntryNavigationHeader） */
+  const [chromeHidden, setChromeHidden] = useState(false)
+  const lastScrollTopRef = useRef(0)
+  useEffect(() => { setChromeHidden(false) }, [entryId])
+
   const [imageZoom, setImageZoom] = useState<string | null>(null)
 
   /* ↑↓ 捲動內文用 */
@@ -180,7 +184,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
             const holder = document.createElement('div')
             holder.className = 'group/code relative'
             const copyBtn = document.createElement('button')
-            copyBtn.className = 'absolute right-2 top-2 z-[1] flex size-7 items-center justify-center rounded-md bg-black/30 text-white/80 opacity-0 backdrop-blur transition-opacity duration-200 group-hover/code:opacity-100 hover:bg-black/50'
+            copyBtn.className = 'absolute right-2 top-2 z-[1] flex size-7 items-center justify-center rounded-md bg-black/30 text-white/80 opacity-0 backdrop-blur transition-opacity duration-200 group-hover/code:opacity-100 hover:bg-black/50 pointer-coarse:opacity-100'
             copyBtn.innerHTML = '<span class="icon-[mingcute--copy-line] size-3.5"></span>'
             copyBtn.title = t('lite.reader.copy_code')
             copyBtn.addEventListener('click', async () => {
@@ -198,176 +202,40 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     return () => { cancelled = true }
   }, [displayContent, settings.codeHighlightThemeLight, settings.codeHighlightThemeDark, settings.guessCodeLanguage])
 
+  /* header 需要的狀態與操作（桌面 EntryHeader／手機 MobileEntryHeader 共用） */
+  const controls: ReaderControls = {
+    entry,
+    onClose,
+    readabilityOn,
+    toggleReadability: () => setReadabilityOn((v) => !v),
+    translateOn,
+    translating,
+    toggleTranslate: () => setTranslateOn((v) => !v),
+    hasTranslation: !!translatedContent,
+    translationOnly,
+    toggleTranslationOnly: () => setTranslationOnly((v) => !v),
+  }
+
   return (
     <div className="@container relative flex h-full min-w-0 flex-col overflow-hidden bg-background">
-      {/* AIEntryHeader：h-top-header = 3.25rem */}
-      <nav className="relative z-10 flex h-[3.25rem] w-full shrink-0 items-center justify-between gap-3 bg-background px-4">
-        {/* EntryHeaderBreadcrumb：預設顯示 feed 名，捲動後淡入文章標題 */}
-        <div className="flex min-w-0 flex-1 items-center gap-1 truncate leading-tight text-text-secondary">
-          <button
-            onClick={onClose}
-            title={t('lite.reader.close_esc')}
-            className="inline-flex shrink-0 items-center rounded-full bg-transparent p-2 text-text-secondary hover:bg-fill hover:text-text"
-          >
-            <CloseIcon className="size-5" />
-          </button>
-          {/* 對應 Folo EntryHeaderBreadcrumb（精簡）：feed 段恆常顯示，文章標題段捲動後淡入（恆掛載） */}
-          {entry && (
-            <>
-              <span className="min-w-0 max-w-[40vw] shrink-0 truncate px-1.5 py-0.5 text-sm" title={entry.feedTitle}>
-                {entry.feedTitle}
-              </span>
-              <span
-                aria-hidden={isAtTop}
-                className={cn(
-                  'flex min-w-0 items-center gap-1 transition-opacity duration-200',
-                  isAtTop ? 'opacity-0' : 'opacity-100',
-                )}
-              >
-                <span className="icon-[mingcute--line-line] size-4 shrink-0 rotate-[-25deg] text-text-tertiary" />
-                <span className="min-w-0 truncate px-1.5 py-0.5 text-sm text-text" title={entry.title}>
-                  {entry.title}
-                </span>
-              </span>
-            </>
-          )}
-        </div>
-        <div className="relative flex shrink-0 items-center justify-end gap-2">
-          {entry && (
-            <>
-              {/* 工具欄按鈕依 settings.toolbarMain 排序（A1 自訂工具欄） */}
-              {settings.toolbarMain.map((id) => {
-                if (id === 'zoomIn' || id === 'zoomOut') {
-                  const delta = id === 'zoomIn' ? 2 : -2
-                  const next = Math.min(24, Math.max(12, settings.contentFontSize + delta))
-                  return (
-                    <ActionButton
-                      key={id}
-                      tooltip={t(id === 'zoomIn' ? 'lite.reader.zoom_in_size' : 'lite.reader.zoom_out_size', { size: settings.contentFontSize })}
-                      icon={<FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />}
-                      onClick={() => set('contentFontSize', next)}
-                    />
-                  )
-                }
-                if (id === 'readability') {
-                  return (
-                    <ActionButton
-                      key={id}
-                      tooltip={t('entry_content.readability', { defaultValue: '全文模式' })}
-                      icon={readabilityOn
-                        ? <DocumentFillIcon className="size-4 text-accent" />
-                        : <DocumentIcon className="size-4" />}
-                      onClick={() => setReadabilityOn((v) => !v)}
-                    />
-                  )
-                }
-                if (id === 'translate') {
-                  return (
-                    <ActionButton
-                      key={id}
-                      tooltip={translateOn ? t('lite.reader.translate_off') : t('lite.reader.translate')}
-                      icon={translating
-                        ? <span className="icon-[mingcute--loading-3-line] size-4 animate-spin" />
-                        : <span className={cn('size-4', translateOn ? 'icon-[mingcute--translate-2-fill] text-accent' : 'icon-[mingcute--translate-2-line]')} />}
-                      onClick={() => setTranslateOn((v) => !v)}
-                    />
-                  )
-                }
-                if (id === 'translationOnly') {
-                  // 翻好之後才有東西可以切換
-                  if (!translatedContent) return null
-                  return (
-                    <ActionButton
-                      key={id}
-                      tooltip={translationOnly ? t('lite.reader.show_bilingual') : t('lite.reader.translation_only')}
-                      icon={<span className={cn('size-4', translationOnly ? 'icon-[mingcute--eye-2-line] text-accent' : 'icon-[mingcute--eye-close-line]')} />}
-                      onClick={() => setTranslationOnly((v) => !v)}
-                    />
-                  )
-                }
-                const action = getAction(id)
-                if (!action || (action.available && !action.available(entry))) return null
-                const isStarred = id === 'star' && !!entry.starred
-                return (
-                  <ActionButton
-                    key={id}
-                    tooltip={action.label}
-                    shortcut={action.shortcut}
-                    icon={isStarred
-                      ? <StarIcon className="size-4 text-orange-500" />
-                      : (action.getIcon?.(entry) ?? action.icon)}
-                    onClick={() => {
-                      action.run(entry)
-                      if (id === 'markUnread') onClose()
-                    }}
-                  />
-                )
-              })}
-              {/* ⋯ 更多選單（照 Folo MoreActions：toolbarMore 項目 + 分隔線 + 自訂工具欄） */}
-              <DropdownMenu
-                items={[
-                  ...settings.toolbarMore
-                    .map((id): MenuItem | null => {
-                      // readability / translate / translationOnly / zoomIn / zoomOut 是閱讀面板的特殊動作，不在 entry-actions registry
-                      if (id === 'readability') {
-                        return {
-                          label: t('entry_content.readability', { defaultValue: '全文模式' }),
-                          icon: readabilityOn ? 'icon-[mingcute--document-fill]' : 'icon-[mingcute--document-line]',
-                          onClick: () => setReadabilityOn((v) => !v),
-                        }
-                      }
-                      if (id === 'translate') {
-                        return {
-                          label: translateOn ? t('lite.reader.translate_off') : t('lite.reader.translate'),
-                          icon: translateOn ? 'icon-[mingcute--translate-2-fill]' : 'icon-[mingcute--translate-2-line]',
-                          onClick: () => setTranslateOn((v) => !v),
-                        }
-                      }
-                      if (id === 'translationOnly') {
-                        if (!translatedContent) return null
-                        return {
-                          label: translationOnly ? t('lite.reader.show_bilingual') : t('lite.reader.translation_only'),
-                          icon: translationOnly ? 'icon-[mingcute--eye-2-line]' : 'icon-[mingcute--eye-close-line]',
-                          onClick: () => setTranslationOnly((v) => !v),
-                        }
-                      }
-                      if (id === 'zoomIn' || id === 'zoomOut') {
-                        const delta = id === 'zoomIn' ? 2 : -2
-                        return {
-                          label: id === 'zoomIn' ? t('lite.reader.zoom_in') : t('lite.reader.zoom_out'),
-                          icon: <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />,
-                          onClick: () => set('contentFontSize', Math.min(24, Math.max(12, settings.contentFontSize + delta))),
-                        }
-                      }
-                      const a = getAction(id)
-                      if (!a || (a.available && !a.available(entry))) return null
-                      return { label: a.label, icon: a.getIcon?.(entry) ?? a.icon, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
-                    })
-                    .filter((x): x is MenuItem => !!x),
-                  { type: 'separator' },
-                  {
-                    label: t('customizeToolbar.title', { ns: 'settings', defaultValue: '自訂工具列' }),
-                    icon: 'icon-[mingcute--settings-7-line]',
-                    onClick: () => setShowCustomizeToolbar(true),
-                  },
-                ]}
-              >
-                <button
-                  aria-label={t('customizeToolbar.more_actions.title', { ns: 'settings', defaultValue: '更多操作' })}
-                  className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
-                >
-                  <span className="icon-[mingcute--more-1-line] size-4" />
-                </button>
-              </DropdownMenu>
-            </>
-          )}
-        </div>
-      </nav>
+      {isMobile
+        ? <MobileEntryHeader controls={controls} hidden={chromeHidden} />
+        : <EntryHeader controls={controls} isAtTop={isAtTop} />}
 
       <ScrollArea
         className="h-0 flex-1"
         viewportRef={attachScrollEl}
-        onViewportScroll={(e) => setIsAtTop(e.currentTarget.scrollTop < 80)}
+        onViewportScroll={(e) => {
+          const top = e.currentTarget.scrollTop
+          setIsAtTop(top < 80)
+          if (!isMobile) return
+          const delta = top - lastScrollTopRef.current
+          lastScrollTopRef.current = top
+          // 靠近頂端一律顯示；其他時候依捲動方向，忽略慣性尾巴的小抖動
+          if (top < 60) setChromeHidden(false)
+          else if (delta > 6) setChromeHidden(true)
+          else if (delta < -6) setChromeHidden(false)
+        }}
       >
         <div
           onClick={(e) => {
@@ -407,7 +275,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
             animate={{ opacity: 1, y: 0 }}
             transition={Spring.presets.smooth}
             // 內文寬度跟著 panel 走，上限 70ch（中文約 35 字／行）維持寬螢幕的可讀性
-            className="relative mx-auto mt-1 w-full max-w-[70ch] px-4">
+            className="relative mx-auto mt-1 w-full max-w-[70ch] px-4 max-md:pt-[calc(3.25rem+var(--mobile-top-inset))]">
             {/* EntryTitle */}
             <div className="group relative mt-10 block min-w-0">
               <div className="flex flex-col gap-3">
@@ -415,7 +283,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                   href={entry.url ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block select-text break-words text-[1.7rem] font-bold leading-normal text-text duration-200 hover:opacity-95"
+                  className="inline-block select-text break-words text-[1.7rem] font-bold leading-normal text-text duration-200 hover:opacity-95 max-md:text-[1.45rem] max-md:leading-snug"
                 >
                   {entry.title}
                 </a>
@@ -448,7 +316,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
             </div>
             {/* 內文（字級/行高來自設定；字體固定跟介面一樣用 SN Pro） */}
             <div
-              className="mb-32 mt-6 max-w-full cursor-auto select-text"
+              className="mb-32 mt-6 max-w-full cursor-auto select-text max-md:mb-10"
               style={{
                 fontSize: settings.contentFontSize,
                 lineHeight: settings.contentLineHeight,
@@ -512,17 +380,18 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 </p>
               )}
             </div>
-            {/* TOC + 閱讀進度（Folo ContainerToc）：內文右側放得下才顯示，貼在內文右外側 */}
-            <ContainerToc contentEl={contentEl} scrollEl={scrollEl} layout={tocLayout} />
+            {isMobile && <MobileEntryNavigator entryId={entryId} />}
+            {/* TOC + 閱讀進度（Folo ContainerToc）：內文右側放得下才顯示，貼在內文右外側。
+                手機不顯示目錄（Folo App 也沒有） */}
+            {!isMobile && <ContainerToc contentEl={contentEl} scrollEl={scrollEl} layout={tocLayout} />}
           </motion.div>
         )}
         </div>
       </ScrollArea>
 
       {/* 放不下目錄時改成滑鼠移到右緣浮出 */}
-      {tocLayout === 'edge' && <EdgeToc contentEl={contentEl} scrollEl={scrollEl} />}
+      {!isMobile && tocLayout === 'edge' && <EdgeToc contentEl={contentEl} scrollEl={scrollEl} />}
 
-      {showCustomizeToolbar && <CustomizeToolbarModal onClose={() => setShowCustomizeToolbar(false)} />}
 
       {imageZoom && entry && (() => {
         // media / index / onIndexChange 必須用同一份清單，否則點到不在 entry.media 裡的內文圖時

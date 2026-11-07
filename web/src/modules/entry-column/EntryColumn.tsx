@@ -13,6 +13,7 @@ import {
   CheckCircleIcon, CheckCircleFillIcon, FoloLogo, RefreshIcon, RoundIcon, RoundOutlineIcon,
 } from '@/components/icons'
 import { ContextMenu } from '@/components/ui/context-menu'
+import { useMobile } from '@/hooks/useMobile'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,7 @@ import { EntryItemSkeleton } from './EntryItemSkeleton'
 import { ListItem } from './templates/ListItemTemplate'
 import { SocialMediaItem } from './items/SocialMediaItem'
 import { PictureMasonry } from './PictureMasonry'
+import { MobileEntryListHeader, type HeaderAction } from './MobileEntryListHeader'
 
 const PAGE_SIZE = 60
 
@@ -71,10 +73,15 @@ interface Props {
   feeds: Feed[]
   selectedEntryId: number | null
   onSelectEntry: (id: number) => void
+  /** 手機版：header 左側的返回鈕 */
+  onBack?: () => void
+  /** 手機版：header 最後一顆齒輪，打開設定（手機沒有側欄的設定鈕） */
+  onOpenSettings?: () => void
 }
 
-export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }: Props) {
+export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, onBack, onOpenSettings }: Props) {
   const { t } = useTranslation()
+  const isMobile = useMobile()
   const queryClient = useQueryClient()
   const { settings, set } = useSettings()
   const view = getView(selection.view)
@@ -354,81 +361,77 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry }
     }
   }, [entries, scrollKey])
 
+  /* header 的按鈕：定義共用，桌面（EntryListHeader）與手機（MobileEntryListHeader）各自排版 */
+  const headerActions: HeaderAction[] = [
+    // 社群媒體在列表內閱讀，字級縮放放這裡（獨立於閱讀面板的 contentFontSize）
+    ...(selection.view === 'SocialMedia' ? (['zoomOut', 'zoomIn'] as const).map((id): HeaderAction => ({
+      key: id,
+      title: t(id === 'zoomIn' ? 'lite.entry.post_zoom_in_size' : 'lite.entry.post_zoom_out_size', { size: settings.socialMediaFontSize }),
+      icon: <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />,
+      onClick: () => set('socialMediaFontSize',
+        Math.min(24, Math.max(12, settings.socialMediaFontSize + (id === 'zoomIn' ? 2 : -2)))),
+    })) : []),
+    // 選取：只在圖片視圖出現（其他視圖沒有可挑的圖卡）
+    ...(view.gridMode ? [{
+      key: 'select',
+      title: selectMode
+        ? t('entry_list_header.selection.exit', { defaultValue: '結束選取（Esc）' })
+        : t('entry_list_header.selection.enter', { defaultValue: '選取' }),
+      icon: (
+        <IconSwap
+          swapped={selectMode}
+          from={<span className="icon-[mingcute--multiselect-line] size-4" />}
+          to={<span className="icon-[mingcute--multiselect-fill] size-4" />}
+        />
+      ),
+      onClick: () => (selectMode ? exitSelectMode() : setSelectMode(true)),
+      active: selectMode,
+    }] : []),
+    {
+      key: 'refresh',
+      title: t('entry_list_header.refresh'),
+      icon: <RefreshIcon className={clsx('size-4', refreshMutation.isPending && 'animate-spin')} />,
+      onClick: () => refreshMutation.mutate(),
+    },
+    {
+      key: 'sort',
+      title: oldestFirst ? t('entry_list_header.sort_oldest_first') : t('entry_list_header.sort_newest_first'),
+      icon: (
+        <IconSwap
+          swapped={oldestFirst}
+          from={<span className="icon-[mingcute--sort-descending-line] size-4" />}
+          to={<span className="icon-[mingcute--sort-ascending-line] size-4" />}
+        />
+      ),
+      onClick: () => set('oldestFirst', { ...settings.oldestFirst, [selection.view]: !oldestFirst }),
+    },
+    {
+      key: 'unreadOnly',
+      title: unreadOnly ? t('entry_list_header.show_all') : t('entry_list_header.show_unread_only'),
+      icon: <IconSwap swapped={unreadOnly} from={<RoundOutlineIcon className="size-4" />} to={<RoundIcon className="size-4" />} />,
+      onClick: () => set('unreadOnly', !unreadOnly),
+    },
+    {
+      key: 'markAll',
+      title: markAllArmed ? t('mark_all_read_button.confirm_mark_all_info') : t('sidebar.feed_actions.mark_all_as_read'),
+      icon: (
+        <IconSwap
+          swapped={markAllArmed}
+          from={<CheckCircleIcon className="size-4" />}
+          to={<CheckCircleFillIcon className="size-4 text-amber-500" />}
+        />
+      ),
+      onClick: onMarkAllClick,
+      onMouseLeave: () => setMarkAllArmed(false),
+      active: markAllArmed,
+    },
+  ]
+
   return (
     <div className="@container relative flex h-full flex-1 flex-col">
-      {/* EntryListHeader */}
-      <div className={clsx('flex w-full flex-col border-b border-border pr-2.5 pt-2', 'h-[calc(3.25rem+1px)]',
-        selection.view === 'SocialMedia' ? 'px-5' : 'pl-7')}>
-        <div className="flex w-full justify-between">
-          <div className="flex min-w-0 items-center break-all text-lg font-bold leading-tight">
-            <span className="truncate">{headerTitle}</span>
-          </div>
-          <div className="relative z-[1] flex items-center gap-2 self-baseline text-text-secondary">
-            {/* 社群媒體在列表內閱讀，字級縮放放這裡（獨立於閱讀面板的 contentFontSize） */}
-            {selection.view === 'SocialMedia' && (['zoomOut', 'zoomIn'] as const).map((id) => (
-              <HeaderButton
-                key={id}
-                title={t(id === 'zoomIn' ? 'lite.entry.post_zoom_in_size' : 'lite.entry.post_zoom_out_size', { size: settings.socialMediaFontSize })}
-                onClick={() => set('socialMediaFontSize',
-                  Math.min(24, Math.max(12, settings.socialMediaFontSize + (id === 'zoomIn' ? 2 : -2))))}
-              >
-                <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />
-              </HeaderButton>
-            ))}
-            {/* 選取：只在圖片視圖出現（其他視圖沒有可挑的圖卡） */}
-            {view.gridMode && (
-              <HeaderButton
-                title={selectMode
-                  ? t('entry_list_header.selection.exit', { defaultValue: '結束選取（Esc）' })
-                  : t('entry_list_header.selection.enter', { defaultValue: '選取' })}
-                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-                active={selectMode}
-              >
-                <IconSwap
-                  swapped={selectMode}
-                  from={<span className="icon-[mingcute--multiselect-line] size-4" />}
-                  to={<span className="icon-[mingcute--multiselect-fill] size-4" />}
-                />
-              </HeaderButton>
-            )}
-            <HeaderButton title={t('entry_list_header.refresh')} onClick={() => refreshMutation.mutate()}>
-              <RefreshIcon className={clsx('size-4', refreshMutation.isPending && 'animate-spin')} />
-            </HeaderButton>
-            <HeaderButton
-              title={oldestFirst
-                ? t('entry_list_header.sort_oldest_first')
-                : t('entry_list_header.sort_newest_first')}
-              onClick={() => set('oldestFirst', { ...settings.oldestFirst, [selection.view]: !oldestFirst })}
-            >
-              <IconSwap
-                swapped={oldestFirst}
-                from={<span className="icon-[mingcute--sort-descending-line] size-4" />}
-                to={<span className="icon-[mingcute--sort-ascending-line] size-4" />}
-              />
-            </HeaderButton>
-            <HeaderButton
-              title={unreadOnly ? t('entry_list_header.show_all') : t('entry_list_header.show_unread_only')}
-              onClick={() => set('unreadOnly', !unreadOnly)}
-            >
-              <IconSwap swapped={unreadOnly} from={<RoundOutlineIcon className="size-4" />} to={<RoundIcon className="size-4" />} />
-            </HeaderButton>
-            <HeaderButton
-              title={markAllArmed
-                ? t('mark_all_read_button.confirm_mark_all_info')
-                : t('sidebar.feed_actions.mark_all_as_read')}
-              onClick={onMarkAllClick}
-              onMouseLeave={() => setMarkAllArmed(false)}
-              active={markAllArmed}
-            >
-              <IconSwap
-                swapped={markAllArmed}
-                from={<CheckCircleIcon className="size-4" />}
-                to={<CheckCircleFillIcon className="size-4 text-amber-500" />}
-              />
-            </HeaderButton>
-          </div>
-        </div>
-      </div>
+      {isMobile
+        ? <MobileEntryListHeader title={headerTitle} actions={headerActions} onBack={onBack} onOpenSettings={onOpenSettings} />
+        : <EntryListHeader title={headerTitle} actions={headerActions} view={selection.view} />}
 
       <AnimatePresence>
         {newCount > 0 && (
@@ -620,26 +623,35 @@ function FooterMarkItem({ view, entries }: { view: string; entries: EntrySummary
   )
 }
 
-function HeaderButton({ title, onClick, onMouseLeave, active, children }: {
-  title: string
-  onClick: () => void
-  onMouseLeave?: () => void
-  active?: boolean
-  children: React.ReactNode
-}) {
+/* 桌面版列表 header（對應 Folo layouts/EntryListHeader.tsx） */
+function EntryListHeader({ title, actions, view }: { title: string; actions: HeaderAction[]; view: string }) {
   return (
-    <Tooltip label={title}>
-      <button
-        onClick={onClick}
-        onMouseLeave={onMouseLeave}
-        className={clsx(
-          'flex size-8 items-center justify-center rounded-md hover:bg-item-hover hover:text-text',
-          active && 'bg-item-hover text-accent hover:text-accent',
-        )}
-      >
-        {children}
-      </button>
-    </Tooltip>
+    <div className={clsx('flex w-full flex-col border-b border-border pr-2.5 pt-2', 'h-[calc(3.25rem+1px)]',
+      view === 'SocialMedia' ? 'px-5' : 'pl-7')}>
+      <div className="flex w-full justify-between">
+        <div className="flex min-w-0 items-center break-all text-lg font-bold leading-tight">
+          <span className="truncate">{title}</span>
+        </div>
+        <div className="relative z-[1] flex items-center gap-2 self-baseline text-text-secondary">
+          {actions.map((a) => (
+            <Tooltip key={a.key} label={a.title}>
+              <button
+                // 只有圖示，tooltip 的文字報讀器讀不到，名稱得另外掛上
+                aria-label={a.title}
+                onClick={a.onClick}
+                onMouseLeave={a.onMouseLeave}
+                className={clsx(
+                  'flex size-8 items-center justify-center rounded-md hover:bg-item-hover hover:text-text',
+                  a.active && 'bg-item-hover text-accent hover:text-accent',
+                )}
+              >
+                {a.icon}
+              </button>
+            </Tooltip>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -757,6 +769,9 @@ function EntryList({
     setEntryState(queryClient, entry.id, state)
 
   const { buildEntryMenu } = useEntryActions()
+  // 手機沒有 hover：不掛 hover 工具列（改長按開選單）、不做滑過標已讀、不做雙擊開原文。
+  // iOS 在 mouseover 讓畫面內容變化時會把第一下點擊當成 hover 吃掉，工具列一出現點文章就要點兩次
+  const isMobile = useMobile()
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // 照 Folo EntryItemWrapper 的 showAction：hover 到哪列才「掛載」那列的工具列
   // （不能常駐渲染再用 CSS 藏：幾十列隱形 backdrop-blur/Radix 元件會拖垮 GPU）
@@ -795,11 +810,13 @@ function EntryList({
                 onClick={() => onSelectEntry(row.entry.id)}
                 // 對應 Folo layouts/EntryItemWrapper.tsx:114-125：雙擊列項直接開原文
                 onDoubleClick={(e) => {
+                  if (isMobile) return
                   e.preventDefault()
                   e.stopPropagation()
                   if (row.entry.url) window.open(row.entry.url, '_blank', 'noopener,noreferrer')
                 }}
                 onMouseEnter={() => {
+                  if (isMobile) return
                   setHoverBarId(row.entry.id)
                   if (!hoverMarkUnread || row.entry.read || isManuallyUnread(row.entry.id)) return
                   hoverTimer.current = setTimeout(() => {
@@ -825,7 +842,7 @@ function EntryList({
                 {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列，hover 才掛載）；
                     AnimatePresence 讓進出有 opacity＋位移動畫 */}
                 <AnimatePresence>
-                  {(hoverBarId === row.entry.id || menuOpenId === row.entry.id) && (
+                  {!isMobile && (hoverBarId === row.entry.id || menuOpenId === row.entry.id) && (
                     <EntryHoverActions
                       key="hover-actions"
                       entry={row.entry}
