@@ -1,6 +1,6 @@
 // 每日備份：排程跑在容器內，產出成對的 .db 與 .opml。
 // 設定了物件儲存（S3 / R2）就上傳過去，否則寫在本機 BACKUP_DIR。
-// 排程之所以不放在 host 的 cron：repo 與 ~/Library/CloudStorage 都是 macOS TCC 保護目錄，
+// 排程之所以不放在 host 的 cron：repo 所在的目錄受 macOS TCC 保護，
 // /usr/sbin/cron 沒有「完全取硬碟存取權」會靜默失敗（Operation not permitted）。
 // 容器不受 TCC 管轄，排程放這裡才不會哪天默默停擺。
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -51,7 +51,7 @@ function stripSecrets(dbPath) {
   }
 }
 
-// 先寫 .partial 再改名：同步型的目的地（Google Drive 等）才不會看到寫一半的檔案
+// 先寫 .partial 再改名：寫到一半失敗時，不會留下看似完整的備份檔
 function writeAtomic(dir, name, write) {
   const tmp = join(dir, `${name}.partial`)
   write(tmp)
@@ -70,8 +70,7 @@ export async function runBackup() {
   const file = `folo-${stamp}.db`
   const opml = `folo-${stamp}.opml`
 
-  // 要上傳的話先寫在容器內的暫存區。BACKUP_DIR 可能是雲端硬碟的同步目錄，
-  // 在那裡生一個 25 MB 檔案再刪掉，只會白白觸發一輪同步。
+  // 要上傳的話先寫在容器內的暫存區，上傳成功就刪掉，host 上不留副本
   const cfg = s3Config()
   const dir = cfg ? STAGING_DIR : BACKUP_DIR
   mkdirSync(dir, { recursive: true })

@@ -13,7 +13,7 @@ services:
       BACKUP_KEEP: ${BACKUP_KEEP:-3}
     volumes:
       - ./data:/app/data
-      # 備份目的地。預設寫在本機，要異地備份請在 .env 設 BACKUP_DIR 指向雲端硬碟目錄
+      # 本機備份目的地。設了物件儲存的話，只有上傳失敗時才會寫到這裡
       - ${BACKUP_DIR:-./data/backups}:/backup
     depends_on:
       - rsshub

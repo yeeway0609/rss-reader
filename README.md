@@ -74,7 +74,7 @@ pnpm dev         # 前端 http://localhost:5173、後端 http://localhost:3456
 ## 備份
 
 server 內建每日備份排程（`server/src/backup.js`），**台北時間 00:00 自動備份**，
-預設保留最新 3 份，寫進 compose 掛在容器 `/backup` 的 Google Drive 目錄。
+預設保留最新 3 份，寫進 `BACKUP_DIR`（預設 `./data/backups`）；設了物件儲存就改成上傳到 bucket。
 不需要設定 cron，`docker compose up -d` 之後就在運作。
 
 每次備份產生**成對的兩個檔案**，同一個時戳：
@@ -125,8 +125,7 @@ docker compose up -d web
   留空表示沿用舊金鑰，要移除請按欄位旁的「清除」。
 - **上傳失敗會把該次備份留在 `BACKUP_DIR`**，不會因為物件儲存出問題就變成當天
   完全沒有備份。錯誤訊息會帶上 S3 回的原因（`AccessDenied`、簽章不符等）。
-- **上傳前的暫存放在容器內的 `/tmp`**，不是 `BACKUP_DIR`——後者可能是雲端硬碟的
-  同步目錄，在那裡生一個 25 MB 檔案再刪掉只會白白觸發一輪同步。
+- **上傳前的暫存放在容器內的 `/tmp`**，不是 `BACKUP_DIR`，上傳成功後 host 上不留副本。
 - S3 客戶端是自己簽 SigV4（`server/src/s3.js`，約 100 行，只用 `node:crypto` 與
   `fetch`），沒有引入 AWS SDK。
 
@@ -144,13 +143,13 @@ docker compose up -d web
   順便壓實檔案；直接複製 bind mount 上的檔案則可能拿到寫到一半的撕裂檔。
 - **備份前先 `PRAGMA integrity_check`。** 來源已損毀就中止，免得壞檔把輪替視窗內僅存的好備份擠掉。
   這很要緊：資料庫損毀往往好幾天後才被發現，沒有這道驗傷，你手上會是一整排壞檔。
-- **排程跑在容器內，不是 host 的 cron。** repo 和 `~/Library/CloudStorage` 都是 macOS TCC 保護目錄，
+- **排程跑在容器內，不是 host 的 cron。** repo 所在的目錄受 macOS TCC 保護，
   `/usr/sbin/cron` 沒有「完全取硬碟存取權」會直接 `Operation not permitted`，而且是靜默失敗。
   容器不受 TCC 管轄，排程放這裡才不會哪天默默停擺。
 - **每小時檢查「今天備份了沒」，而不是固定 24 小時計時。** Mac 半夜會睡、容器也可能重啟，
   固定計時碰上這些就整天空窗；檢查式的做法錯過 00:00 也能在下次醒來補上。
 
-注意備份的來源和目的地都在同一台機器上，**要等 Google Drive 同步完成才算異地備份**。
+沒設物件儲存的話，備份只寫在本機，和來源在同一顆硬碟上，**稱不上異地備份**。
 另外只留 3 份等於只有約三天的回溯空間，足以應付檔案損毀，但誤刪 feed 這類邏輯性失誤
 若超過三天才發現就救不回來，介意的話把 `BACKUP_KEEP` 調大。
 

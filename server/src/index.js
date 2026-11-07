@@ -319,5 +319,5 @@ console.log(`folo-lite server: http://localhost:${port}`)
 refreshFeeds({ staleMinutes: 30 }).catch(() => {})
 setInterval(() => refreshFeeds({ staleMinutes: 30 }).catch(() => {}), 30 * 60 * 1000)
 
-// 每日備份到 BACKUP_DIR（compose 把 Google Drive 掛在 /backup）
+// 每日備份：設了物件儲存就上傳，否則寫到 BACKUP_DIR
 startBackupSchedule()
