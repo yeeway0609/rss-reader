@@ -13,6 +13,8 @@ export interface Feed {
   lastError: string | null
   /** 打開這個 feed 的文章時自動用全文模式抓原文 */
   autoReadability: 0 | 1
+  /** 打開這個 feed 的文章時自動翻譯 */
+  autoTranslate: 0 | 1
   unread: number
 }
 
@@ -44,6 +46,8 @@ export interface EntryFull extends EntrySummary {
   content: string
   /** 所屬 feed 是否設定自動抓取完整內容 */
   feedAutoReadability: 0 | 1
+  /** 所屬 feed 是否設定自動翻譯 */
+  feedAutoTranslate: 0 | 1
 }
 
 /** 搜尋結果的文章多帶 group（feed 所屬視圖），才能算出跳轉的路由 */
@@ -258,7 +262,7 @@ export const api = {
       body: JSON.stringify(data),
     }).then((r) => json<{ ok: boolean; id: number }>(r)),
 
-  updateFeed: (id: number, data: { title?: string; folder?: string | null; group?: string; autoReadability?: boolean }) =>
+  updateFeed: (id: number, data: { title?: string; folder?: string | null; group?: string; autoReadability?: boolean; autoTranslate?: boolean }) =>
     apiFetch(`/api/feeds/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

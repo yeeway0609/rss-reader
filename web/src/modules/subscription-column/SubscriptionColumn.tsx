@@ -332,6 +332,20 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
             .catch((err: Error) => toast.error(t('lite.sidebar.update_failed', { error: err.message })))
         },
       },
+      {
+        label: feed.autoTranslate ? t('lite.sidebar.auto_translate_off') : t('lite.sidebar.auto_translate_on'),
+        icon: feed.autoTranslate ? 'icon-[mingcute--translate-2-fill]' : 'icon-[mingcute--translate-2-line]',
+        onClick: () => {
+          const next = !feed.autoTranslate
+          api.updateFeed(feed.id, { autoTranslate: next })
+            .then(() => {
+              toast.success(t(next ? 'lite.sidebar.auto_translate_enabled' : 'lite.sidebar.auto_translate_disabled', { title: feed.title }))
+              queryClient.invalidateQueries({ queryKey: ['feeds'] })
+              queryClient.invalidateQueries({ queryKey: ['entry'] })
+            })
+            .catch((err: Error) => toast.error(t('lite.sidebar.update_failed', { error: err.message })))
+        },
+      },
       { type: 'separator' },
       { label: t('sidebar.feed_actions.open_feed_in_browser', { which: whichTab }), icon: 'icon-[mingcute--rss-line]', onClick: () => window.open(feed.url, '_blank') },
       { label: t('sidebar.feed_actions.open_site_in_browser', { which: whichTab }), icon: 'icon-[mingcute--external-link-line]', onClick: () => { if (feed.htmlUrl) window.open(feed.htmlUrl, '_blank') } },

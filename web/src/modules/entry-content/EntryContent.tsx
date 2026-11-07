@@ -107,6 +107,8 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   useEffect(() => {
     const e = entryQuery.data
     if (e && (!e.content || (e.feedAutoReadability && e.url))) setReadabilityOn(true)
+    // feed 設定了自動翻譯就直接開翻譯；全文模式還在抓時，翻譯 query 會等全文到了才送
+    if (e?.feedAutoTranslate) setTranslateOn(true)
   }, [entryQuery.data])
 
   const entry = entryQuery.data

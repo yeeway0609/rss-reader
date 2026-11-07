@@ -978,6 +978,8 @@
   "lite.feeds.filter.auto_readability": "Auto full text ({{count}})",
   "lite.feeds.column.last_updated": "Last updated",
   "lite.feeds.column.auto_readability": "Auto full text",
+  "lite.feeds.filter.auto_translate": "Auto-translate ({{count}})",
+  "lite.feeds.column.auto_translate": "Auto-translate",
   "lite.toolbar.readability": "Full-text mode",
   "lite.toolbar.translate": "Translate",
   "lite.toolbar.zoom_in": "Increase content font size",

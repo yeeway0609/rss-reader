@@ -22,9 +22,9 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 
 type SortField = 'name' | 'view' | 'unread' | 'date'
 type SortDirection = 'asc' | 'desc'
-type FeedFilter = 'all' | 'rsshub' | 'autoReadability'
+type FeedFilter = 'all' | 'rsshub' | 'autoReadability' | 'autoTranslate'
 
-const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_100px_50px_90px_80px]'
+const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_100px_50px_90px_80px_80px]'
 
 /** RSSHub feed 判斷：後端把 rsshub:// 正規化成 https://rsshub.app/...（對應 Folo 的 url.startsWith("rsshub://")） */
 const isRSSHubFeed = (feed: Feed) => feed.url.startsWith('rsshub://') || feed.url.includes('rsshub.app')
@@ -50,9 +50,15 @@ export function SettingFeedsTab() {
     [allFeeds],
   )
 
+  const autoTranslateCount = useMemo(
+    () => allFeeds.filter((f) => f.autoTranslate).length,
+    [allFeeds],
+  )
+
   const filteredFeeds = useMemo(() => {
     if (filter === 'all') return allFeeds
     if (filter === 'autoReadability') return allFeeds.filter((f) => f.autoReadability)
+    if (filter === 'autoTranslate') return allFeeds.filter((f) => f.autoTranslate)
     return allFeeds.filter((f) => isRSSHubFeed(f))
   }, [allFeeds, filter])
 
@@ -141,6 +147,19 @@ export function SettingFeedsTab() {
     },
   })
 
+  const toggleAutoTranslate = useMutation({
+    mutationFn: ({ id, on }: { id: number; on: boolean }) => api.updateFeed(id, { autoTranslate: on }),
+    onMutate: ({ id, on }) => {
+      queryClient.setQueryData<Feed[]>(['feeds'], (old) =>
+        old?.map((f) => (f.id === id ? { ...f, autoTranslate: on ? 1 : 0 } : f)))
+    },
+    onError: (err) => toast.error(t('lite.feeds.update_failed', { message: err.message })),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['feeds'] })
+      queryClient.invalidateQueries({ queryKey: ['entry'] })
+    },
+  })
+
   const batchUnsubscribe = useMutation({
     mutationFn: async () => {
       await Promise.all([...selectedFeeds].map((id) => api.deleteFeed(id)))
@@ -179,6 +198,7 @@ export function SettingFeedsTab() {
                 { value: 'all', label: t('feeds.filter.all', { count: allFeeds.length }) },
                 { value: 'rsshub', label: t('feeds.filter.rsshub', { count: rsshubFeedsCount }) },
                 { value: 'autoReadability', label: t('lite.feeds.filter.auto_readability', { count: autoReadabilityCount }) },
+                { value: 'autoTranslate', label: t('lite.feeds.filter.auto_translate', { count: autoTranslateCount }) },
               ]}
               onChange={(v) => setFilter(v as FeedFilter)}
             />
@@ -200,6 +220,7 @@ export function SettingFeedsTab() {
             <HeaderButton field="unread" className="text-center">{t('words.unread', { ns: 'app' })}</HeaderButton>
             <HeaderButton field="date" className="text-nowrap text-center">{t('lite.feeds.column.last_updated')}</HeaderButton>
             <div className="text-nowrap text-center">{t('lite.feeds.column.auto_readability')}</div>
+            <div className="text-nowrap text-center">{t('lite.feeds.column.auto_translate')}</div>
           </div>
         )}
       </div>
@@ -230,6 +251,7 @@ export function SettingFeedsTab() {
                     selected={selectedFeeds.has(feed.id)}
                     onSelect={toggleOne}
                     onToggleAutoReadability={(id, on) => toggleAutoReadability.mutate({ id, on })}
+                    onToggleAutoTranslate={(id, on) => toggleAutoTranslate.mutate({ id, on })}
                   />
                 </div>
               )
@@ -339,11 +361,12 @@ export function SettingFeedsTab() {
   )
 }
 
-function FeedRow({ feed, selected, onSelect, onToggleAutoReadability }: {
+function FeedRow({ feed, selected, onSelect, onToggleAutoReadability, onToggleAutoTranslate }: {
   feed: Feed
   selected: boolean
   onSelect: (id: number, checked: boolean) => void
   onToggleAutoReadability: (id: number, on: boolean) => void
+  onToggleAutoTranslate: (id: number, on: boolean) => void
 }) {
   const { t } = useTranslation()
   const viewDef = views.find((v) => v.view === feed.group)
@@ -395,6 +418,9 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability }: {
       </div>
       <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
         <CheckboxLite checked={!!feed.autoReadability} onChange={(v) => onToggleAutoReadability(feed.id, v)} />
+      </div>
+      <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+        <CheckboxLite checked={!!feed.autoTranslate} onChange={(v) => onToggleAutoTranslate(feed.id, v)} />
       </div>
     </div>
   )
