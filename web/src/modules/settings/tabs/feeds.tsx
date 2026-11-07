@@ -13,8 +13,7 @@ import { Spring } from '@/constants/spring'
 import { views, type ViewName } from '@/constants/views'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
-import { Select } from '@/components/ui/select'
-import { DropdownMenu } from '@/components/ui/context-menu'
+import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 import { WarningIcon } from '@/components/icons'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -39,6 +38,9 @@ export function SettingFeedsTab() {
   const [sortField, setSortField] = useState<SortField>('name')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
   const [filter, setFilter] = useState<FeedFilter>('all')
+  // 視圖／分類篩選，跟上面的類型篩選是 AND。分類值加 f: 前綴，避免跟 all / none 撞名
+  const [viewFilter, setViewFilter] = useState<ViewName | 'all'>('all')
+  const [folderFilter, setFolderFilter] = useState<string>('all')
 
   const rsshubFeedsCount = useMemo(
     () => allFeeds.filter((f) => isRSSHubFeed(f)).length,
@@ -55,15 +57,100 @@ export function SettingFeedsTab() {
     [allFeeds],
   )
 
-  const filteredFeeds = useMemo(() => {
-    if (filter === 'all') return allFeeds
-    if (filter === 'autoReadability') return allFeeds.filter((f) => f.autoReadability)
-    if (filter === 'autoTranslate') return allFeeds.filter((f) => f.autoTranslate)
-    return allFeeds.filter((f) => isRSSHubFeed(f))
-  }, [allFeeds, filter])
+  const folderNames = useMemo(
+    () => [...new Set(allFeeds.map((f) => f.folder).filter((x): x is string => !!x))]
+      .sort((a, b) => a.localeCompare(b)),
+    [allFeeds],
+  )
+  // 分類被改名或清空後，選著的值可能已經不存在，退回全部
+  useEffect(() => {
+    if (folderFilter.startsWith('f:') && !folderNames.includes(folderFilter.slice(2))) setFolderFilter('all')
+  }, [folderNames, folderFilter])
+
+  // 三種篩選收在同一個「篩選」選單裡，各自一個子選單，目前選的打勾
+  const viewLabel = (v: (typeof views)[number]) => t(v.i18nKey, { ns: 'common', defaultValue: v.label })
+  const typeOptions: { value: Exclude<FeedFilter, 'all'>; label: string; count: number }[] = [
+    { value: 'rsshub', label: 'RSSHub', count: rsshubFeedsCount },
+    { value: 'autoReadability', label: t('lite.feeds.column.auto_readability'), count: autoReadabilityCount },
+    { value: 'autoTranslate', label: t('lite.feeds.column.auto_translate'), count: autoTranslateCount },
+  ]
+  const filterMenuItems: MenuItem[] = [
+    {
+      label: t('feeds.tableHeaders.view'),
+      icon: 'icon-[mingcute--layout-grid-line]',
+      children: [
+        { label: t('lite.feeds.filter.all_views'), checked: viewFilter === 'all', onClick: () => setViewFilter('all') },
+        { type: 'separator' },
+        ...views.map((v): MenuItem => ({
+          label: `${viewLabel(v)} (${allFeeds.filter((f) => f.group === v.view).length})`,
+          checked: viewFilter === v.view,
+          onClick: () => setViewFilter(v.view),
+        })),
+      ],
+    },
+    {
+      label: t('feed_form.category', { ns: 'app' }),
+      icon: 'icon-[mingcute--folder-line]',
+      children: [
+        { label: t('lite.feeds.filter.all_folders'), checked: folderFilter === 'all', onClick: () => setFolderFilter('all') },
+        { type: 'separator' },
+        { label: t('lite.feeds.filter.no_folder', { count: allFeeds.filter((f) => !f.folder).length }), checked: folderFilter === 'none', onClick: () => setFolderFilter('none') },
+        ...folderNames.map((name): MenuItem => ({
+          label: `${name} (${allFeeds.filter((f) => f.folder === name).length})`,
+          checked: folderFilter === `f:${name}`,
+          onClick: () => setFolderFilter(`f:${name}`),
+        })),
+      ],
+    },
+    {
+      label: t('lite.feeds.filter.type'),
+      icon: 'icon-[mingcute--tag-line]',
+      children: [
+        { label: t('feeds.filter.all', { count: allFeeds.length }), checked: filter === 'all', onClick: () => setFilter('all') },
+        { type: 'separator' },
+        ...typeOptions.map((o): MenuItem => ({
+          label: `${o.label} (${o.count})`,
+          checked: filter === o.value,
+          onClick: () => setFilter(o.value),
+        })),
+      ],
+    },
+  ]
+  const activeFilters: { key: string; label: string; clear: () => void }[] = []
+  if (viewFilter !== 'all') {
+    const v = views.find((x) => x.view === viewFilter)
+    activeFilters.push({ key: 'view', label: v ? viewLabel(v) : viewFilter, clear: () => setViewFilter('all') })
+  }
+  if (folderFilter !== 'all') {
+    activeFilters.push({
+      key: 'folder',
+      label: folderFilter === 'none' ? t('lite.feeds.filter.no_folder_short') : folderFilter.slice(2),
+      clear: () => setFolderFilter('all'),
+    })
+  }
+  if (filter !== 'all') {
+    activeFilters.push({ key: 'type', label: typeOptions.find((o) => o.value === filter)!.label, clear: () => setFilter('all') })
+  }
+  if (activeFilters.length > 0) {
+    filterMenuItems.push({ type: 'separator' }, {
+      label: t('lite.feeds.filter.clear'),
+      icon: 'icon-[mingcute--close-circle-line]',
+      onClick: () => { setViewFilter('all'); setFolderFilter('all'); setFilter('all') },
+    })
+  }
+
+  const filteredFeeds = useMemo(() => allFeeds.filter((f) => {
+    if (filter === 'rsshub' && !isRSSHubFeed(f)) return false
+    if (filter === 'autoReadability' && !f.autoReadability) return false
+    if (filter === 'autoTranslate' && !f.autoTranslate) return false
+    if (viewFilter !== 'all' && f.group !== viewFilter) return false
+    if (folderFilter === 'none' && f.folder) return false
+    if (folderFilter.startsWith('f:') && f.folder !== folderFilter.slice(2)) return false
+    return true
+  }), [allFeeds, filter, viewFilter, folderFilter])
 
   // 切換過濾器時清空勾選：否則帶著「隱藏中的勾選」按批次退訂會刪到看不見的 feed
-  useEffect(() => setSelectedFeeds(new Set()), [filter])
+  useEffect(() => setSelectedFeeds(new Set()), [filter, viewFilter, folderFilter])
 
   const sortedFeeds = useMemo(() => {
     const dir = sortDirection === 'asc' ? 1 : -1
@@ -97,7 +184,8 @@ export function SettingFeedsTab() {
         setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'))
         return prev
       }
-      setSortDirection('asc')
+      // 未讀數、最後更新第一次點就由多到少、由新到舊
+      setSortDirection(field === 'unread' || field === 'date' ? 'desc' : 'asc')
       return field
     })
   }, [])
@@ -190,20 +278,37 @@ export function SettingFeedsTab() {
   return (
     <section ref={sectionRef} className="relative flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-8">
-        <div className="flex items-center justify-end gap-4">
-          {allFeeds.length > 0 && (
-            <Select
-              value={filter}
-              options={[
-                { value: 'all', label: t('feeds.filter.all', { count: allFeeds.length }) },
-                { value: 'rsshub', label: t('feeds.filter.rsshub', { count: rsshubFeedsCount }) },
-                { value: 'autoReadability', label: t('lite.feeds.filter.auto_readability', { count: autoReadabilityCount }) },
-                { value: 'autoTranslate', label: t('lite.feeds.filter.auto_translate', { count: autoTranslateCount }) },
-              ]}
-              onChange={(v) => setFilter(v as FeedFilter)}
-            />
-          )}
-        </div>
+        {allFeeds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* 已套用的篩選條件，× 個別移除 */}
+            {activeFilters.map((chip) => (
+              <span key={chip.key} className="flex h-6 items-center gap-1 rounded-full bg-accent/10 pl-2.5 pr-1 text-xs text-accent">
+                {chip.label}
+                <button
+                  type="button"
+                  aria-label={t('lite.feeds.filter.remove')}
+                  className="center size-4 rounded-full hover:bg-accent/20"
+                  onClick={chip.clear}
+                >
+                  <span className="icon-[mingcute--close-line] size-3" />
+                </button>
+              </span>
+            ))}
+            <DropdownMenu items={filterMenuItems}>
+              <button
+                type="button"
+                className={cn(
+                  'flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-sm shadow-sm transition-colors hover:border-fill hover:shadow',
+                  activeFilters.length > 0 && 'text-accent',
+                )}
+              >
+                <span className="icon-[mingcute--filter-line] size-4" />
+                {t('lite.feeds.filter.button')}
+                {activeFilters.length > 0 && <span className="tabular-nums">({activeFilters.length})</span>}
+              </button>
+            </DropdownMenu>
+          </div>
+        )}
         {filteredFeeds.length > 0 && (
           <div
             className={cn(
