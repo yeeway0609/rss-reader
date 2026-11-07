@@ -278,7 +278,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                     <ActionButton
                       key={id}
                       tooltip={translationOnly ? t('lite.reader.show_bilingual') : t('lite.reader.translation_only')}
-                      icon={<span className={cn('size-4', translationOnly ? 'icon-[mingcute--eye-close-fill] text-accent' : 'icon-[mingcute--eye-close-line]')} />}
+                      icon={<span className={cn('size-4', translationOnly ? 'icon-[mingcute--eye-2-line] text-accent' : 'icon-[mingcute--eye-close-line]')} />}
                       onClick={() => setTranslationOnly((v) => !v)}
                     />
                   )
@@ -324,8 +324,8 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                       if (id === 'translationOnly') {
                         if (!translatedContent) return null
                         return {
-                          label: t('lite.reader.translation_only'),
-                          icon: translationOnly ? 'icon-[mingcute--eye-close-fill]' : 'icon-[mingcute--eye-close-line]',
+                          label: translationOnly ? t('lite.reader.show_bilingual') : t('lite.reader.translation_only'),
+                          icon: translationOnly ? 'icon-[mingcute--eye-2-line]' : 'icon-[mingcute--eye-close-line]',
                           onClick: () => setTranslationOnly((v) => !v),
                         }
                       }
