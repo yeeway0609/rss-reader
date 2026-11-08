@@ -409,13 +409,10 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
             onSlideChange={setSlide}
           />
           {media.length > 1 && (
-            // 放左上角：右上角是 hover 工具列（EntryHoverActions）的位置。
-            // 選取模式時左上角讓給勾選鈕，張數改掛左下角。
+            // 一律放左下角：右上角是 hover 工具列（EntryHoverActions），左上角是選取模式的勾選鈕，
+            // 位置固定，進出選取模式時不會跳來跳去。
             // 單張媒體不顯示單張連結鈕：那時單張連結跟貼文連結沒有差別
-            <div className={cn(
-              'absolute left-2 z-[2] flex items-center gap-1',
-              selectMode ? 'bottom-2' : 'top-2',
-            )}>
+            <div className="absolute bottom-2 left-2 z-[2] flex items-center gap-1">
               <div className="rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
                 {slide + 1}/{media.length}
               </div>
