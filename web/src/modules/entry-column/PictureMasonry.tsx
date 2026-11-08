@@ -2,7 +2,7 @@
 // 佈局引擎用 Folo 同款 masonic（虛擬化，數千項不掉幀）；捲動容器綁自家的 div
 // （Folo 在 packages/internal/components 也是 vendor 了 masonic 來綁自訂 ScrollArea）
 // 媒體用 SwipeMedia（embla 滾輪切換、影片 hover 播放）；支援網格模式（pictureViewMasonry off）
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -33,6 +33,16 @@ const getCurrentColumn = (w: number) => breakpoints.find(([bp]) => w >= bp)?.[1]
 /* 手機版欄寬只有 ~170px，24px 間距太浪費 */
 const DESKTOP_GUTTER = 24
 const MOBILE_GUTTER = 8
+
+/* masonic 把 render 當成「元件類型」用（createElement(render, …)）。
+ * 若直接傳會隨 ratios／選取狀態改變身分的 useCallback，每次改變 React 都視為換了元件，
+ * 整面卡片卸載重掛：輪播被打回第 1 張、拖到一半被中斷。
+ * 所以 render 固定用這個元件，實際的渲染函式從 context 拿，改變時只會重新渲染 */
+type RenderCardFn = (entry: EntrySummary, width: number) => ReactNode
+const RenderCardContext = createContext<RenderCardFn>(() => null)
+function MasonryCard({ data, width }: { index: number; data: EntrySummary; width: number }) {
+  return useContext(RenderCardContext)(data, width)
+}
 
 /* 對應 Folo picture-masonry.tsx 的 FirstScreenReadyCountDown：首屏 150ms 淡入 */
 const FIRST_SCREEN_READY_COUNTDOWN = 150
@@ -207,7 +217,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   )
   const masonicResizeObserver = useResizeObserver(positioner)
 
-  const renderCard = useCallback(({ data: entry, width: cardWidth }: { index: number; data: EntrySummary; width: number }) => (
+  const renderCard = useCallback<RenderCardFn>((entry, cardWidth) => (
     <PictureWaterFallItem
       entry={entry}
       itemWidth={cardWidth}
@@ -234,7 +244,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     scrollTop: Math.max(0, scrollTop),
     isScrolling,
     overscanBy: 2,
-    render: renderCard,
+    render: MasonryCard,
   })
 
   /* 網格模式（pictureViewMasonry off）：固定方形卡片，照 Folo grid.tsx 的 VirtualGrid
@@ -275,7 +285,9 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
 
   return (
     <div ref={containerRef} className="mx-4 select-none pt-4">
-      {width > 0 && masonry && masonryElement}
+      {width > 0 && masonry && (
+        <RenderCardContext.Provider value={renderCard}>{masonryElement}</RenderCardContext.Provider>
+      )}
       {width > 0 && !masonry && (
         <div className="relative w-full" style={{ height: gridVirtualizer.getTotalSize() }}>
           {gridVirtualizer.getVirtualItems().map((vi) => (
