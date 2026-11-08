@@ -380,7 +380,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 </p>
               )}
             </div>
-            {isMobile && <MobileEntryNavigator entryId={entryId} />}
             {/* TOC + 閱讀進度（Folo ContainerToc）：內文右側放得下才顯示，貼在內文右外側。
                 手機不顯示目錄（Folo App 也沒有） */}
             {!isMobile && <ContainerToc contentEl={contentEl} scrollEl={scrollEl} layout={tocLayout} />}
@@ -388,6 +387,8 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
         )}
         </div>
       </ScrollArea>
+
+      {isMobile && <MobileEntryNavigator entryId={entryId} />}
 
       {/* 放不下目錄時改成滑鼠移到右緣浮出 */}
       {!isMobile && tocLayout === 'edge' && <EdgeToc contentEl={contentEl} scrollEl={scrollEl} />}

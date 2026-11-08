@@ -76,7 +76,7 @@ export function MobileEntryHeader({ controls, hidden }: { controls: ReaderContro
   )
 }
 
-/* 文章最底部的上一篇／下一篇，讀完順手點下一篇。
+/* 左下角浮動的上一篇／下一篇按鈕，不隨內文捲動。
  * 文章清單取自鍵盤導航用的 nav.entries（列表在閱讀頁底下仍掛著） */
 export function MobileEntryNavigator({ entryId }: { entryId: number }) {
   const { t } = useTranslation()
@@ -85,28 +85,21 @@ export function MobileEntryNavigator({ entryId }: { entryId: number }) {
   const prev = idx > 0 ? nav.entries[idx - 1] : undefined
   const next = nav.entries[idx + 1]
   if (!prev && !next) return null
-  const card = (entry: EntrySummary | undefined, dir: 'prev' | 'next') => (
+  const button = (entry: EntrySummary | undefined, dir: 'prev' | 'next') => (
     <button
       type="button"
       disabled={!entry}
       onClick={() => entry && nav.selectEntry(entry.id)}
-      className={cn(
-        'flex min-w-0 flex-1 flex-col gap-1 rounded-xl border border-border px-3 py-2.5 active:bg-item-hover disabled:opacity-40',
-        dir === 'next' ? 'items-end text-right' : 'items-start text-left',
-      )}
+      aria-label={t(dir === 'prev' ? 'lite.mobile.prev_entry' : 'lite.mobile.next_entry')}
+      className="center size-11 rounded-full text-text-secondary active:bg-item-hover disabled:opacity-30"
     >
-      <span className="flex items-center gap-0.5 text-xs text-text-tertiary">
-        {dir === 'prev' && <span className="icon-[mingcute--left-line] size-3.5" />}
-        {t(dir === 'prev' ? 'lite.mobile.prev_entry' : 'lite.mobile.next_entry')}
-        {dir === 'next' && <span className="icon-[mingcute--right-line] size-3.5" />}
-      </span>
-      <span className="line-clamp-2 w-full text-sm font-medium text-text">{entry?.title ?? '—'}</span>
+      <span className={cn(dir === 'prev' ? 'icon-[mingcute--left-line]' : 'icon-[mingcute--right-line]', 'size-5')} />
     </button>
   )
   return (
-    <div className="mb-[calc(2rem+env(safe-area-inset-bottom))] flex gap-3 border-t border-border pt-6">
-      {card(prev, 'prev')}
-      {card(next, 'next')}
+    <div className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-10 flex rounded-full border border-border bg-background/90 shadow-lg backdrop-blur">
+      {button(prev, 'prev')}
+      {button(next, 'next')}
     </div>
   )
 }
