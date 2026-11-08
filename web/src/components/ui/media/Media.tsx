@@ -4,6 +4,7 @@
 // 有 width/height 時用 AspectRatio 佔位防版面跳動（對應 Folo Media.tsx:394-421）
 import { memo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
+import { thumbnailImage } from '@/api'
 import { cn } from '@/lib/cn'
 import { VideoPlayer, type VideoPlayerRef } from './VideoPlayer'
 
@@ -33,9 +34,12 @@ export type MediaProps = BaseProps &
 
 const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbnail, ...props }) => {
   const {
-    src, style, type, previewImageUrl, showFallback, inline,
+    src: rawSrc, style, type, previewImageUrl: rawPreviewImageUrl, showFallback, inline,
     fitContent, fitContainer, videoClassName, ...rest
   } = props
+  // 縮圖改抓小尺寸版本（目前只有 Twitter）；影片本身不換
+  const src = thumbnail && type === 'photo' ? thumbnailImage(rawSrc) : rawSrc
+  const previewImageUrl = thumbnail ? thumbnailImage(rawPreviewImageUrl) : rawPreviewImageUrl
 
   const [isError, setIsError] = useState(false)
   const [mediaLoadState, setMediaLoadState] = useState<'loading' | 'loaded'>(

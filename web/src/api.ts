@@ -107,6 +107,22 @@ export function proxyImage(url: string | null | undefined): string | null {
   return CORP_BLOCKED.test(url) ? `/api/img?url=${encodeURIComponent(url)}` : url
 }
 
+/* Twitter 圖片網址帶 name=orig 是原圖（常見 4096px、近 1MB）。縮圖改抓 name=medium（長邊 1200px，
+ * 約原圖 1/7 大小）：瀑布牆一頁幾十張，全抓原圖會塞爆頻寬，捲到下面要等十幾秒。燈箱與內文仍用原圖 */
+const TWITTER_IMG = /^https:\/\/pbs\.twimg\.com\/(media|amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)\//
+export function thumbnailImage(url: string): string
+export function thumbnailImage(url: string | undefined): string | undefined
+export function thumbnailImage(url: string | undefined): string | undefined {
+  if (!url || !TWITTER_IMG.test(url)) return url
+  try {
+    const u = new URL(url)
+    u.searchParams.set('name', 'medium')
+    return u.toString()
+  } catch {
+    return url
+  }
+}
+
 /** 內文 HTML 裡的 <img src> 也要換成代理網址（閱讀面板用） */
 export function proxyContentImages(html: string): string {
   return html.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/gi, (_m, pre, src, post) =>
