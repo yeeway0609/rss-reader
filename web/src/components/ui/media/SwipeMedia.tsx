@@ -55,6 +55,34 @@ export function SwipeMedia({
     return () => { emblaApi.off('select', report) }
   }, [emblaApi, onSlideChange])
 
+  /* 拖過一半就一定翻頁。embla 放開時以「最後 170ms 的速度」優先決定方向：
+   * 只要放開前手指／觸控板稍微往回帶（約 0.17px/ms 就算），即使已經拖過一半也會彈回原頁。
+   * 這裡在 pointerUp 後補判斷：彈回原頁、但實際拖動距離超過半張，就改成往拖的方向翻 */
+  useEffect(() => {
+    if (!emblaApi) return
+    const engine = emblaApi.internalEngine()
+    let startIndex = 0
+    let startLocation = 0
+    const onDown = () => {
+      startIndex = emblaApi.selectedScrollSnap()
+      startLocation = engine.location.get()
+    }
+    const onUp = () => {
+      if (emblaApi.selectedScrollSnap() !== startIndex) return
+      const dragged = engine.location.get() - startLocation
+      if (Math.abs(dragged) < emblaApi.rootNode().clientWidth / 2) return
+      // 內容往左移（location 變小）＝往下一張
+      if (dragged < 0) emblaApi.scrollNext()
+      else emblaApi.scrollPrev()
+    }
+    emblaApi.on('pointerDown', onDown)
+    emblaApi.on('pointerUp', onUp)
+    return () => {
+      emblaApi.off('pointerDown', onDown)
+      emblaApi.off('pointerUp', onUp)
+    }
+  }, [emblaApi])
+
   /* loop 開著，所以第一張的「前一張」是最後一張：距離要繞環計算 */
   const isNearCurrent = (i: number) => {
     const raw = Math.abs(i - current)
@@ -66,7 +94,7 @@ export function SwipeMedia({
   return (
     <div className={cn('relative flex w-full items-center overflow-hidden', className)}>
       {uniqMedia.length ? (
-        <div ref={emblaRef} className="size-full overflow-hidden">
+        <div ref={emblaRef} className="size-full touch-pan-y touch-pinch-zoom overflow-hidden">
           <div className="flex size-full">
             {slides.map((med, i) => (
               <div className="mr-2 size-full flex-none" key={med.url}>
