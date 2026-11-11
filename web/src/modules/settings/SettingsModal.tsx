@@ -698,16 +698,16 @@ function AppearanceTab() {
       <SettingRow label={t('entry_list_header.masonry', { ns: 'app' })} description={t('lite.appearance.masonry_description')}>
         <Switch checked={settings.pictureViewMasonry} onChange={(v) => set('pictureViewMasonry', v)} />
       </SettingRow>
-      {/* 手機固定 2 欄，欄數只影響桌面 */}
+      {/* 手機的欄數另外存（圖片視圖 toolbar 的放大／縮小鈕調整），這裡只管桌面 */}
       {!isMobile && <SettingRow label={t('entry_list_header.masonry_column', { ns: 'app' })}>
         <Select
           value={settings.pictureViewColumns}
           options={[
             { value: 'auto', label: t('lite.appearance.columns.auto') },
-            { value: '2', label: t('lite.appearance.columns.count', { count: 2 }) },
-            { value: '3', label: t('lite.appearance.columns.count', { count: 3 }) },
-            { value: '4', label: t('lite.appearance.columns.count', { count: 4 }) },
-            { value: '5', label: t('lite.appearance.columns.count', { count: 5 }) },
+            ...['2', '3', '4', '5', '6', '7', '8'].map((n) => ({
+              value: n as `${number}`,
+              label: t('lite.appearance.columns.count', { count: Number(n) }),
+            })),
           ]}
           onChange={(v) => set('pictureViewColumns', v)}
         />

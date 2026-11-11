@@ -29,7 +29,7 @@ import { SelectionBar } from './SelectionBar'
 import { EntryItemSkeleton } from './EntryItemSkeleton'
 import { ListItem } from './templates/ListItemTemplate'
 import { SocialMediaItem } from './items/SocialMediaItem'
-import { PictureMasonry } from './PictureMasonry'
+import { PICTURE_COLUMNS_RANGE, PictureMasonry, pictureColumnsNow } from './PictureMasonry'
 import { MobileEntryListHeader, type HeaderAction } from './MobileEntryListHeader'
 
 const PAGE_SIZE = 60
@@ -370,6 +370,21 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
       icon: <FontZoomIcon dir={id === 'zoomIn' ? 'in' : 'out'} />,
       onClick: () => set('socialMediaFontSize',
         Math.min(24, Math.max(12, settings.socialMediaFontSize + (id === 'zoomIn' ? 2 : -2)))),
+    })) : []),
+    // 圖片視圖的放大／縮小：調整瀑布牆欄數（放大＝欄數變少、圖變大）。手機與桌面各存一份
+    ...(view.gridMode ? (['zoomOut', 'zoomIn'] as const).map((id): HeaderAction => ({
+      key: `picture-${id}`,
+      title: t(id === 'zoomIn' ? 'lite.entry.picture_zoom_in' : 'lite.entry.picture_zoom_out'),
+      icon: <span className={clsx('size-4', id === 'zoomIn' ? 'icon-[mingcute--zoom-in-line]' : 'icon-[mingcute--zoom-out-line]')} />,
+      onClick: () => {
+        const delta = id === 'zoomIn' ? -1 : 1
+        const [min, max] = PICTURE_COLUMNS_RANGE[isMobile ? 'mobile' : 'desktop']
+        const current = isMobile ? settings.pictureViewColumnsMobile
+          : settings.pictureViewColumns !== 'auto' ? Number(settings.pictureViewColumns) : pictureColumnsNow.current
+        const next = Math.min(max, Math.max(min, (current || (isMobile ? 2 : 4)) + delta))
+        if (isMobile) set('pictureViewColumnsMobile', next)
+        else set('pictureViewColumns', `${next}`)
+      },
     })) : []),
     // 選取：只在圖片視圖出現（其他視圖沒有可挑的圖卡）
     ...(view.gridMode ? [{

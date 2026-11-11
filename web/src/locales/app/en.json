@@ -312,6 +312,8 @@
   "lite.entry.nothing_to_mark": "No unread entries to mark",
   "lite.entry.post_zoom_in_size": "Increase post text size ({{size}}px)",
   "lite.entry.post_zoom_out_size": "Decrease post text size ({{size}}px)",
+  "lite.entry.picture_zoom_in": "Larger images (fewer columns)",
+  "lite.entry.picture_zoom_out": "Smaller images (more columns)",
   "lite.entry.refresh_done_one": "Refresh complete ({{count}} feed)",
   "lite.entry.refresh_done_other": "Refresh complete ({{count}} feeds)",
   "lite.entry.removed_from_folder": "Removed from \"{{folder}}\"",

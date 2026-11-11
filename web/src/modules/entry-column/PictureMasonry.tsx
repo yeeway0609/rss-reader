@@ -30,6 +30,11 @@ const breakpoints: [number, number][] = [
   [2048, 9], [1792, 8], [1536, 7], [1280, 6], [1024, 5], [768, 4], [512, 3], [0, 2],
 ]
 const getCurrentColumn = (w: number) => breakpoints.find(([bp]) => w >= bp)?.[1] ?? 2
+
+/** 欄數範圍：列表 toolbar 的放大／縮小鈕用 */
+export const PICTURE_COLUMNS_RANGE = { desktop: [2, 8], mobile: [1, 3] } as const
+/** 目前實際顯示的欄數。欄數設成「自動」時，toolbar 的放大／縮小鈕從這個數字開始加減 */
+export const pictureColumnsNow = { current: 0 }
 /* 手機版欄寬只有 ~170px，24px 間距太浪費 */
 const DESKTOP_GUTTER = 24
 const MOBILE_GUTTER = 8
@@ -103,10 +108,11 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     })
   }, [])
 
-  // 手機固定 2 欄（同 Folo App 的 EntryListContentPicture），設定裡的欄數只管桌面
-  const columnCount = isMobile ? 2 : settings.pictureViewColumns !== 'auto'
+  // 手機預設 2 欄（同 Folo App 的 EntryListContentPicture），欄數另外存，設定頁的欄數只管桌面
+  const columnCount = isMobile ? settings.pictureViewColumnsMobile : settings.pictureViewColumns !== 'auto'
     ? Number(settings.pictureViewColumns)
     : getCurrentColumn(width || window.innerWidth)
+  pictureColumnsNow.current = columnCount
   const itemWidth = width ? Math.trunc(width - GUTTER * (columnCount - 1)) / columnCount : 0
 
   /* 追蹤自家捲動容器的 scrollTop / 高度 / isScrolling，餵給 masonic */

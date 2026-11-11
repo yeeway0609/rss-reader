@@ -25,7 +25,10 @@ export interface Settings {
   sidebarSort: 'alphabet' | 'unread'
   thumbnailRatio: 'square' | 'original'
   pictureViewMasonry: boolean
-  pictureViewColumns: 'auto' | '2' | '3' | '4' | '5'
+  /** 桌面版圖片視圖欄數（'2'～'8'）；列表 toolbar 的放大／縮小鈕也會改這個 */
+  pictureViewColumns: 'auto' | `${number}`
+  /** 手機版圖片視圖欄數（1～3），由列表 toolbar 的放大／縮小鈕調整 */
+  pictureViewColumnsMobile: number
   pictureViewImageOnly: boolean
   uiTextSize: number
   contentFontSize: number
@@ -107,6 +110,7 @@ export const defaultSettings: Settings = {
   thumbnailRatio: 'square',
   pictureViewMasonry: true,
   pictureViewColumns: 'auto',
+  pictureViewColumnsMobile: 2,
   pictureViewImageOnly: false,
   uiTextSize: 16,
   contentFontSize: 16,

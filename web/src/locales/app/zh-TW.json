@@ -309,6 +309,8 @@
   "lite.entry.nothing_to_mark": "沒有可標記的未讀條目",
   "lite.entry.post_zoom_in_size": "放大貼文字體（{{size}}px）",
   "lite.entry.post_zoom_out_size": "縮小貼文字體（{{size}}px）",
+  "lite.entry.picture_zoom_in": "放大圖片（減少欄數）",
+  "lite.entry.picture_zoom_out": "縮小圖片（增加欄數）",
   "lite.entry.refresh_done": "已完成更新（{{count}} 個 Feed）",
   "lite.entry.removed_from_folder": "已從「{{folder}}」移出",
   "lite.entry.selection_skipped": "（{{count}} 個沒有連結，已略過）",
