@@ -12,20 +12,19 @@ import { cn } from '@/lib/cn'
 import { Spring } from '@/constants/spring'
 import { views, type ViewName } from '@/constants/views'
 import { FeedIcon } from '@/modules/feed/feed-icon'
-import { RelativeTime } from '@/components/ui/datetime'
 import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 import { WarningIcon } from '@/components/icons'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
-type SortField = 'name' | 'view' | 'unread' | 'date'
+type SortField = 'name' | 'view' | 'unread'
 type SortDirection = 'asc' | 'desc'
 type FeedFilter = 'all' | 'rsshub' | 'autoReadability' | 'autoTranslate'
 
-// 手機版只留勾選、名稱、未讀三欄，其他欄位（視圖、分類、時間、自動全文／翻譯）掛 max-md:hidden；
+// 名稱欄吃掉剩下的寬度。手機版只留勾選、名稱、未讀三欄，其他欄位（視圖、分類、自動全文／翻譯）掛 max-md:hidden；
 // 管理訂閱源以桌面為主，手機上只求看得清楚、不爆版
-const GRID_COLS_CLASSNAME = 'grid-cols-[30px_auto_90px_100px_50px_90px_80px_80px] max-md:grid-cols-[30px_minmax(0,1fr)_44px]'
+const GRID_COLS_CLASSNAME = 'grid-cols-[30px_minmax(0,1fr)_90px_72px_50px_80px_80px] max-md:grid-cols-[30px_minmax(0,1fr)_44px]'
 const DESKTOP_ONLY = 'max-md:hidden'
 
 /** RSSHub feed 判斷：後端把 rsshub:// 正規化成 https://rsshub.app/...（對應 Folo 的 url.startsWith("rsshub://")） */
@@ -165,8 +164,6 @@ export function SettingFeedsTab() {
         }
         case 'unread':
           return dir * (a.unread - b.unread)
-        case 'date':
-          return dir * ((a.lastFetchedAt ?? 0) - (b.lastFetchedAt ?? 0))
         default:
           return dir * a.title.localeCompare(b.title)
       }
@@ -188,7 +185,7 @@ export function SettingFeedsTab() {
         return prev
       }
       // 未讀數、最後更新第一次點就由多到少、由新到舊
-      setSortDirection(field === 'unread' || field === 'date' ? 'desc' : 'asc')
+      setSortDirection(field === 'unread' ? 'desc' : 'asc')
       return field
     })
   }, [])
@@ -326,7 +323,6 @@ export function SettingFeedsTab() {
             <HeaderButton field="view" className={cn('ml-4', DESKTOP_ONLY)}>{t('feeds.tableHeaders.view')}</HeaderButton>
             <div className={cn('text-left', DESKTOP_ONLY)}>{t('feed_form.category', { ns: 'app' })}</div>
             <HeaderButton field="unread" className="text-center">{t('words.unread', { ns: 'app' })}</HeaderButton>
-            <HeaderButton field="date" className={cn('text-nowrap text-center', DESKTOP_ONLY)}>{t('lite.feeds.column.last_updated')}</HeaderButton>
             <div className={cn('text-nowrap text-center', DESKTOP_ONLY)}>{t('lite.feeds.column.auto_readability')}</div>
             <div className={cn('text-nowrap text-center', DESKTOP_ONLY)}>{t('lite.feeds.column.auto_translate')}</div>
           </div>
@@ -523,9 +519,6 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability, onToggleAu
       </div>
       <div className={cn('truncate text-text-secondary', DESKTOP_ONLY)}>{feed.folder ?? '-'}</div>
       <div className="text-center tabular-nums text-text-secondary">{feed.unread || '-'}</div>
-      <div className={cn('text-center text-xs text-text-tertiary', DESKTOP_ONLY)}>
-        {feed.lastFetchedAt ? <RelativeTime date={feed.lastFetchedAt} /> : '-'}
-      </div>
       <div className={cn('flex items-center justify-center', DESKTOP_ONLY)} onClick={(e) => e.stopPropagation()}>
         <CheckboxLite checked={!!feed.autoReadability} onChange={(v) => onToggleAutoReadability(feed.id, v)} />
       </div>

@@ -932,7 +932,6 @@
   "lite.feeds.unsubscribe_failed": "取消訂閱失敗：{{message}}",
   "lite.feeds.unsubscribe_confirm_other": "此操作將取消訂閱選取的 {{count}} 個 Feed，且無法復原。",
   "lite.feeds.filter.auto_readability": "自動取得完整內容 ({{count}})",
-  "lite.feeds.column.last_updated": "最後更新",
   "lite.feeds.column.auto_readability": "自動顯示全文",
   "lite.feeds.filter.auto_translate": "自動翻譯 ({{count}})",
   "lite.feeds.column.auto_translate": "自動翻譯",

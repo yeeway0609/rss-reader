@@ -976,7 +976,6 @@
   "lite.feeds.unsubscribe_confirm_one": "This will unsubscribe from the {{count}} selected feed. This can't be undone.",
   "lite.feeds.unsubscribe_confirm_other": "This will unsubscribe from the {{count}} selected feeds. This can't be undone.",
   "lite.feeds.filter.auto_readability": "Auto full text ({{count}})",
-  "lite.feeds.column.last_updated": "Last updated",
   "lite.feeds.column.auto_readability": "Auto full text",
   "lite.feeds.filter.auto_translate": "Auto-translate ({{count}})",
   "lite.feeds.column.auto_translate": "Auto-translate",
