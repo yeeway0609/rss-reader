@@ -11,7 +11,7 @@ import {
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
-import { translateEntry, testTranslation, TranslateError } from './translate.js'
+import { prepareEntryTranslation, testTranslation, TranslateError } from './translate.js'
 import { importOpml, buildOpml, OpmlError } from './opml.js'
 import { startBackupSchedule, runBackup, s3Config } from './backup.js'
 import { testConnection, listObjects } from './s3.js'
@@ -225,12 +225,30 @@ app.get('/api/entries/:id/readability', async (req, reply) => {
 /* ---- 翻譯（結果不存 DB，前端自己快取） ---- */
 app.post('/api/entries/:id/translate', async (req, reply) => {
   const source = req.body?.source === 'readability' ? 'readability' : 'content'
+  let run
   try {
-    return await translateEntry(Number(req.params.id), source)
+    run = prepareEntryTranslation(Number(req.params.id), source)
   } catch (err) {
     if (err instanceof TranslateError) return reply.code(err.status).send({ error: err.message })
     return reply.code(500).send({ error: `翻譯失敗：${String(err.message ?? err).slice(0, 200)}` })
   }
+  // 串流回 NDJSON：每翻好一段就送一行，前端邊收邊插（格式見 prepareEntryTranslation）
+  reply.hijack()
+  const res = reply.raw
+  res.writeHead(200, {
+    'Content-Type': 'application/x-ndjson; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    'X-Accel-Buffering': 'no',
+  })
+  // 前端斷線（關掉分頁、重新整理）就中斷還在跑的翻譯，不再消耗額度
+  const controller = new AbortController()
+  res.on('close', () => { if (!res.writableFinished) controller.abort() })
+  try {
+    await run((event) => { if (!res.destroyed) res.write(`${JSON.stringify(event)}\n`) }, controller.signal)
+  } catch (err) {
+    if (!res.destroyed) res.write(`${JSON.stringify({ type: 'error', message: String(err.message ?? err).slice(0, 200) })}\n`)
+  }
+  res.end()
 })
 
 app.post('/api/translate/test', async (_req, reply) => {

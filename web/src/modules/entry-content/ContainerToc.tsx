@@ -96,10 +96,17 @@ function useTocItems(markdownElement: HTMLElement | null) {
     }
     const scan = () => setHeadings(visibleHeadings(markdownElement))
     scan()
-    // 切換「只顯示譯文」只改內文的 class、不重新掛載，要靠這裡重新抓標題
-    const observer = new MutationObserver(scan)
-    observer.observe(markdownElement, { attributes: true, attributeFilter: ['class'] })
-    return () => observer.disconnect()
+    // 切換「只顯示譯文」只改內文的 class、不重新掛載；串流翻譯會陸續插入譯文標題。兩者都要重新抓標題，
+    // 一個 frame 內的多次變動只掃一次
+    let frame = 0
+    const observer = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; scan() })
+    })
+    observer.observe(markdownElement, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [markdownElement])
 
   const toc: ITocItem[] = useMemo(

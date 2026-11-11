@@ -1,5 +1,5 @@
 // 對應 Folo modules/entry-content：header（3.25rem 動作列）+ EntryTitle + 內文 + Readability
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api, proxyContentImages } from '@/api'
@@ -22,7 +22,7 @@ import { motion } from 'motion/react'
 import { cn } from '@/lib/cn'
 import { Spring } from '@/constants/spring'
 import { ContainerToc, EdgeToc, useTocLayout } from './ContainerToc'
-import { translationQueryOptions, type TranslationSource } from '@/lib/translation'
+import { applyTranslations, translationQueryOptions, type TranslationSource } from '@/lib/translation'
 import { useMobile } from '@/hooks/useMobile'
 import { EntryHeader } from './entry-header'
 import { MobileEntryHeader, MobileEntryNavigator } from './mobile-reader'
@@ -67,14 +67,16 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   const showingReadability = readabilityOn && !!readabilityQuery.data
   const translationSource: TranslationSource = showingReadability ? 'readability' : 'content'
   const queryClient = useQueryClient()
-  const translationOptions = translationQueryOptions(entryId, translationSource, settings.translation.targetLang)
+  const translationOptions = translationQueryOptions(queryClient, entryId, translationSource, settings.translation.targetLang)
   const translationQuery = useQuery({
     ...translationOptions,
     // 全文還在抓或抓失敗時先不翻，不然會先翻一次 RSS 內容
     enabled: translateOn && (!readabilityOn || showingReadability),
   })
   const translating = translateOn && translationQuery.isFetching
-  const translatedContent = translateOn ? translationQuery.data?.content : undefined
+  // 翻譯是串流：先拿到骨架（原文，段落標了 data-fl-seg），譯文陸續進 translation.segments，由下面的 layout effect 插進 DOM
+  const translation = translateOn ? translationQuery.data : undefined
+  const translatedContent = translation?.skeleton
   // 失敗就關掉翻譯，並清掉這筆快取：留著錯誤狀態的話，下次再按會立刻又被這裡關掉，沒機會重試
   useEffect(() => {
     if (!translateOn || !translationQuery.error) return
@@ -149,6 +151,12 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     setContentEl(el)
   }, [])
   const tocLayout = useTocLayout(scrollEl, contentEl)
+  // 串流進來的譯文直接插進已顯示的內文，不重設 innerHTML（圖片、程式碼高亮、捲動位置都不受影響）。
+  // contentHtml／contentEl 也列為依賴：內文重新掛載（例如換程式碼主題）後要整批重插
+  useLayoutEffect(() => {
+    const el = contentElRef.current
+    if (el && translation) applyTranslations(el, translation.segments, autolink)
+  }, [translation, contentHtml, contentEl])
   useEffect(() => {
     if (!displayContent) return
     const el = contentElRef.current

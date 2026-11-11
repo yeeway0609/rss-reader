@@ -1,6 +1,8 @@
-// 條目內文翻譯：把內文拆成段落交給 OpenAI 相容的 chat completions API，
-// 每段原文後面插入譯文（雙語對照）。前端用 CSS 決定要不要藏原文（只顯示譯文），
-// 所以兩種顯示方式共用同一份結果，切換時不用重新翻。結果不存 DB，快取交給前端。
+// 條目內文翻譯：把內文拆成段落交給 OpenAI 相容的 chat completions API。
+// 回應是串流：先送「骨架」（原文，每個要翻的段落標上 data-fl-seg="i"），
+// 再一段一段送譯文，前端收到就插到對應段落後面（雙語對照，見 web/src/lib/translation.ts）。
+// 模型那邊也用 stream: true，批次切法跟不串流時一樣，所以請求數與 token 用量不變。
+// 結果不存 DB，快取交給前端。
 import { parseHTML } from 'linkedom'
 import sanitizeHtml from 'sanitize-html'
 import { getEntry, getReadabilityContent, getSettings } from './db.js'
@@ -181,8 +183,100 @@ function errorMessage(body) {
   }
 }
 
-/** signal：同一篇其他批次撞到上限時用來中斷還在跑的請求 */
-async function callModel(cfg, segments, signal) {
+/**
+ * 從模型串流回來的文字裡，邊收邊抓 {"translations": ["…", "…"]} 陣列中已經寫完的字串。
+ * 模型照順序輸出，所以第 k 個寫完的字串就是第 k 段的譯文
+ */
+function createTranslationsScanner(onString) {
+  let buf = ''
+  let pos = -1
+  let count = 0
+  const scan = () => {
+    if (pos < 0) {
+      const key = buf.indexOf('"translations"')
+      if (key < 0) return
+      const bracket = buf.indexOf('[', key)
+      if (bracket < 0) return
+      pos = bracket + 1
+    }
+    for (;;) {
+      while (pos < buf.length && /[\s,]/.test(buf[pos])) pos++
+      // 不是字串開頭：陣列結束（]），或還沒收到
+      if (pos >= buf.length || buf[pos] !== '"') return
+      let end = pos + 1
+      let escaped = false
+      for (; end < buf.length; end++) {
+        const c = buf[end]
+        if (escaped) escaped = false
+        else if (c === '\\') escaped = true
+        else if (c === '"') break
+      }
+      if (end >= buf.length) return
+      let value
+      try {
+        value = JSON.parse(buf.slice(pos, end + 1))
+      } catch {
+        return
+      }
+      pos = end + 1
+      onString(count++, value)
+    }
+  }
+  return (chunk) => {
+    buf += chunk
+    scan()
+  }
+}
+
+/** 讀 OpenAI 相容的 SSE 串流（data: {...choices[0].delta.content}），把文字片段交給 onText，回傳完整內容 */
+async function readEventStream(res, onText, signal) {
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let pending = ''
+  let content = ''
+  const handleLine = (line) => {
+    if (!line.startsWith('data:')) return
+    const data = line.slice(5).trim()
+    if (!data || data === '[DONE]') return
+    let json
+    try {
+      json = JSON.parse(data)
+    } catch {
+      return
+    }
+    if (json.error) throw new Error(json.error.message ?? 'stream error')
+    const text = json.choices?.[0]?.delta?.content ?? ''
+    if (text) {
+      content += text
+      onText(text)
+    }
+  }
+  for (;;) {
+    let chunk
+    try {
+      chunk = await reader.read()
+    } catch (err) {
+      if (signal?.aborted) throw signal.reason ?? err
+      throw err
+    }
+    if (chunk.done) break
+    pending += decoder.decode(chunk.value, { stream: true })
+    const lines = pending.split(/\r?\n/)
+    pending = lines.pop()
+    for (const line of lines) handleLine(line)
+  }
+  pending += decoder.decode()
+  if (pending) handleLine(pending)
+  return content
+}
+
+/**
+ * signal：同一篇其他批次撞到上限時用來中斷還在跑的請求
+ * onPartial(k, text)：有給就用串流，第 k 段的譯文一寫完就先回報（最後還是會整批驗證段數）
+ */
+async function callModel(cfg, segments, signal, onPartial) {
+  const started = Date.now()
+  const log = (result) => console.log(`[translate] model call: ${segments.length} segments, ${segments.reduce((n, t) => n + t.length, 0)} chars, ${onPartial ? 'stream' : 'no-stream'} → ${result} (${Date.now() - started}ms)`)
   const url = new URL('chat/completions', cfg.baseUrl.endsWith('/') ? cfg.baseUrl : `${cfg.baseUrl}/`)
   let res
   try {
@@ -197,6 +291,7 @@ async function callModel(cfg, segments, signal) {
           { role: 'system', content: buildPrompt(cfg.targetLang) },
           { role: 'user', content: JSON.stringify({ segments }) },
         ],
+        ...(onPartial && { stream: true }),
       }),
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
     })
@@ -205,6 +300,7 @@ async function callModel(cfg, segments, signal) {
   }
   if (!res.ok) {
     const body = await res.text()
+    log(`HTTP ${res.status}`)
     const detail = errorMessage(body).slice(0, 200)
     if (res.status === 401 || res.status === 403) throw new TranslateError(`API key 無效或沒有權限：${detail}`, 400)
     if (res.status === 404) throw new TranslateError(`找不到模型或 API 位址錯誤：${detail}`, 400)
@@ -219,13 +315,23 @@ async function callModel(cfg, segments, signal) {
     }
     throw new TranslateError(`翻譯服務回應 ${res.status}：${detail}`)
   }
-  const json = await res.json()
-  const content = json.choices?.[0]?.message?.content ?? ''
+  let content
+  // 有些服務不支援串流、會忽略 stream 直接回一般 JSON：看 content-type 分辨
+  if (onPartial && /text\/event-stream/i.test(res.headers.get('content-type') ?? '')) {
+    const scanner = createTranslationsScanner((k, text) => {
+      if (k < segments.length && typeof text === 'string') onPartial(k, text)
+    })
+    content = await readEventStream(res, scanner, signal)
+  } else {
+    const json = await res.json()
+    content = json.choices?.[0]?.message?.content ?? ''
+  }
   // 有些模型會把 JSON 包在 ```json 區塊裡
   const start = content.indexOf('{')
   const end = content.lastIndexOf('}')
   const parsed = start >= 0 && end > start ? JSON.parse(content.slice(start, end + 1)) : null
   const translations = parsed?.translations
+  log(Array.isArray(translations) && translations.length === segments.length ? 'ok' : `mismatch (${Array.isArray(translations) ? translations.length : 'no array'})`)
   if (!Array.isArray(translations) || translations.length !== segments.length
     || !translations.every((t) => typeof t === 'string')) {
     throw new Error('segment count mismatch')
@@ -255,10 +361,10 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
 const RATE_LIMIT_BACKOFF_MS = [2000, 5000]
 const RATE_LIMIT_MAX_WAIT_MS = 20_000
 
-async function callModelWithRetry(cfg, segments, signal) {
+async function callModelWithRetry(cfg, segments, signal, onPartial) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await callModel(cfg, segments, signal)
+      return await callModel(cfg, segments, signal, onPartial)
     } catch (err) {
       if (!(err instanceof TranslateError) || err.status !== 429 || err.daily) throw err
       if (attempt >= RATE_LIMIT_BACKOFF_MS.length) throw err
@@ -273,23 +379,30 @@ async function callModelWithRetry(cfg, segments, signal) {
   }
 }
 
-/** 一批翻不好（段數不對、JSON 壞掉）就重試一次；還是不行就逐段翻，個別失敗的段落留原文。
- * API 本身回錯（key 無效、上限重試後仍失敗…）直接往上丟 */
-async function translateBatch(cfg, segments, signal) {
+/**
+ * 一批翻不好（段數不對、JSON 壞掉）就重試一次；還是不行就逐段翻，個別失敗的段落留原文。
+ * API 本身回錯（key 無效、上限重試後仍失敗…）直接往上丟。
+ * emit(k, text|null)：第 k 段的譯文。串流時先送出的段落，若整批最後驗證失敗（模型可能合併了段落，
+ * 導致後面全部錯位），重試後會再 emit 一次覆蓋；最後仍翻不出來的送 null，前端會把先前插的譯文拿掉
+ */
+async function translateBatch(cfg, segments, signal, emit) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return await callModelWithRetry(cfg, segments, signal)
+      const out = await callModelWithRetry(cfg, segments, signal, emit)
+      out.forEach((t, k) => emit(k, t))
+      return
     } catch (err) {
-      if (err instanceof TranslateError) throw err
+      if (err instanceof TranslateError || signal?.aborted) throw err
     }
   }
-  if (segments.length === 1) return [null]
-  const out = []
-  for (const s of segments) {
-    if (signal?.aborted) break
-    out.push((await translateBatch(cfg, [s], signal))[0])
+  if (segments.length === 1) {
+    emit(0, null)
+    return
   }
-  return out
+  for (let k = 0; k < segments.length; k++) {
+    if (signal?.aborted) return
+    await translateBatch(cfg, [segments[k]], signal, (_j, t) => emit(k, t))
+  }
 }
 
 const BATCH_CHARS = 4000
@@ -313,17 +426,27 @@ function toBatches(texts) {
   return batches
 }
 
-/** 回傳每段的譯文（翻失敗的是 null） */
-async function translateTexts(cfg, texts) {
-  const results = new Array(texts.length).fill(null)
+/**
+ * 翻譯每段文字，每段一有結果（或結果變了）就呼叫 onSegment(i, text|null)。
+ * signal：前端斷線時中斷，不再消耗額度
+ */
+async function translateTexts(cfg, texts, onSegment, signal) {
   const queue = toBatches(texts)
+  const last = new Map()
+  const emitFor = (batch) => (k, text) => {
+    const i = batch[k]
+    if (i == null || last.get(i) === text) return
+    if (text == null && !last.has(i)) return
+    last.set(i, text)
+    onSegment(i, text)
+  }
   // 任一批 API 回錯（例如上限重試後仍失敗）就整篇停下：中斷另一個還在跑的請求，佇列剩下的也不送，免得繼續消耗額度
   const controller = new AbortController()
+  const combined = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
   const worker = async () => {
-    while (queue.length && !controller.signal.aborted) {
+    while (queue.length && !combined.aborted) {
       const batch = queue.shift()
-      const out = await translateBatch(cfg, batch.map((i) => texts[i]), controller.signal)
-      batch.forEach((i, k) => { results[i] = out[k] })
+      await translateBatch(cfg, batch.map((i) => texts[i]), combined, emitFor(batch))
     }
   }
   try {
@@ -332,7 +455,6 @@ async function translateTexts(cfg, texts) {
     controller.abort()
     throw err
   }
-  return results
 }
 
 /* ---- 對外 ---- */
@@ -343,47 +465,29 @@ export function translationConfig() {
   return cfg
 }
 
-/** 把一段 HTML 翻成雙語對照的 HTML */
-export async function translateHtml(html, cfg) {
+/** 拆段落：回傳骨架 HTML（要翻的段落標上 data-fl-seg="i"）與每段要送去翻的文字 */
+function prepareHtml(html) {
   const { document } = parseHTML(`<!doctype html><html><body><div id="fl-root">${html}</div></body></html>`)
   const root = document.getElementById('fl-root')
   normalize(root, document, true)
   const blocks = []
   collectBlocks(root, blocks)
   if (!blocks.length) throw new TranslateError('這個條目沒有可以翻譯的文字', 422)
-
+  blocks.forEach((block, i) => block.setAttribute('data-fl-seg', String(i)))
   const encoded = blocks.map(encodeBlock)
-  const translated = await translateTexts(cfg, encoded.map((e) => e.text))
-  if (translated.every((t) => t == null)) throw new TranslateError('翻譯服務沒有回傳可用的結果，請稍後再試')
-
-  blocks.forEach((block, i) => {
-    if (translated[i] == null) return
-    const html = decodeBlock(translated[i], encoded[i].map)
-    if (!html) return
-    const tag = tagOf(block)
-    if (INNER_TAGS.has(tag)) {
-      const original = document.createElement('span')
-      original.setAttribute('data-fl-original', '')
-      original.append(...Array.from(block.childNodes))
-      const translation = document.createElement('div')
-      translation.className = 'fl-translation'
-      translation.setAttribute('data-fl-translation', '')
-      translation.innerHTML = html
-      block.append(original, translation)
-    } else {
-      block.setAttribute('data-fl-original', '')
-      const translation = document.createElement(tag)
-      translation.className = 'fl-translation'
-      translation.setAttribute('data-fl-translation', '')
-      translation.innerHTML = html
-      block.after(translation)
-    }
-  })
-  return root.innerHTML
+  return { skeleton: root.innerHTML, encoded }
 }
 
-/** source：'content' 翻 RSS 原本的內容；'readability' 翻全文模式抓回來的全文 */
-export async function translateEntry(entryId, source) {
+/**
+ * 準備好要翻的內容（找不到條目、沒設定等錯誤會在這裡直接丟，還來得及回一般的錯誤狀態碼）。
+ * 回傳的 run(send, signal) 開始翻譯，透過 send 依序送出：
+ *   { type: 'skeleton', html, total }
+ *   { type: 'seg', i, html }      html 為 null 表示這段翻不出來，拿掉先前送過的譯文
+ *   { type: 'error', message }    中途失敗（已送出的段落仍然有效）
+ *   { type: 'done', translated }
+ * source：'content' 翻 RSS 原本的內容；'readability' 翻全文模式抓回來的全文
+ */
+export function prepareEntryTranslation(entryId, source) {
   const cfg = translationConfig()
   let html
   if (source === 'readability') {
@@ -397,7 +501,33 @@ export async function translateEntry(entryId, source) {
     html = entry.content
   }
   if (!html) throw new TranslateError('這個條目沒有內容可以翻譯', 422)
-  return { content: await translateHtml(html, cfg) }
+  const { skeleton, encoded } = prepareHtml(html)
+
+  return async (send, signal) => {
+    send({ type: 'skeleton', html: skeleton, total: encoded.length })
+    const done = new Set()
+    const started = Date.now()
+    console.log(`[translate] entry ${entryId} (${source}): ${encoded.length} segments, ${toBatches(encoded.map((e) => e.text)).length} batches`)
+    try {
+      await translateTexts(cfg, encoded.map((e) => e.text), (i, text) => {
+        const fragment = text == null ? '' : decodeBlock(text, encoded[i].map)
+        if (fragment) done.add(i)
+        else if (!done.delete(i)) return
+        send({ type: 'seg', i, html: fragment || null })
+      }, signal)
+    } catch (err) {
+      if (signal?.aborted) {
+        console.log(`[translate] entry ${entryId}: client disconnected, aborted`)
+        return
+      }
+      const message = err instanceof TranslateError ? err.message : `翻譯失敗：${String(err.message ?? err).slice(0, 200)}`
+      send({ type: 'error', message })
+      return
+    }
+    console.log(`[translate] entry ${entryId}: ${done.size}/${encoded.length} segments translated (${Date.now() - started}ms)`)
+    if (!done.size) send({ type: 'error', message: '翻譯服務沒有回傳可用的結果，請稍後再試' })
+    else send({ type: 'done', translated: done.size })
+  }
 }
 
 /** 設定頁的「測試連線」：翻一句話 */

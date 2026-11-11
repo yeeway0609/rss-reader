@@ -18,6 +18,13 @@ export interface Feed {
   unread: number
 }
 
+/** 翻譯串流的事件：先送骨架（要翻的段落標 data-fl-seg="i"），再逐段送譯文；html 為 null 表示拿掉那段譯文 */
+export type TranslationEvent =
+  | { type: 'skeleton'; html: string; total: number }
+  | { type: 'seg'; i: number; html: string | null }
+  | { type: 'error'; message: string }
+  | { type: 'done'; translated: number }
+
 export interface MediaItem {
   url: string
   type: 'photo' | 'video'
@@ -230,13 +237,30 @@ export const api = {
       return body as { content: string }
     }),
 
-  /** source：'content' 翻 RSS 內容，'readability' 翻全文模式抓回來的全文。回傳雙語對照的 HTML */
-  translate: (id: number, source: 'content' | 'readability') =>
-    apiFetch(`/api/entries/${id}/translate`, {
+  /** source：'content' 翻 RSS 內容，'readability' 翻全文模式抓回來的全文。
+   *  後端串流回 NDJSON，每收到一行就呼叫 onEvent（格式見 server/src/translate.js prepareEntryTranslation） */
+  translate: async (id: number, source: 'content' | 'readability', onEvent: (event: TranslationEvent) => void) => {
+    const r = await apiFetch(`/api/entries/${id}/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source }),
-    }).then((r) => jsonOrError<{ content: string }>(r)),
+    })
+    if (!r.ok || !r.body) {
+      await jsonOrError(r)
+      return
+    }
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buf = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buf += value
+      const lines = buf.split('\n')
+      buf = lines.pop()!
+      for (const line of lines) if (line.trim()) onEvent(JSON.parse(line) as TranslationEvent)
+    }
+    if (buf.trim()) onEvent(JSON.parse(buf) as TranslationEvent)
+  },
 
   translateTest: () =>
     apiFetch('/api/translate/test', { method: 'POST' }).then((r) => jsonOrError<{ sample: string; model: string }>(r)),

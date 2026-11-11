@@ -13,7 +13,7 @@ import { AutoResizeHeight } from '@/components/ui/auto-resize-height'
 import { EntryActionsContext } from '@/modules/command/entry-actions'
 import { autolink } from '@/lib/autolink'
 import { MediaGallery } from '@/modules/entry-column/media-gallery'
-import { toggleEntryTranslation, translationQueryOptions, useEntryTranslationOn } from '@/lib/translation'
+import { buildTranslatedHtml, toggleEntryTranslation, translationQueryOptions, useEntryTranslationOn } from '@/lib/translation'
 
 const COLLAPSED_HEIGHT = 300
 
@@ -73,7 +73,7 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   // 翻譯：hover 列的翻譯鈕切換，譯文直接插在貼文裡（雙語 HTML，見 server/src/translate.js）
   const translateOn = useEntryTranslationOn(entry.id)
   const queryClient = useQueryClient()
-  const translationOptions = translationQueryOptions(entry.id, 'content', settings.translation.targetLang)
+  const translationOptions = translationQueryOptions(queryClient, entry.id, 'content', settings.translation.targetLang)
   const translationQuery = useQuery({ ...translationOptions, enabled: translateOn })
   // 失敗就關掉並清掉快取，否則留著的錯誤會讓下次一按又立刻被關掉
   useEffect(() => {
@@ -82,7 +82,9 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
     toggleEntryTranslation(entry.id)
     queryClient.removeQueries({ queryKey: translationOptions.queryKey, exact: true })
   }, [translateOn, translationQuery.error, entry.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const translatedContent = translateOn ? translationQuery.data?.content : undefined
+  // 貼文很短，串流中每收到一段就整段重組重畫即可
+  const translation = translateOn ? translationQuery.data : undefined
+  const translatedContent = useMemo(() => (translation ? buildTranslatedHtml(translation) : undefined), [translation])
   const translationClass = translatedContent
     && (settings.translation.displayMode === 'translation-only' ? 'fl-translation-only' : 'fl-bilingual')
   // 列表內容不含圖片（noMedia）：圖片交給 MediaGallery
