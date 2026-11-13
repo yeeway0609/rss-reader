@@ -345,3 +345,9 @@ body {
 .fl-bilingual :is(td, th, dt, dd) > .fl-translation {
   margin-top: 0.25em;
 }
+
+/* 內文裡的長網址是一整串沒有空白的字，預設不會斷行，會撐破內文欄寬（閱讀面板、社群貼文都會）。
+ * 連結文字允許在任意位置斷行；一般文字維持原本的斷詞 */
+.prose a {
+  overflow-wrap: anywhere;
+}
