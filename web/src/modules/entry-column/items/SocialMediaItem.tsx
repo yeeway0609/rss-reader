@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
-import type { EntrySummary } from '@/api'
+import { api, type EntrySummary } from '@/api'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
 import { ArrowDownIcon, StarIcon } from '@/components/icons'
@@ -13,7 +13,9 @@ import { AutoResizeHeight } from '@/components/ui/auto-resize-height'
 import { EntryActionsContext } from '@/modules/command/entry-actions'
 import { autolink } from '@/lib/autolink'
 import { MediaGallery } from '@/modules/entry-column/media-gallery'
-import { buildTranslatedHtml, toggleEntryTranslation, translationQueryOptions, useEntryTranslationOn } from '@/lib/translation'
+import {
+  autoEnableEntryTranslation, buildTranslatedHtml, toggleEntryTranslation, translationQueryOptions, useEntryTranslationOn, wasAutoTranslated,
+} from '@/lib/translation'
 
 const COLLAPSED_HEIGHT = 300
 
@@ -64,6 +66,40 @@ function getSocialMeta(entry: EntrySummary): SocialMeta | null {
   return null
 }
 
+/** 自動翻譯：貼文在閱讀位置停留這麼久才開始翻 */
+const AUTO_TRANSLATE_DWELL_MS = 600
+/** 「畫面中間」的帶狀區域：捲動區高度的 40%～60% */
+const READING_BAND = [0.4, 0.6] as const
+
+function scrollParentOf(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p)
+    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) return p
+  }
+  return null
+}
+
+/**
+ * 這則貼文是否在「正在看」的位置：碰到捲動區中間的帶狀區域。
+ * 列表頂端、底端那幾則捲不到中間（例如一點進來就看到的第一則短貼文），
+ * 所以捲到最頂時完整落在帶狀區上方、捲到最底時完整落在帶狀區下方的也算
+ */
+function isInReadingPosition(el: HTMLElement, scroller: HTMLElement | null) {
+  const r = el.getBoundingClientRect()
+  const area = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight, height: window.innerHeight }
+  const bandTop = area.top + area.height * READING_BAND[0]
+  const bandBottom = area.top + area.height * READING_BAND[1]
+  if (r.bottom > bandTop && r.top < bandBottom) return true
+  const scrollTop = scroller ? scroller.scrollTop : window.scrollY
+  const atTop = scrollTop <= 1
+  const atBottom = scroller
+    ? scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
+    : scrollTop + window.innerHeight >= document.documentElement.scrollHeight - 1
+  if (atTop && r.top >= area.top && r.bottom <= bandTop) return true
+  if (atBottom && r.bottom <= area.bottom && r.top >= bandBottom) return true
+  return false
+}
+
 export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   const { t } = useTranslation()
   const { settings } = useSettings()
@@ -75,6 +111,45 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   const queryClient = useQueryClient()
   const translationOptions = translationQueryOptions(queryClient, entry.id, 'content', settings.translation.targetLang)
   const translationQuery = useQuery({ ...translationOptions, enabled: translateOn })
+  // feed 開了自動翻譯：貼文到了閱讀位置（捲動區中間，見 isInReadingPosition）、停留一下
+  // （代表真的在看，不是快速滑過）才開始翻，免得一路滑過去每則都打一次 API。
+  // feeds 跟側欄共用同一份快取，切換開關會立刻生效
+  const feedAutoTranslate = useQuery({
+    queryKey: ['feeds'],
+    queryFn: api.feeds,
+    select: (feeds) => !!feeds.find((f) => f.id === entry.feedId)?.autoTranslate,
+  }).data ?? false
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || !feedAutoTranslate || translateOn || wasAutoTranslated(entry.id)) return
+    const scroller = scrollParentOf(el)
+    const target: HTMLElement | Window = scroller ?? window
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let inPosition = false
+    let frame = 0
+    const check = () => {
+      frame = 0
+      const next = isInReadingPosition(el, scroller)
+      if (next === inPosition) return
+      inPosition = next
+      clearTimeout(timer)
+      if (next) timer = setTimeout(() => autoEnableEntryTranslation(entry.id), AUTO_TRANSLATE_DWELL_MS)
+    }
+    const schedule = () => { frame ||= requestAnimationFrame(check) }
+    schedule()
+    target.addEventListener('scroll', schedule, { passive: true })
+    // 圖片載入、列表載入更多都會改變位置與可捲動範圍
+    const ro = new ResizeObserver(schedule)
+    ro.observe(el)
+    if (scroller) ro.observe(scroller)
+    return () => {
+      clearTimeout(timer)
+      cancelAnimationFrame(frame)
+      target.removeEventListener('scroll', schedule)
+      ro.disconnect()
+    }
+  }, [feedAutoTranslate, translateOn, entry.id])
   // 失敗就關掉並清掉快取，否則留著的錯誤會讓下次一按又立刻被關掉
   useEffect(() => {
     if (!translateOn || !translationQuery.error) return
@@ -97,6 +172,7 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
 
   return (
     <div
+      ref={rootRef}
       className={cn(
         'group relative flex py-4',
         !isRead &&

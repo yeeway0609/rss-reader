@@ -152,6 +152,17 @@ export function toggleEntryTranslation(entryId: number) {
   for (const l of listeners) l()
 }
 
+/** 自動翻譯（feed 開了自動翻譯的貼文捲到畫面中間）只觸發一次：使用者手動關掉或翻譯失敗後不會再被自動打開 */
+const autoTranslated = new Set<number>()
+
+export function autoEnableEntryTranslation(entryId: number) {
+  if (autoTranslated.has(entryId)) return
+  autoTranslated.add(entryId)
+  if (!translatedEntries.has(entryId)) toggleEntryTranslation(entryId)
+}
+
+export const wasAutoTranslated = (entryId: number) => autoTranslated.has(entryId)
+
 export function useEntryTranslationOn(entryId: number) {
   return useSyncExternalStore(
     (cb) => {
