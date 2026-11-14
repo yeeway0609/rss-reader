@@ -8,8 +8,9 @@ import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
 import { useReaderActions, type ReaderControls } from './reader-actions'
 
-/** header 上直接顯示的按鈕（Folo App 右上角是收藏、全文、分享；lite 換成已讀切換、收藏、全文、翻譯），其餘收進 ⋯ */
-const MAIN_ACTIONS = ['markRead', 'star', 'readability', 'translate']
+/** header 上直接顯示的按鈕（Folo App 右上角是收藏、全文、分享；lite 換成已讀切換、收藏、全文、翻譯），其餘收進 ⋯。
+ *  translationOnly（只顯示譯文／雙語對照）只在有譯文時出現，緊接在翻譯鈕右邊 */
+const MAIN_ACTIONS = ['markRead', 'star', 'readability', 'translate', 'translationOnly']
 /** markRead 已經是已讀／未讀切換鈕，markUnread 不用再出現在 ⋯ 裡 */
 const HIDDEN_ACTIONS = ['markUnread']
 

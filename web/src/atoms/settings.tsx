@@ -120,8 +120,8 @@ export const defaultSettings: Settings = {
   codeHighlightThemeLight: 'github-light',
   codeHighlightThemeDark: 'github-dark',
   guessCodeLanguage: true,
-  toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'translate', 'star', 'markUnread', 'openInNewTab'],
-  toolbarMore: ['translationOnly', 'markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],
+  toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'translate', 'translationOnly', 'star', 'markUnread', 'openInNewTab'],
+  toolbarMore: ['markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],
   translation: defaultTranslationSettings,
 }
 
@@ -236,13 +236,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   if (!toolbarMain.includes('zoomIn') && !toolbarMore.includes('zoomIn')) {
     toolbarMain.unshift('zoomOut', 'zoomIn')
   }
-  // 翻譯按鈕補在全文模式後面，「只顯示譯文」補在 ⋯ 選單最上面
+  // 翻譯按鈕補在全文模式後面，「只顯示譯文」補在翻譯按鈕右邊（沒翻譯時不會顯示）
   if (!toolbarMain.includes('translate') && !toolbarMore.includes('translate')) {
     const at = toolbarMain.indexOf('readability')
     toolbarMain.splice(at === -1 ? toolbarMain.length : at + 1, 0, 'translate')
   }
   if (!toolbarMain.includes('translationOnly') && !toolbarMore.includes('translationOnly')) {
-    toolbarMore.unshift('translationOnly')
+    const list = toolbarMore.includes('translate') ? toolbarMore : toolbarMain
+    list.splice(list.indexOf('translate') + 1, 0, 'translationOnly')
   }
   const settings: Settings = {
     ...raw,
