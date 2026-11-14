@@ -163,6 +163,22 @@ export function autoEnableEntryTranslation(entryId: number) {
 
 export const wasAutoTranslated = (entryId: number) => autoTranslated.has(entryId)
 
+export const isEntryTranslationOn = (entryId: number) => translatedEntries.has(entryId)
+
+let version = 0
+listeners.add(() => { version++ })
+
+/** 任一則貼文的翻譯開關變動時重新 render（選單項目的「翻譯／取消翻譯」標籤要跟著變） */
+export function useEntryTranslationVersion() {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    },
+    () => version,
+  )
+}
+
 export function useEntryTranslationOn(entryId: number) {
   return useSyncExternalStore(
     (cb) => {

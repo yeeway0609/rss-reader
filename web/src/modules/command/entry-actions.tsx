@@ -8,6 +8,7 @@ import { api, type EntrySummary, type Feed } from '@/api'
 import { nav } from '@/lib/nav'
 import { markEntriesRead, setEntryState } from '@/lib/entry-state'
 import { MenuItem } from '@/components/ui/context-menu'
+import { isEntryTranslationOn, toggleEntryTranslation } from '@/lib/translation'
 
 export interface EntryActionsCtx {
   feeds: Feed[]
@@ -160,27 +161,33 @@ export function useEntryActions() {
     }
   }, [ctx, invalidate, t])
 
-  /** 截圖那個右鍵/更多選單的項目組合。feed 層級操作（改名、移動、取消跟隨）只放 sidebar。
+  /** 右鍵／長按／⋯ 更多選單的項目組合。feed 層級操作（改名、移動、取消跟隨）只放 sidebar。
+   * 分四組，組間加分隔線：看內容（翻譯、影像圖庫）→ 這篇的狀態（收藏、已讀）→ 連結 → 批次標已讀。
    * mediaCard：媒體牆卡片精簡版——不放以上/以下標為已讀（牆面無線性順序），
-   * 也不放影像圖庫（直接點卡片就是開燈箱） */
-  const buildEntryMenu = (entry: EntrySummary, { mediaCard = false } = {}): MenuItem[] => {
+   * 也不放影像圖庫（直接點卡片就是開燈箱）。
+   * translatable：社群貼文在列表裡直接翻，選單放翻譯開關（手機沒有 hover 列，只能從這裡翻） */
+  const buildEntryMenu = (entry: EntrySummary, { mediaCard = false, translatable = false } = {}): MenuItem[] => {
     const item = (id: string): MenuItem | null => {
       const a = getAction(id)
       if (!a || (a.available && !a.available(entry))) return null
       return { label: a.label, icon: a.getIcon?.(entry) ?? a.icon, shortcut: a.shortcut, danger: a.danger, onClick: () => a.run(entry) }
     }
-    const compact = (list: (MenuItem | null)[]) => list.filter(Boolean) as MenuItem[]
-    return compact([
-      item('star'),
-      item('openInNewTab'),
-      item('markRead'),
-      ...(mediaCard ? [] : [
-        item('markAboveAsRead'),
-        item('markBelowAsRead'),
-        item('imageGallery'),
-      ]),
-      item('copyLink'),
-    ])
+    const translateOn = isEntryTranslationOn(entry.id)
+    const translate: MenuItem | null = translatable ? {
+      label: translateOn ? t('lite.reader.translate_off') : t('lite.reader.translate'),
+      icon: translateOn ? 'icon-[mingcute--translate-2-fill]' : 'icon-[mingcute--translate-2-line]',
+      onClick: () => toggleEntryTranslation(entry.id),
+    } : null
+    const groups: (MenuItem | null)[][] = [
+      [translate, mediaCard ? null : item('imageGallery')],
+      [item('star'), item('markRead')],
+      [item('openInNewTab'), item('copyLink')],
+      mediaCard ? [] : [item('markAboveAsRead'), item('markBelowAsRead')],
+    ]
+    return groups
+      .map((g) => g.filter(Boolean) as MenuItem[])
+      .filter((g) => g.length)
+      .flatMap((g, i) => (i ? [{ type: 'separator' } as MenuItem, ...g] : g))
   }
 
   return { actions, getAction, buildEntryMenu, buildMoveToCategorySubmenu }

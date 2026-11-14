@@ -23,6 +23,7 @@ import i18next from 'i18next'
 import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEntryActions } from '@/modules/command/entry-actions'
+import { useEntryTranslationVersion } from '@/lib/translation'
 import { FontZoomIcon } from '@/modules/customize-toolbar/modal'
 import { EntryHoverActions } from './EntryHoverActions'
 import { SelectionBar } from './SelectionBar'
@@ -784,6 +785,12 @@ function EntryList({
     setEntryState(queryClient, entry.id, state)
 
   const { buildEntryMenu } = useEntryActions()
+  // 社群貼文的選單有「翻譯／取消翻譯」，開關變動時要重算標籤
+  useEntryTranslationVersion()
+  const translatable = view === 'SocialMedia'
+  const { settings: { toolbarMain } } = useSettings()
+  // 社群貼文的 hover 列不放複製連結（收在 ⋯ 裡）；文章列表照閱讀面板的自訂工具列
+  const hoverActionIds = translatable ? toolbarMain.filter((id) => id !== 'copyLink') : undefined
   // 手機沒有 hover：不掛 hover 工具列（改長按開選單）、不做滑過標已讀、不做雙擊開原文。
   // iOS 在 mouseover 讓畫面內容變化時會把第一下點擊當成 hover 吃掉，工具列一出現點文章就要點兩次
   const isMobile = useMobile()
@@ -819,7 +826,7 @@ function EntryList({
                 <div className="flex h-9 items-end pb-1 text-xs font-semibold text-text-secondary">{row.label}</div>
               </div>
             ) : (
-              <ContextMenu items={buildEntryMenu(row.entry)}>
+              <ContextMenu items={buildEntryMenu(row.entry, { translatable })}>
               <div
                 data-active={row.entry.id === selectedEntryId}
                 onClick={() => onSelectEntry(row.entry.id)}
@@ -862,10 +869,11 @@ function EntryList({
                       key="hover-actions"
                       entry={row.entry}
                       toggleState={toggleState}
-                      moreItems={buildEntryMenu(row.entry)}
+                      actionIds={hoverActionIds}
+                      moreItems={buildEntryMenu(row.entry, { translatable })}
                       isFirstItem={vi.index === 0}
                       onMenuOpenChange={(open) => setMenuOpenId(open ? row.entry.id : null)}
-                      translatable={view === 'SocialMedia'}
+                      translatable={translatable}
                     />
                   )}
                 </AnimatePresence>
