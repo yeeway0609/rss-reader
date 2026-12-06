@@ -74,13 +74,11 @@ interface Props {
   feeds: Feed[]
   selectedEntryId: number | null
   onSelectEntry: (id: number) => void
-  /** 手機版：header 左側的返回鈕 */
-  onBack?: () => void
-  /** 手機版：header 最後一顆齒輪，打開設定（手機沒有側欄的設定鈕） */
-  onOpenSettings?: () => void
+  /** 手機版：header 左側的漢堡選單，打開訂閱列表側欄 */
+  onOpenMenu?: () => void
 }
 
-export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, onBack, onOpenSettings }: Props) {
+export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, onOpenMenu }: Props) {
   const { t } = useTranslation()
   const isMobile = useMobile()
   const queryClient = useQueryClient()
@@ -302,7 +300,10 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
   const headerTitle = selection.starred
     ? t('words.starred', { ns: 'common' })
     : selection.feedId
-      ? feeds.find((f) => f.id === selection.feedId)?.title ?? ''
+      ? (() => {
+          const feed = feeds.find((f) => f.id === selection.feedId)
+          return feed?.kind === 'read_later' ? t('lite.read_later.title') : feed?.title ?? ''
+        })()
       : selection.folder ?? t(view.i18nKey, { ns: 'common', defaultValue: view.label })
 
   /* 瀑布牆的無限捲動 */
@@ -446,7 +447,12 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
   return (
     <div className="@container relative flex h-full flex-1 flex-col">
       {isMobile
-        ? <MobileEntryListHeader title={headerTitle} actions={headerActions} onBack={onBack} onOpenSettings={onOpenSettings} />
+        ? <MobileEntryListHeader
+            // 單一 feed／資料夾／收藏才顯示名稱；視圖的全部文章看底部列就知道在哪
+            title={selection.feedId != null || selection.folder || selection.starred ? headerTitle : null}
+            actions={headerActions}
+            onOpenMenu={onOpenMenu}
+          />
         : <EntryListHeader title={headerTitle} actions={headerActions} view={selection.view} />}
 
       <AnimatePresence>

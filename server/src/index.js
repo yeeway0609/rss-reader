@@ -7,10 +7,11 @@ import {
   listFeeds, queryEntries, getEntry, setEntryState, markAllRead,
   getSettings, saveSettings, getFeed, getFeedByUrl, upsertFeed, updateFeed, deleteFeed, markReadBatch,
   getDataStats, cleanupOldEntries, clearReadabilityCache, backupDatabase,
-  searchEntries, searchFeeds,
+  searchEntries, searchFeeds, deleteReadLaterEntry,
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace, migrateThreadsLineBreaks } from './fetcher.js'
 import { fetchReadability } from './readability.js'
+import { saveReadLater, shouldAutoTranslate, ReadLaterError } from './read-later.js'
 import { prepareEntryTranslation, testTranslation, TranslateError } from './translate.js'
 import { importOpml, buildOpml, OpmlError } from './opml.js'
 import { startBackupSchedule, runBackup, s3Config } from './backup.js'
@@ -23,6 +24,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = Fastify({ logger: { level: 'warn' } })
 
 app.get('/api/feeds', () => listFeeds())
+
+/** 時間軸要不要排除稍後閱讀（收藏視圖照樣顯示收藏的稍後閱讀文章） */
+const hideReadLaterInTimeline = (starred) => !starred && getSettings().readLaterInTimeline === false
 
 app.get('/api/entries', (req) => {
   const q = req.query
@@ -40,6 +44,7 @@ app.get('/api/entries', (req) => {
     asc: q.order === 'asc',
     limit: Math.min(Number(q.limit) || 60, 200),
     withContent: q.withContent === '1',
+    excludeReadLater: hideReadLaterInTimeline(q.starred === '1'),
   })
 })
 
@@ -54,7 +59,35 @@ app.get('/api/search', (req) => {
 app.get('/api/entries/:id', (req, reply) => {
   const entry = getEntry(Number(req.params.id))
   if (!entry) return reply.code(404).send({ error: 'not found' })
+  // 稍後閱讀的文章語言各不相同，自動翻譯看的是這篇的語言，不是 feed 的開關
+  if (entry.feedKind === 'read_later') entry.feedAutoTranslate = shouldAutoTranslate(entry.lang) ? 1 : 0
   return entry
+})
+
+/* ---- 稍後閱讀 ----
+ * html 選填：呼叫端自己帶網頁原始碼時就不由 server 抓（Chrome 擴充功能會帶），所以 body 上限放寬。
+ * /api/service/read-later 是同一支 API，給 iOS 捷徑和 Chrome 擴充功能用 Access service token 呼叫；分開路徑的話，
+ * 想縮小 token 範圍時可以另外開一個只涵蓋 /api/service 的 Access 應用程式。
+ * 瀏覽器（桌面加入網址、移除、擴充功能）走 /api/read-later，用登入的 cookie */
+const saveReadLaterHandler = (req, reply) => {
+  const { url, html } = req.body ?? {}
+  try {
+    const result = saveReadLater({ url, html: typeof html === 'string' && html ? html : undefined })
+    // message 給 iOS 捷徑直接拿去當通知文字（捷徑判斷布林值很麻煩）
+    return { ok: true, ...result, message: result.created ? '已加入稍後閱讀' : '已經存過了，移回最上面' }
+  } catch (err) {
+    if (err instanceof ReadLaterError) return reply.code(err.status).send({ error: err.message })
+    throw err
+  }
+}
+app.post('/api/read-later', { bodyLimit: 20 * 1024 * 1024 }, saveReadLaterHandler)
+app.post('/api/service/read-later', { bodyLimit: 20 * 1024 * 1024 }, saveReadLaterHandler)
+
+/** 從稍後閱讀移除（只能刪稍後閱讀的文章，RSS 的文章刪了下次抓取又會回來） */
+app.delete('/api/read-later/:id', (req, reply) => {
+  const result = deleteReadLaterEntry(Number(req.params.id))
+  if (!result.changes) return reply.code(404).send({ error: 'not found' })
+  return { ok: true }
 })
 
 app.post('/api/entries/:id/state', (req) => {
@@ -64,7 +97,7 @@ app.post('/api/entries/:id/state', (req) => {
 
 app.post('/api/mark-all-read', (req) => {
   const { group, folder, feedId, feedIds, starred } = req.body ?? {}
-  const result = markAllRead({ group, folder, feedId, feedIds, starred: !!starred })
+  const result = markAllRead({ group, folder, feedId, feedIds, starred: !!starred, excludeReadLater: hideReadLaterInTimeline(!!starred) })
   return { ok: true, changed: result.changes }
 })
 
@@ -121,6 +154,7 @@ app.post('/api/refresh', (req, reply) => {
     // 單一 feed 直接抓，不走全域 refresh（否則背景排程執行中會被 running 旗標默默丟棄）
     const feed = getFeed(Number(feedId))
     if (!feed) return reply.code(404).send({ error: 'not found' })
+    if (feed.kind !== 'rss') return { ok: true }
     fetchFeed(feed).catch((err) => app.log.error(err))
     return { ok: true }
   }
@@ -292,6 +326,10 @@ app.post('/api/feeds', async (req, reply) => {
 app.patch('/api/feeds/:id', (req, reply) => {
   const feed = getFeed(Number(req.params.id))
   if (!feed) return reply.code(404).send({ error: 'not found' })
+  // 稍後閱讀固定在文章視圖，不能搬走
+  if (feed.kind !== 'rss' && (req.body?.group !== undefined || req.body?.folder !== undefined)) {
+    return reply.code(400).send({ error: '稍後閱讀不能移動' })
+  }
   updateFeed(feed.id, req.body ?? {})
   return { ok: true }
 })
@@ -316,6 +354,7 @@ app.post('/api/import-opml', (req, reply) => {
 app.delete('/api/feeds/:id', (req, reply) => {
   const feed = getFeed(Number(req.params.id))
   if (!feed) return reply.code(404).send({ error: 'not found' })
+  if (feed.kind !== 'rss') return reply.code(400).send({ error: '稍後閱讀不能刪除' })
   deleteFeed(feed.id)
   return { ok: true }
 })

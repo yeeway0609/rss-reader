@@ -60,7 +60,8 @@ export function importOpml(xml) {
 export function buildOpml() {
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
   const groups = new Map()
-  for (const f of listFeeds()) {
+  // 稍後閱讀不是訂閱，匯出到別的閱讀器沒有意義
+  for (const f of listFeeds().filter((x) => x.kind === 'rss')) {
     if (!groups.has(f.group)) groups.set(f.group, new Map())
     const folders = groups.get(f.group)
     const key = f.folder ?? ''

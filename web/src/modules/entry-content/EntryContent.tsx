@@ -307,10 +307,26 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                         <span className="text-xs font-medium">{entry.author}</span>
                       </div>
                     )}
-                    <div className="flex items-center gap-1.5">
-                      <CalendarIcon className="size-4" />
-                      <span className="text-xs tabular-nums"><RelativeTime date={entry.publishedAt} /></span>
-                    </div>
+                    {entry.feedKind === 'read_later' ? (
+                      <>
+                        {/* 稍後閱讀：publishedAt 是加入清單的時間，原文發布時間另外顯示（抓不到就不顯示） */}
+                        {entry.originalPublishedAt != null && (
+                          <div className="flex items-center gap-1.5" title={t('lite.read_later.original_published')}>
+                            <CalendarIcon className="size-4" />
+                            <span className="text-xs tabular-nums"><RelativeTime date={entry.originalPublishedAt} /></span>
+                          </div>
+                        )}
+                        <div className="flex items-center gap-1.5" title={t('lite.read_later.saved_at')}>
+                          <span className="icon-[mingcute--bookmark-line] size-4" />
+                          <span className="text-xs tabular-nums"><RelativeTime date={entry.publishedAt} /></span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <CalendarIcon className="size-4" />
+                        <span className="text-xs tabular-nums"><RelativeTime date={entry.publishedAt} /></span>
+                      </div>
+                    )}
                     {/* 預估閱讀時間（對應 Folo EntryTitle 的 estimated reading time） */}
                     {readingMinutes > 0 && (
                       <div className="flex items-center gap-1.5">
@@ -403,7 +419,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
 
 
       {imageZoom && entry && (() => {
-        // media / index / onIndexChange 必須用同一份清單，否則點到不在 entry.media 裡的內文圖時
+        // media / initialIndex 必須用同一份清單，否則點到不在 entry.media 裡的內文圖時
         // （清單多墊了一張）換頁索引會對不上、跳過第一張
         const photos = entry.media.filter((m) => m.type === 'photo')
         const list = photos.some((m) => m.url === imageZoom)
@@ -412,10 +428,9 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
         return (
           <MediaLightbox
             media={list}
-            index={Math.max(0, list.findIndex((m) => m.url === imageZoom))}
+            initialIndex={Math.max(0, list.findIndex((m) => m.url === imageZoom))}
             title={entry.title}
             entryUrl={entry.url}
-            onIndexChange={(i) => { if (list[i]) setImageZoom(list[i].url) }}
             onClose={() => setImageZoom(null)}
           />
         )

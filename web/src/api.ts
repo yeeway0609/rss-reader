@@ -15,6 +15,8 @@ export interface Feed {
   autoReadability: 0 | 1
   /** 打開這個 feed 的文章時自動翻譯 */
   autoTranslate: 0 | 1
+  /** rss：一般訂閱；read_later：內建的稍後閱讀（不在訂閱列表裡顯示，不能改名、搬移、刪除） */
+  kind: 'rss' | 'read_later'
   unread: number
 }
 
@@ -53,8 +55,11 @@ export interface EntryFull extends EntrySummary {
   content: string
   /** 所屬 feed 是否設定自動抓取完整內容 */
   feedAutoReadability: 0 | 1
-  /** 所屬 feed 是否設定自動翻譯 */
+  /** 所屬 feed 是否設定自動翻譯（稍後閱讀的文章由後端依文章語言判斷） */
   feedAutoTranslate: 0 | 1
+  feedKind: Feed['kind']
+  /** 稍後閱讀的文章：原文的發布時間（publishedAt 是加入清單的時間） */
+  originalPublishedAt: number | null
 }
 
 /** 搜尋結果的文章多帶 group（feed 所屬視圖），才能算出跳轉的路由 */
@@ -214,6 +219,17 @@ export const api = {
         starred: sel.starred || undefined,
       }),
     }).then((r) => json<{ ok: boolean; changed: number }>(r)),
+
+  /** 存一個網址到稍後閱讀；created 為 false 表示原本就存過，這次只是移回最上面 */
+  saveReadLater: (url: string) =>
+    apiFetch('/api/read-later', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    }).then((r) => jsonOrError<{ ok: boolean; id: number; created: boolean }>(r)),
+
+  deleteReadLater: (id: number) =>
+    apiFetch(`/api/read-later/${id}`, { method: 'DELETE' }).then((r) => jsonOrError<{ ok: boolean }>(r)),
 
   refresh: () =>
     apiFetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })

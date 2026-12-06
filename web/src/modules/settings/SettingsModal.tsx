@@ -1,6 +1,6 @@
 // 對應 Folo modules/settings/modal/layout.tsx：內部 sidebar 導航的設定彈窗
 // （預設尺寸 950×800、左側 bg-sidebar 導航欄、右側內容區）
-import { Fragment, useState, type ChangeEvent, type ReactNode } from 'react'
+import { Fragment, useState, type ChangeEvent } from 'react'
 import clsx from 'clsx'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
@@ -105,17 +105,15 @@ function TabContent({ tab }: { tab: Exclude<TabKey, 'feeds'> }) {
   return tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'translation' ? <TranslationTab /> : <DataTab />
 }
 
-/* 手機版設定（對應 Folo App 的 SettingsList）：從列表 header 的齒輪進來，
- * 上面是分類清單（點進去推入該分類頁），下面直接是訂閱列表。
+/* 手機版設定（對應 Folo App 的 SettingsList）：從側欄底部的設定鈕進來，
+ * 分類清單點進去推入該分類頁。
  * 目前在哪一頁由網址決定（MobileLayout 的 ?settings=<tab>），這裡只負責畫面 */
-export function MobileSettingsPage({ tab, onOpenTab, onBack, subscriptions }: {
+export function MobileSettingsPage({ tab, onOpenTab, onBack }: {
   /** 目前的分類頁；null 或不認得的值就是第一層 */
   tab: string | null
   onOpenTab: (tab: TabKey) => void
   /** 左上角返回：在分類頁是回第一層，在第一層是關掉設定 */
   onBack: () => void
-  /** 訂閱列表（手機沒有側欄，放在設定頁第一層） */
-  subscriptions?: ReactNode
 }) {
   const { t } = useTranslation('settings')
   const active = TABS.find((x) => x.key === tab)
@@ -152,12 +150,6 @@ export function MobileSettingsPage({ tab, onOpenTab, onBack, subscriptions }: {
               </button>
             ))}
           </div>
-          {subscriptions && (
-            // 訂閱列表自己有捲動區，這裡吃掉剩下的高度
-            <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-background">
-              {subscriptions}
-            </div>
-          )}
         </div>
       </div>
     )
@@ -189,6 +181,7 @@ export function MobileSettingsPage({ tab, onOpenTab, onBack, subscriptions }: {
 function GeneralTab() {
   const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
+  const queryClient = useQueryClient()
   return (
     <div>
       <SectionTitle>{t('general.language.title')}</SectionTitle>
@@ -215,6 +208,16 @@ function GeneralTab() {
       </SettingRow>
       <SettingRow label={t('lite.general.auto_expand.label')} description={t('lite.general.auto_expand.description')}>
         <Switch checked={settings.autoExpandLongSocialMedia} onChange={(v) => set('autoExpandLongSocialMedia', v)} />
+      </SettingRow>
+      <SettingRow label={t('lite.general.read_later_in_timeline.label')} description={t('lite.general.read_later_in_timeline.description')}>
+        <Switch
+          checked={settings.readLaterInTimeline}
+          onChange={(v) => {
+            set('readLaterInTimeline', v)
+            // 過濾在後端做，已快取的列表要重抓
+            queryClient.invalidateQueries({ queryKey: ['entries'] })
+          }}
+        />
       </SettingRow>
 
       <SectionTitle>{t('lite.general.mark_read.title')}</SectionTitle>
@@ -338,6 +341,16 @@ function TranslationTab() {
             { value: 'translation-only', label: t('lite.translation.translation_only') },
           ]}
           onChange={(v) => setPreference({ displayMode: v })}
+        />
+      </SettingRow>
+      <SettingRow label={t('lite.translation.read_later_auto')} description={t('lite.translation.read_later_auto_description')}>
+        <Switch
+          checked={settings.readLaterAutoTranslate}
+          onChange={(v) => {
+            set('readLaterAutoTranslate', v)
+            // 自動翻譯的判斷在條目 API 裡，已快取的條目要重抓才會套用
+            queryClient.invalidateQueries({ queryKey: ['entry'] })
+          }}
         />
       </SettingRow>
     </div>

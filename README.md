@@ -223,6 +223,38 @@ web/src/
 圖示部分：Folo 的 `icons/mgc`（MingCute Pro）有不可散布的著作權例外條款，
 因此以自繪 SVG 重畫相同語意的圖示。
 
+## 稍後閱讀
+
+文章視圖的「收藏」下面有一個「稍後閱讀」，存的是從 app 外面帶進來的網址。
+在 iPhone 上用 iOS 捷徑從任何 App 的分享選單存；在桌面上，滑鼠移到「稍後閱讀」那一列，
+按右邊的 `+`（或在那一列按右鍵）貼上網址。
+
+- 資料上是一個內建的 feed（`feeds.kind = 'read_later'`），所以全文、翻譯、收藏、搜尋都能直接用。
+  它不會被定期抓取、不會匯出到 OPML、資料清理時也不會被刪
+- 存檔時 server 先建一筆只有網址的文章就回應，Readability 全文在背景抓。
+  網站擋伺服器抓取的話，文章會留著，打開時會自動再用全文模式試一次
+- 列表依「加入清單的時間」排序；原文發布時間（抓得到的話）顯示在閱讀頁標頭的日曆圖示旁
+- 同一個網址重複存（追蹤參數如 `utm_*` 會先去掉）只會移回最上面並標回未讀
+- 不是目標語言的文章打開時自動翻譯，可以在「設定 → 翻譯 → 稍後閱讀自動翻譯」關掉
+- 在列表上按右鍵（手機長按）可以「從稍後閱讀移除」
+
+API：`POST /api/read-later { "url": "...", "html": "（選填，自己帶網頁原始碼）" }`、
+`DELETE /api/read-later/:id`。
+
+### iOS 捷徑
+
+`shortcut/read-later.cherri` 是一個 iOS 捷徑，從任何 App 的分享選單把網址存進稍後閱讀，
+打的是 `POST /api/service/read-later`（跟 `/api/read-later` 同一支，另開路徑給 Access service token 用）。
+`sh scripts/build-shortcut.sh` 會從 `.env` 注入網址和 token 編出 `build/Folo 稍後閱讀.shortcut`（內含 token，不進 git）。
+
+### Chrome 擴充功能
+
+`extension/` 是一個 Chrome 擴充功能（Manifest V3）。`sh scripts/build-extension.sh` 會把 `.env` 的
+`READ_LATER_API_BASE` 注入，輸出到 `build/extension`，在 chrome://extensions「載入未封裝項目」選它。
+工具列按鈕或 `Alt+Shift+S` 存目前的網頁，右鍵選單可以存連結。它打 `POST /api/service/read-later`（跟 iOS 捷徑同一支），
+用 `.env` 的 Cloudflare Access service token 驗證，不靠瀏覽器的登入 cookie（Search 等瀏覽器不會替擴充功能帶 cookie）；build 出來的資料夾內含 token，不要分享；存目前網頁時會一併帶上網頁原始碼，
+要登入才看得到的文章也存得到全文。
+
 ## 本地自架 RSSHub（docker compose）
 
 `docker-compose.yml` 的 `rsshub` 服務（chromium-bundled + Redis 快取）會跟閱讀器

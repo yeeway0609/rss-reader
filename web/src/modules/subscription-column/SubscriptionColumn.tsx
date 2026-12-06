@@ -20,7 +20,9 @@ import { confirmDialog } from '@/components/ui/modal/confirm'
 import { Button } from '@/components/ui/button'
 import { LoadingCircle } from '@/components/ui/loading'
 import { SortButton } from './SortButton'
+import { useFolderOpen } from './folder-open'
 import { useGroupedFeeds } from './group-feeds'
+import { AddReadLaterModal } from './feed-management'
 
 /* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
  * 方向感知的視圖橫向滑動切換，Spring.presets.snappy（duration 0.4 / bounce 0.15） */
@@ -121,15 +123,22 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
   const queryClient = useQueryClient()
   const { settings } = useSettings()
   const [showSettings, setShowSettings] = useState(false)
+  const [showAddReadLater, setShowAddReadLater] = useState(false)
+  // 稍後閱讀是內建 feed，固定顯示在文章視圖的收藏下面，不混在訂閱列表裡
+  const readLaterFeed = useMemo(() => feeds.find((f) => f.kind === 'read_later'), [feeds])
 
   const unreadByView = useMemo(() => {
     const map = new Map<ViewName, number>()
-    for (const f of feeds) map.set(f.group, (map.get(f.group) ?? 0) + f.unread)
+    for (const f of feeds) {
+      // 時間軸不顯示稍後閱讀時，視圖的未讀數也不算它（它自己那列還是有未讀數）
+      if (f.kind === 'read_later' && !settings.readLaterInTimeline) continue
+      map.set(f.group, (map.get(f.group) ?? 0) + f.unread)
+    }
     return map
-  }, [feeds])
+  }, [feeds, settings.readLaterInTimeline])
 
   const feedsOfView = useCallback((view: ViewName) => {
-    let list = feeds.filter((f) => f.group === view)
+    let list = feeds.filter((f) => f.group === view && f.kind === 'rss')
     // Folo useHideAllReadSubscriptions：hideAllReadSubscriptions && unreadOnly
     // 改名中的 feed 即使已讀完也要留著，否則從文章欄觸發改名會找不到列
     if (settings.hideAllReadSubscriptions && settings.unreadOnly) list = list.filter((f) => f.unread > 0 || f.id === renamingFeedId)
@@ -520,6 +529,26 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
                   active={!!selection.starred && selection.view === v.view}
                   onClick={() => onSelect({ view: v.view, starred: true })}
                 />
+                {readLaterFeed && readLaterFeed.group === v.view && (
+                  <ContextMenu items={[
+                    { label: t('lite.read_later.add_short'), icon: 'icon-[mingcute--add-line]', onClick: () => setShowAddReadLater(true) },
+                    { type: 'separator' },
+                    {
+                      label: t('sidebar.feed_actions.mark_all_as_read'),
+                      icon: 'icon-[mingcute--check-circle-line]',
+                      onClick: () => api.markAllRead({ view: readLaterFeed.group, feedId: readLaterFeed.id }).then(() => queryClient.invalidateQueries()),
+                    },
+                  ]}>
+                    <div>
+                      <ReadLaterItem
+                        unread={readLaterFeed.unread}
+                        active={selection.feedId === readLaterFeed.id}
+                        onClick={() => onSelect({ view: v.view, feedId: readLaterFeed.id })}
+                        onAdd={() => setShowAddReadLater(true)}
+                      />
+                    </div>
+                  </ContextMenu>
+                )}
                 <SubscriptionList
                   feeds={feedsOfView(v.view)}
                   selection={selection}
@@ -589,6 +618,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       />
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      {showAddReadLater && <AddReadLaterModal onClose={() => setShowAddReadLater(false)} />}
     </aside>
     </SidebarDndContext.Provider>
   )
@@ -621,6 +651,38 @@ function StarredItem({ active, onClick }: { active: boolean; onClick: () => void
       <StarIcon className="size-4 -translate-y-px text-amber-500" />
       {t('words.starred', { ns: 'common' })}
     </button>
+  )
+}
+
+function ReadLaterItem({ unread, active, onClick, onAdd }: { unread: number; active: boolean; onClick: () => void; onAdd: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      data-active={active}
+      onClick={onClick}
+      onKeyDown={(e) => { if (e.key === 'Enter') onClick() }}
+      className={clsx('group flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-md px-2.5', itemStyle)}
+    >
+      <span className="flex items-center gap-2">
+        <span className="icon-[mingcute--bookmark-line] size-4 text-accent" />
+        {t('lite.read_later.title')}
+      </span>
+      <span className="flex items-center">
+        <Tooltip label={t('lite.read_later.add')}>
+          <button
+            type="button"
+            aria-label={t('lite.read_later.add')}
+            onClick={(e) => { e.stopPropagation(); onAdd() }}
+            className="hidden size-5 items-center justify-center rounded text-text-secondary hover:bg-item-hover group-hover:flex"
+          >
+            <span className="icon-[mingcute--add-line] size-3.5" />
+          </button>
+        </Tooltip>
+        <UnreadNumber unread={unread} className="ml-2 group-hover:hidden" />
+      </span>
+    </div>
   )
 }
 
@@ -691,7 +753,8 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
 }) {
   const { t } = useTranslation()
   const dnd = useContext(SidebarDndContext)
-  const [open, setOpen] = useState(false)
+  // 側欄每個視圖的列表同時掛著，視圖要看資料夾自己的 feed，不能用目前選中的視圖
+  const [open, setOpen] = useFolderOpen(feeds[0]?.group ?? selection.view, folderName)
   const unread = feeds.reduce((s, f) => s + f.unread, 0)
   const isActive = selection.folder === folderName
   const isRenaming = dnd.renamingFolder === folderName

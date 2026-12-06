@@ -1,10 +1,12 @@
 // 手機版（< 768px）版面零件，參考 Folo 原生 App（apps/mobile）：
 // 底部列（main.tsx 的 BottomTabs）在 lite 改成三個視圖的切換，
 // 選中的套上視圖色（同 TimelineViewSelector.tsx），不顯示未讀標示
+import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams, type To } from 'react-router-dom'
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
+import { SettingsIcon } from '@/components/icons'
 import type { Feed, Selection } from '@/api'
 import { views, type ViewName } from '@/constants/views'
 import { selectionToPath } from '@/hooks/biz/useRouteParams'
@@ -44,7 +46,7 @@ export function MobileViewTabBar({ active, onChange }: {
 
 /* 手機版主版面（對應 Folo App）：跟桌面三欄差太多，整個另外寫。
  * 文章列表＋底部三個視圖的切換列；點文章時閱讀頁整片蓋上來，列表留在底下不卸載
- * （保留捲動位置，上下篇也靠它的清單）；設定（含訂閱列表）從列表 header 的齒輪打開 */
+ * （保留捲動位置，上下篇也靠它的清單）；訂閱列表在左上角漢堡選單打開的側欄，設定在側欄底部 */
 export function MobileLayout({
   feeds, isFeedsLoading, selection, onChangeSelection, selectedEntryId, onSelectEntry, onCloseEntry, wideMode,
 }: {
@@ -76,6 +78,7 @@ export function MobileLayout({
   }
   const settingsUrl = (pathname: string, tab?: string) => ({ pathname, search: tab ? `?settings=${tab}` : '?settings' })
   const openSettings = (tab?: string) => navigate(settingsUrl(location.pathname, tab), { state: { pushed: true } })
+  const [drawerOpen, setDrawerOpen] = useState(false)
 
   return (
     <>
@@ -85,14 +88,10 @@ export function MobileLayout({
           feeds={feeds}
           selectedEntryId={selectedEntryId}
           onSelectEntry={onSelectEntry}
-          onOpenSettings={() => openSettings()}
-          // 單一 feed／資料夾／收藏的列表：返回回到該視圖的全部文章（不回設定頁）
-          onBack={isSingleSource
-            ? () => goBack({ pathname: selectionToPath({ view: selection.view }) })
-            : undefined}
+          onOpenMenu={() => setDrawerOpen(true)}
         />
       </main>
-      {/* 切視圖一律回到該視圖的全部文章 */}
+      {/* 切視圖一律回到該視圖的全部文章（單一 feed 的列表沒有返回鈕，回全部文章也是點這裡） */}
       <MobileViewTabBar active={selection.view} onChange={(v) => onChangeSelection({ view: v })} />
 
       <AnimatePresence>
@@ -102,20 +101,34 @@ export function MobileLayout({
               tab={settingsParam || null}
               onOpenTab={(tab) => openSettings(tab)}
               onBack={() => goBack(settingsParam ? settingsUrl(location.pathname) : { pathname: location.pathname })}
-              subscriptions={(
-                <MobileSubscriptionList
-                  feeds={feeds}
-                  view={selection.view}
-                  selection={selection}
-                  isLoading={isFeedsLoading}
-                  // 換成那個 feed 的列表，並且「取代」掉設定頁這筆歷史紀錄：
-                  // 之後不論按返回鍵或用系統返回手勢，都直接回到打開設定前的全部文章，不會先繞回設定頁。
-                  // pushed 標記沿用設定頁的（設定頁是直接開網址進來的話，前面就沒有上一頁可退）
-                  onSelect={(sel) => navigate(selectionToPath(sel), { replace: true, state: { pushed } })}
-                />
-              )}
             />
           </SlideInPage>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {drawerOpen && (
+          <MobileSidebar
+            key="sidebar"
+            onClose={() => setDrawerOpen(false)}
+            onOpenSettings={() => { setDrawerOpen(false); openSettings() }}
+          >
+            <MobileSubscriptionList
+              feeds={feeds}
+              view={selection.view}
+              selection={selection}
+              isLoading={isFeedsLoading}
+              onSelect={(sel) => {
+                setDrawerOpen(false)
+                const target = selectionToPath(sel)
+                if (target === location.pathname) return
+                // 從全部文章點進 feed 是推入新的一頁（返回會回到全部文章）；
+                // 已經在某個 feed 時改看別的，就取代掉這筆，返回一樣直接回全部文章
+                if (isSingleSource) navigate(target, { replace: true, state: { pushed } })
+                else navigate(target, { state: { pushed: true } })
+              }}
+            />
+          </MobileSidebar>
         )}
       </AnimatePresence>
 
@@ -127,6 +140,50 @@ export function MobileLayout({
         )}
       </AnimatePresence>
     </>
+  )
+}
+
+/* 從左邊滑出的側欄（對應桌面的訂閱欄），點旁邊的遮罩關閉，設定鈕在底部 */
+function MobileSidebar({ onClose, onOpenSettings, children }: {
+  onClose: () => void
+  onOpenSettings: () => void
+  children: React.ReactNode
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="fixed inset-0 z-20">
+      <motion.div
+        className="absolute inset-0 bg-black/40"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+      />
+      <motion.aside
+        initial={{ x: '-100%' }}
+        animate={{ x: 0 }}
+        exit={{ x: '-100%' }}
+        transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
+        drag="x"
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={{ left: 0.6, right: 0 }}
+        // 往左滑掉一段或甩一下就關
+        onDragEnd={(_, info) => { if (info.offset.x < -80 || info.velocity.x < -400) onClose() }}
+        className="absolute inset-y-0 left-0 flex w-[82%] max-w-80 flex-col bg-sidebar pt-(--mobile-top-inset) shadow-xl"
+      >
+        {children}
+        <div className="shrink-0 border-t border-border pb-[env(safe-area-inset-bottom)]">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium active:bg-item-hover"
+          >
+            <SettingsIcon className="size-5 text-text-secondary" />
+            {t('words.settings', { ns: 'common', defaultValue: '設定' })}
+          </button>
+        </div>
+      </motion.aside>
+    </div>
   )
 }
 

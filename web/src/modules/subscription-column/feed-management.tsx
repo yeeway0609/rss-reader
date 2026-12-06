@@ -72,3 +72,35 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
     </Modal>
   )
 }
+
+/* 稍後閱讀：貼網址加入（手機走 iOS 捷徑，這個是桌面用的） */
+export function AddReadLaterModal({ onClose, onSaved }: {
+  onClose: () => void
+  /** 存好之後要打開那篇（傳 entry id） */
+  onSaved?: (id: number) => void
+}) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const form = useForm<z.infer<typeof moveSchema>>({ defaultValues: { value: '' } })
+  const save = useMutation({
+    mutationFn: (url: string) => api.saveReadLater(url),
+    onSuccess: ({ id, created }) => {
+      queryClient.invalidateQueries({ queryKey: ['entries'] })
+      queryClient.invalidateQueries({ queryKey: ['feeds'] })
+      toast.success(t(created ? 'lite.read_later.saved' : 'lite.read_later.saved_again'))
+      onClose()
+      onSaved?.(id)
+    },
+    onError: (err) => toast.error(t('lite.read_later.save_failed', { error: err.message })),
+  })
+  return (
+    <Modal title={t('lite.read_later.add')} onClose={onClose}>
+      <form className="space-y-3" onSubmit={form.handleSubmit(({ value }) => { if (value.trim()) save.mutate(value.trim()) })}>
+        <Input autoFocus type="url" {...form.register('value')} placeholder="https://" spellCheck={false} />
+        <Button type="submit" isLoading={save.isPending} className="w-full">
+          {t('words.save', { ns: 'common', defaultValue: '儲存' })}
+        </Button>
+      </form>
+    </Modal>
+  )
+}

@@ -1,4 +1,4 @@
-// 設定系統：閱讀行為/外觀存後端 SQLite（跨裝置同一份），主題、欄寬與「標為已讀」行為存 localStorage（裝置各自）
+// 設定系統：閱讀行為/外觀存後端 SQLite（跨裝置同一份），主題、欄寬、字級與「標為已讀」行為存 localStorage（裝置各自）
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ViewName } from '@/constants/views'
@@ -39,6 +39,10 @@ export interface Settings {
   codeHighlightThemeLight: string
   codeHighlightThemeDark: string
   guessCodeLanguage: boolean
+  /** 稍後閱讀的文章不是目標語言時自動翻譯（後端在 GET /api/entries/:id 判斷） */
+  readLaterAutoTranslate: boolean
+  /** 稍後閱讀的文章混在視圖時間軸裡（後端在 GET /api/entries 判斷；關掉後只在稍後閱讀自己的列表看得到） */
+  readLaterInTimeline: boolean
   /** 閱讀面板工具欄順序（A1 自訂工具欄；id 見 entry-actions.tsx） */
   toolbarMain: string[]
   toolbarMore: string[]
@@ -120,6 +124,8 @@ export const defaultSettings: Settings = {
   codeHighlightThemeLight: 'github-light',
   codeHighlightThemeDark: 'github-dark',
   guessCodeLanguage: true,
+  readLaterAutoTranslate: true,
+  readLaterInTimeline: true,
   toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'translate', 'translationOnly', 'star', 'markUnread', 'openInNewTab'],
   toolbarMore: ['markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],
   translation: defaultTranslationSettings,
@@ -169,9 +175,13 @@ export function initTheme() {
 }
 
 /* ---- 裝置各自的設定（localStorage） ----
- * 「標為已讀」行為手機和電腦的習慣不一樣（例如電腦會滑過即標已讀、手機沒有滑鼠），
- * 所以不跟著後端同步。這台裝置還沒設定過的 key 沿用後端那份，升級後行為不會突然改變 */
-const DEVICE_KEYS = ['scrollMarkUnread', 'hoverMarkUnread', 'renderMarkUnread'] as const
+ * 「標為已讀」行為與字級手機和電腦的習慣不一樣（例如電腦會滑過即標已讀、手機沒有滑鼠；
+ * 螢幕大小與觀看距離不同，適合的字級也不同），所以不跟著後端同步。
+ * 這台裝置還沒設定過的 key 沿用後端那份，升級後行為不會突然改變 */
+const DEVICE_KEYS = [
+  'scrollMarkUnread', 'hoverMarkUnread', 'renderMarkUnread',
+  'uiTextSize', 'contentFontSize', 'socialMediaFontSize',
+] as const
 type DeviceKey = (typeof DEVICE_KEYS)[number]
 type DeviceSettings = Partial<Pick<Settings, DeviceKey>>
 const DEVICE_SETTINGS_KEY = 'folo-lite:device-settings'

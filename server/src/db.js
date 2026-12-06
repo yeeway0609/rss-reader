@@ -57,6 +57,30 @@ if (!feedCols.includes('image')) db.exec('ALTER TABLE feeds ADD COLUMN image TEX
 if (!feedCols.includes('auto_readability')) db.exec('ALTER TABLE feeds ADD COLUMN auto_readability INTEGER NOT NULL DEFAULT 0')
 // feeds.auto_translate：打開這個 feed 的文章時自動翻譯
 if (!feedCols.includes('auto_translate')) db.exec('ALTER TABLE feeds ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 0')
+// feeds.kind：'rss' 一般訂閱；'read_later' 稍後閱讀（內建、不抓取、不匯出、不清理）
+if (!feedCols.includes('kind')) db.exec("ALTER TABLE feeds ADD COLUMN kind TEXT NOT NULL DEFAULT 'rss'")
+// 稍後閱讀的文章來自各個網站，列表的來源名稱用網站名稱而不是 feed 標題；
+// published_at 存的是加入清單的時間（列表照它排序），原文發布時間另存；lang 用來決定要不要自動翻譯
+if (!entryCols.includes('site_name')) db.exec('ALTER TABLE entries ADD COLUMN site_name TEXT')
+if (!entryCols.includes('original_published_at')) db.exec('ALTER TABLE entries ADD COLUMN original_published_at INTEGER')
+if (!entryCols.includes('lang')) db.exec('ALTER TABLE entries ADD COLUMN lang TEXT')
+
+export const READ_LATER_URL = 'local://read-later'
+
+/** 稍後閱讀的內建 feed，第一次用到時建立，回傳它的 id */
+export function readLaterFeedId() {
+  const row = db.prepare("SELECT id FROM feeds WHERE kind = 'read_later'").get()
+  if (row) return row.id
+  return Number(db.prepare(`
+    INSERT INTO feeds (url, title, group_name, kind) VALUES (?, '稍後閱讀', 'Articles', 'read_later')
+  `).run(READ_LATER_URL).lastInsertRowid)
+}
+readLaterFeedId()
+
+// 稍後閱讀的文章：來源名稱顯示網站名稱，圖示用文章網址抓 favicon
+const ENTRY_SOURCE_COLS = `
+  COALESCE(e.site_name, f.title) AS feedTitle,
+  CASE WHEN f.kind = 'read_later' THEN e.url ELSE f.html_url END AS feedHtmlUrl`
 
 // settings：單列 JSON（自架單人版不需要 Folo 的同步佇列）
 db.exec('CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)')
@@ -74,7 +98,7 @@ export function saveSettings(json) {
 }
 
 export function getFeed(id) {
-  return db.prepare('SELECT id, url, title, html_url AS htmlUrl, group_name AS "group", folder FROM feeds WHERE id = ?').get(id)
+  return db.prepare('SELECT id, url, title, html_url AS htmlUrl, group_name AS "group", folder, kind FROM feeds WHERE id = ?').get(id)
 }
 
 export function getFeedByUrl(url) {
@@ -127,7 +151,7 @@ export function listFeeds() {
   return db.prepare(`
     SELECT f.id, f.url, f.title, f.html_url AS htmlUrl, f.image, f.group_name AS "group", f.folder,
            f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError, f.auto_readability AS autoReadability, f.auto_translate AS autoTranslate,
-           COALESCE(u.unread, 0) AS unread
+           f.kind, COALESCE(u.unread, 0) AS unread
     FROM feeds f
     LEFT JOIN (SELECT feed_id, COUNT(*) AS unread FROM entries WHERE read = 0 GROUP BY feed_id) u
       ON u.feed_id = f.id
@@ -156,7 +180,8 @@ export function insertEntry(e) {
   return result
 }
 
-export function queryEntries({ group, folder, feedId, feedIds, unread, starred, before, beforeId, after, afterId, asc, limit, withContent }) {
+// excludeReadLater：時間軸（整個視圖）不混入稍後閱讀；只作用在沒指定 feed／資料夾的查詢
+export function queryEntries({ group, folder, feedId, feedIds, unread, starred, before, beforeId, after, afterId, asc, limit, withContent, excludeReadLater }) {
   const where = []
   const params = []
   if (feedId) { where.push('e.feed_id = ?'); params.push(feedId) }
@@ -166,7 +191,10 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
     where.push('f.folder = ?'); params.push(folder)
     if (group) { where.push('f.group_name = ?'); params.push(group) }
   }
-  else if (group) { where.push('f.group_name = ?'); params.push(group) }
+  else {
+    if (group) { where.push('f.group_name = ?'); params.push(group) }
+    if (excludeReadLater) where.push("f.kind != 'read_later'")
+  }
   if (unread) where.push('e.read = 0')
   if (starred) where.push('e.starred = 1')
   if (before && beforeId) {
@@ -181,7 +209,7 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
   const sql = `
     SELECT e.id, e.feed_id AS feedId, e.title, e.url, e.author, e.snippet, e.image, e.media,
            ${withContent ? 'e.content,' : ''}
-           e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl,
+           e.published_at AS publishedAt, e.read, e.starred, ${ENTRY_SOURCE_COLS},
            f.image AS feedImage
     FROM entries e JOIN feeds f ON f.id = e.feed_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
@@ -216,7 +244,7 @@ export function searchEntries(keyword, limit) {
   return db.prepare(`
     SELECT e.id, e.feed_id AS feedId, e.title, e.url, e.author, e.snippet, e.image, e.media,
            e.published_at AS publishedAt, e.read, e.starred,
-           f.title AS feedTitle, f.html_url AS feedHtmlUrl, f.image AS feedImage,
+           ${ENTRY_SOURCE_COLS}, f.image AS feedImage,
            f.group_name AS "group"
     FROM entries e JOIN feeds f ON f.id = e.feed_id
     WHERE e.title LIKE ?1 ESCAPE '\\'
@@ -233,7 +261,7 @@ export function searchFeeds(keyword, limit) {
   return db.prepare(`
     SELECT f.id, f.url, f.title, f.html_url AS htmlUrl, f.image, f.group_name AS "group", f.folder,
            f.last_fetched_at AS lastFetchedAt, f.last_error AS lastError, f.auto_readability AS autoReadability, f.auto_translate AS autoTranslate,
-           COALESCE(u.unread, 0) AS unread
+           f.kind, COALESCE(u.unread, 0) AS unread
     FROM feeds f
     LEFT JOIN (SELECT feed_id, COUNT(*) AS unread FROM entries WHERE read = 0 GROUP BY feed_id) u
       ON u.feed_id = f.id
@@ -249,8 +277,9 @@ export function searchFeeds(keyword, limit) {
 export function getEntry(id) {
   return db.prepare(`
     SELECT e.id, e.feed_id AS feedId, e.guid, e.title, e.url, e.author, e.content, e.image, e.media,
-           e.published_at AS publishedAt, e.read, e.starred, f.title AS feedTitle, f.html_url AS feedHtmlUrl,
-           f.image AS feedImage, f.auto_readability AS feedAutoReadability, f.auto_translate AS feedAutoTranslate
+           e.published_at AS publishedAt, e.read, e.starred, ${ENTRY_SOURCE_COLS},
+           f.image AS feedImage, f.auto_readability AS feedAutoReadability, f.auto_translate AS feedAutoTranslate,
+           f.kind AS feedKind, e.original_published_at AS originalPublishedAt, e.lang
     FROM entries e JOIN feeds f ON f.id = e.feed_id
     WHERE e.id = ?
   `).get(id)
@@ -261,9 +290,11 @@ export function setEntryState(id, { read, starred }) {
   if (starred !== undefined) db.prepare('UPDATE entries SET starred = ? WHERE id = ?').run(starred ? 1 : 0, id)
 }
 
-export function markAllRead({ group, folder, feedId, feedIds, starred }) {
+export function markAllRead({ group, folder, feedId, feedIds, starred, excludeReadLater }) {
   // starred：收藏視圖的「全部已讀」只該標記收藏的文章
   const starCond = starred ? ' AND starred = 1' : ''
+  // 時間軸沒顯示稍後閱讀時，整個視圖的「全部已讀」也不該動到它
+  const readLaterCond = excludeReadLater ? " AND feed_id NOT IN (SELECT id FROM feeds WHERE kind = 'read_later')" : ''
   if (feedId) return db.prepare(`UPDATE entries SET read = 1 WHERE feed_id = ? AND read = 0${starCond}`).run(feedId)
   if (feedIds?.length) return db.prepare(
     `UPDATE entries SET read = 1 WHERE read = 0${starCond} AND feed_id IN (${feedIds.map(() => '?').join(',')})`,
@@ -274,9 +305,9 @@ export function markAllRead({ group, folder, feedId, feedIds, starred }) {
     )
   `).run(...(group ? [folder, group] : [folder]))
   if (group) return db.prepare(`
-    UPDATE entries SET read = 1 WHERE read = 0${starCond} AND feed_id IN (SELECT id FROM feeds WHERE group_name = ?)
+    UPDATE entries SET read = 1 WHERE read = 0${starCond}${readLaterCond} AND feed_id IN (SELECT id FROM feeds WHERE group_name = ?)
   `).run(group)
-  return db.prepare(`UPDATE entries SET read = 1 WHERE read = 0${starCond}`).run()
+  return db.prepare(`UPDATE entries SET read = 1 WHERE read = 0${starCond}${readLaterCond}`).run()
 }
 
 export function setFeedFetchResult(feedId, { error, image } = {}) {
@@ -285,8 +316,38 @@ export function setFeedFetchResult(feedId, { error, image } = {}) {
   if (image) db.prepare('UPDATE feeds SET image = ? WHERE id = ?').run(image, feedId)
 }
 
+/** 要定期抓取的 feed（稍後閱讀沒有來源可抓） */
 export function allFeedRows() {
-  return db.prepare('SELECT id, url, title, last_fetched_at AS lastFetchedAt FROM feeds').all()
+  return db.prepare("SELECT id, url, title, last_fetched_at AS lastFetchedAt FROM feeds WHERE kind = 'rss'").all()
+}
+
+/* ---- 稍後閱讀 ---- */
+export function findReadLaterEntry(url) {
+  return db.prepare('SELECT id, content FROM entries WHERE feed_id = ? AND guid = ?').get(readLaterFeedId(), url)
+}
+
+export function insertReadLaterEntry({ url, title, siteName }) {
+  return Number(db.prepare(`
+    INSERT INTO entries (feed_id, guid, title, url, site_name, published_at, read)
+    VALUES (?, ?, ?, ?, ?, ?, 0)
+  `).run(readLaterFeedId(), url, title, url, siteName, Date.now()).lastInsertRowid)
+}
+
+/** 重複存同一個網址：移回清單最上面、標回未讀 */
+export function bumpReadLaterEntry(id) {
+  db.prepare('UPDATE entries SET published_at = ?, read = 0 WHERE id = ?').run(Date.now(), id)
+}
+
+export function deleteReadLaterEntry(id) {
+  return db.prepare('DELETE FROM entries WHERE id = ? AND feed_id = ?').run(id, readLaterFeedId())
+}
+
+export function updateReadLaterEntry(id, a) {
+  db.prepare(`
+    UPDATE entries SET title = ?, author = ?, content = ?, snippet = ?, image = ?,
+      site_name = ?, original_published_at = ?, lang = ?
+    WHERE id = ?
+  `).run(a.title, a.author, a.content, a.snippet, a.image, a.siteName, a.publishedAt, a.lang, id)
 }
 
 /* ---- 資料管理 ---- */
@@ -315,12 +376,13 @@ export function allImageUrls() {
   return urls
 }
 
-/** 清理 N 天前的已讀文章（星標保留） */
+/** 清理 N 天前的已讀文章（星標與稍後閱讀保留：稍後閱讀刪了就沒有來源可以再抓回來） */
 export function cleanupOldEntries(days) {
   const cutoff = Date.now() - days * 86400000
-  const result = db.prepare(
-    'DELETE FROM entries WHERE read = 1 AND starred = 0 AND published_at < ?',
-  ).run(cutoff)
+  const result = db.prepare(`
+    DELETE FROM entries WHERE read = 1 AND starred = 0 AND published_at < ?
+      AND feed_id IN (SELECT id FROM feeds WHERE kind = 'rss')
+  `).run(cutoff)
   db.exec('VACUUM')
   return result.changes
 }

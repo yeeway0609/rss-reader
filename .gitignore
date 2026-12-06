@@ -4,3 +4,7 @@ web/dist/
 .DS_Store
 .env
 *.tsbuildinfo
+
+# iOS 捷徑編譯產物（內含 Cloudflare Access service token）
+build/
+*.shortcut

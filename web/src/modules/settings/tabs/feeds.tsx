@@ -34,7 +34,8 @@ export function SettingFeedsTab() {
   const { t } = useTranslation('settings')
   const queryClient = useQueryClient()
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds })
-  const allFeeds = useMemo(() => feedsQuery.data ?? [], [feedsQuery.data])
+  // 稍後閱讀是內建的，不是訂閱，不列在這裡管理
+  const allFeeds = useMemo(() => (feedsQuery.data ?? []).filter((f) => f.kind === 'rss'), [feedsQuery.data])
 
   const [selectedFeeds, setSelectedFeeds] = useState<Set<number>>(() => new Set())
   const [sortField, setSortField] = useState<SortField>('name')

@@ -1,0 +1,50 @@
+/*
+Folo 稍後閱讀（repo: folo-lite）
+在任何 App 的分享選單按一下，就把網址存進 folo-lite 文章視圖的「稍後閱讀」。
+
+流程：
+1. 從分享選單（或剪貼簿）取得網址
+2. POST {API_BASE}/api/service/read-later，server 立刻回應，全文在背景抓
+3. 跳通知告訴你存好了
+
+folo-lite 前面有 Cloudflare Access，捷徑用 service token 通過驗證。
+API_BASE 與 token 由 scripts/build-shortcut.sh 從 .env 注入，原始碼裡只有佔位字串。
+*/
+
+#define name Folo 稍後閱讀
+#define color orange
+#define glyph bookmark
+#define from sharesheet
+#define inputs url, text
+#define noinput getclipboard
+#define mac false
+
+#include 'actions/web'
+
+// 由 scripts/build-shortcut.sh 置換（見 .env）
+const API_BASE = "__API_BASE__"
+const CF_ID = "__CF_ACCESS_CLIENT_ID__"
+const CF_SECRET = "__CF_ACCESS_CLIENT_SECRET__"
+
+// 1. 取得網址
+const urls = getURLs(ShortcutInput)
+if !urls {
+    alert("沒有找到網址。請在分享選單選這個捷徑，或先複製網址再執行。", "Folo 稍後閱讀")
+    stop()
+}
+const link = getFirstItem(urls)
+
+// 2. 存進 folo-lite
+const resp = jsonRequest("{API_BASE}/api/service/read-later", "POST", {"url": "{link}"}, {"CF-Access-Client-Id": "{CF_ID}", "CF-Access-Client-Secret": "{CF_SECRET}"})
+const result = getDictionary(resp)
+const message = getValue(result, "message")
+
+if !message {
+    // Access 擋下來時回的是登入頁 HTML，不是 JSON，所以 error 也會是空的
+    const detail = getValue(result, "error")
+    alert("存檔失敗。{detail}\n\n如果一直失敗，可能是 Cloudflare Access 的 service token 過期了。", "Folo 稍後閱讀")
+    stop()
+}
+
+// 3. 通知
+showNotification("{message}", "Folo 稍後閱讀", false)

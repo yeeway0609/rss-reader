@@ -9,6 +9,7 @@ import { nav } from '@/lib/nav'
 import { markEntriesRead, setEntryState } from '@/lib/entry-state'
 import { MenuItem } from '@/components/ui/context-menu'
 import { isEntryTranslationOn, toggleEntryTranslation } from '@/lib/translation'
+import { confirmDialog } from '@/components/ui/modal/confirm'
 
 export interface EntryActionsCtx {
   feeds: Feed[]
@@ -61,6 +62,8 @@ export function useEntryActions() {
       toast.error(t('lite.entry.copy_failed', { which }))
     }
   }, [t])
+
+  const isReadLater = (entry: EntrySummary) => ctx.feeds.find((f) => f.id === entry.feedId)?.kind === 'read_later'
 
   const actions: ActionDef[] = [
     {
@@ -126,6 +129,33 @@ export function useEntryActions() {
       available: (entry) => !!entry.url,
       run: (entry) => { if (entry.url) copy(entry.url, t('words.link')) },
     },
+    {
+      id: 'removeReadLater',
+      label: t('lite.read_later.remove'),
+      icon: 'icon-[mingcute--delete-2-line]',
+      danger: true,
+      available: isReadLater,
+      run: async (entry) => {
+        // 稍後閱讀的文章刪了沒有來源可以重抓，已收藏的話會一起從收藏消失，先問一聲
+        if (entry.starred && !await confirmDialog({
+          title: t('lite.read_later.remove_starred_title'),
+          description: t('lite.read_later.remove_starred_description', { title: entry.title }),
+          confirmText: t('lite.read_later.remove'),
+          danger: true,
+        })) return
+        // 正在看的這篇被移除，就像刪信一樣跳到下一篇（沒有下一篇就上一篇）
+        const idx = nav.entries.findIndex((e) => e.id === entry.id)
+        const next = nav.selectedId === entry.id ? (nav.entries[idx + 1] ?? nav.entries[idx - 1]) : undefined
+        api.deleteReadLater(entry.id)
+          .then(() => {
+            if (next) nav.selectEntry(next.id)
+            queryClient.invalidateQueries({ queryKey: ['entries'] })
+            queryClient.invalidateQueries({ queryKey: ['feeds'] })
+            toast.success(t('lite.read_later.removed'))
+          })
+          .catch((err: Error) => toast.error(err.message))
+      },
+    },
   ]
 
   const getAction = (id: string) => actions.find((a) => a.id === id)
@@ -182,6 +212,7 @@ export function useEntryActions() {
       [translate, mediaCard ? null : item('imageGallery')],
       [item('star'), item('markRead')],
       [item('openInNewTab'), item('copyLink')],
+      [item('removeReadLater')],
       mediaCard ? [] : [item('markAboveAsRead'), item('markBelowAsRead')],
     ]
     return groups

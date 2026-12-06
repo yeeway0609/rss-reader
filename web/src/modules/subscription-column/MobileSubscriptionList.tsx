@@ -1,7 +1,7 @@
-// 手機版訂閱列表（放在設定頁第一層）。手機只拿來閱讀，所以跟桌面側欄分開寫：
+// 手機版訂閱列表（放在漢堡選單打開的側欄）。手機只拿來閱讀，所以跟桌面側欄分開寫：
 // 不要多選框選、拖放、右鍵管理選單、就地改名、視圖橫向滑動，只留「點了看那個 feed／資料夾」。
 // 分組與排序跟桌面共用 useGroupedFeeds
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +11,7 @@ import { useSettings } from '@/atoms/settings'
 import { RightIcon, StarIcon, WarningIcon } from '@/components/icons'
 import { LoadingCircle } from '@/components/ui/loading'
 import { FeedIcon } from '@/modules/feed/feed-icon'
+import { useFolderOpen } from './folder-open'
 import { useGroupedFeeds } from './group-feeds'
 
 const rowStyle = 'flex min-h-11 w-full items-center gap-2 px-4 text-left text-[15px] active:bg-item-hover data-[active=true]:bg-item-active'
@@ -26,12 +27,13 @@ export function MobileSubscriptionList({ feeds, view, selection, isLoading, onSe
   const { t } = useTranslation()
   const { settings } = useSettings()
   const viewFeeds = useMemo(() => {
-    let list = feeds.filter((f) => f.group === view)
+    let list = feeds.filter((f) => f.group === view && f.kind === 'rss')
     // 同桌面側欄：「隱藏全部已讀的訂閱源」只在只看未讀時生效
     if (settings.hideAllReadSubscriptions && settings.unreadOnly) list = list.filter((f) => f.unread > 0)
     return list
   }, [feeds, view, settings.hideAllReadSubscriptions, settings.unreadOnly])
   const { folders, noFolder } = useGroupedFeeds(viewFeeds)
+  const readLaterFeed = feeds.find((f) => f.kind === 'read_later' && f.group === view)
   const viewDef = getView(view)
 
   return (
@@ -50,6 +52,18 @@ export function MobileSubscriptionList({ feeds, view, selection, isLoading, onSe
           <StarIcon className="size-4 shrink-0 text-amber-500" />
           <span className="font-medium">{t('words.starred', { ns: 'common' })}</span>
         </button>
+        {readLaterFeed && (
+          <button
+            type="button"
+            data-active={selection.feedId === readLaterFeed.id}
+            onClick={() => onSelect({ view, feedId: readLaterFeed.id })}
+            className={rowStyle}
+          >
+            <span className="icon-[mingcute--bookmark-line] size-4 shrink-0 text-accent" />
+            <span className="flex-1 font-medium">{t('lite.read_later.title')}</span>
+            <Unread count={readLaterFeed.unread} />
+          </button>
+        )}
         {viewFeeds.length === 0 ? (
           isLoading
             ? <LoadingCircle size="small" className="py-8 text-text-tertiary" />
@@ -78,7 +92,7 @@ function Folder({ name, feeds, view, selection, onSelect }: {
   onSelect: (sel: Selection) => void
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(() => feeds.some((f) => f.id === selection.feedId))
+  const [open, setOpen] = useFolderOpen(view, name)
   const unread = feeds.reduce((s, f) => s + f.unread, 0)
   return (
     <div>
