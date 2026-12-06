@@ -4,6 +4,7 @@
   "start_url": "/timeline/articles/all",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#ff5c00",
   "icons": [
