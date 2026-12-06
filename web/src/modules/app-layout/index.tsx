@@ -348,10 +348,9 @@ export default function App() {
       {gallery && (
         <MediaLightbox
           media={gallery.entry.media}
-          index={gallery.index}
+          initialIndex={gallery.index}
           title={gallery.entry.title}
           entryUrl={gallery.entry.url}
-          onIndexChange={(index) => setGallery({ ...gallery, index })}
           onClose={() => setGallery(null)}
         />
       )}

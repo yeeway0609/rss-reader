@@ -331,11 +331,10 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       {lightbox && (
         <MediaLightbox
           media={lightbox.entry.media.length ? lightbox.entry.media : (lightbox.entry.image ? [{ url: lightbox.entry.image, type: 'photo' }] : [])}
-          index={lightbox.index}
+          initialIndex={lightbox.index}
           title={lightbox.entry.title}
           entryUrl={lightbox.entry.url}
           origin={lightbox.origin}
-          onIndexChange={(index) => setLightbox({ ...lightbox, index })}
           onOpenEntry={() => { setLightbox(null); onOpen(lightbox.entry.id) }}
           onClose={() => setLightbox(null)}
         />

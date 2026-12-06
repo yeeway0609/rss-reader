@@ -1,16 +1,19 @@
 // 媒體燈箱（對應 Folo PreviewMediaContent）：
 // 圖片/影片預覽、←/→ 切換、底部縮圖列、Esc 關閉、下載
 // 縮放引擎用 react-zoom-pan-pinch（對應 Folo DOMImageViewer 的 TransformWrapper）：
-// 鼠標為中心縮放、雙擊定點縮放、邊界回彈；未縮放時可往下拖曳關閉
-// （拖曳距離連動 scale/opacity，對應 Folo PreviewMediaContent.tsx:27-49,102-125）
+// 鼠標為中心縮放、雙擊定點縮放、邊界回彈。
+// 左右切換交給 embla-carousel（同 SwipeMedia）：跟手拖曳、甩動慣性、放開吸附都由它處理，
+// 拖曳期間不經過 React render；上下拖曳＝拖曳關閉（motion，距離連動縮放、透明度與背景）。
+// 目前第幾張由燈箱自己管，不回報給上層：上層（整個 App 版面、瀑布牆）每換一張就重 render 會讓動畫卡頓
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-react'
 import type { MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
 import type { PanInfo } from 'motion/react'
-import { motion, useAnimationControls } from 'motion/react'
-import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
+import { animate, motion, useAnimationControls, useMotionValue, useTransform } from 'motion/react'
+import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from 'react-zoom-pan-pinch'
 import { CloseIcon, ExternalLinkIcon, LeftIcon, RightArrowIcon } from '@/components/icons'
 import { useOverlayZIndex } from '@/components/ui/modal'
 
@@ -21,27 +24,23 @@ export interface LightboxOrigin {
   height: number
 }
 
-/* 對應 Folo PreviewMediaContent.tsx:27-39 的 calculateDragTransforms：
- * 拖曳距離換算縮放（1.0→0.7）與透明度（1.0→0.5） */
-const calculateDragTransforms = (x: number, y: number) => {
-  const maxDistance = 300
-  const dragDistance = Math.hypot(x, y)
-  const progress = Math.min(dragDistance / maxDistance, 1)
-  return { scale: 1 - progress * 0.3, opacity: 1 - progress * 0.5 }
-}
+/** 上下拖曳關閉：拖曳距離換算縮放（1.0→0.7）、透明度（1.0→0.5）。
+ *  對應 Folo PreviewMediaContent.tsx:27-39 的 calculateDragTransforms，改成只看垂直距離 */
+const DISMISS_DISTANCE = 300
+const SPRING_BACK = { type: 'spring', stiffness: 380, damping: 40, mass: 0.9 } as const
 
-export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexChange, onOpenEntry, onClose }: {
+export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, onOpenEntry, onClose }: {
   media: MediaItem[]
-  index: number
+  initialIndex: number
   title?: string
   entryUrl?: string | null
   /** 點擊來源卡片的位置（FLIP 放大過渡；缺省時退回縮放淡入） */
   origin?: LightboxOrigin | null
-  onIndexChange: (i: number) => void
   onOpenEntry?: () => void
   onClose: () => void
 }) {
   const { t } = useTranslation('common')
+  const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), Math.max(0, media.length - 1)))
   const current = media[index] ?? media[0]
   /* 縮放百分比改讀 react-zoom-pan-pinch 的 scale（onTransform 回報） */
   const [scale, setScale] = useState(1)
@@ -49,14 +48,59 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
   const lightboxZIndex = useOverlayZIndex()
   const zoomPct = Math.round(scale * 100)
   const isZoomed = zoomPct !== 100
+  const zoomedRef = useRef(false)
+  zoomedRef.current = isZoomed
   /* 拖曳關閉：外層容器由 motion controls 驅動（FLIP 進場後接手） */
   const controls = useAnimationControls()
   const lastDragEndAt = useRef(0)
-
-  /* 切換媒體時重置縮放（TransformWrapper 以 url 為 key 重掛，這裡同步歸零顯示值） */
+  const dragAxis = useRef<'x' | 'y' | null>(null)
+  const dismissY = useMotionValue(0)
+  const dismissProgress = useTransform(dismissY, (v) => Math.min(Math.abs(v) / DISMISS_DISTANCE, 1))
+  const dismissScale = useTransform(dismissProgress, (p) => 1 - p * 0.3)
+  const dismissOpacity = useTransform(dismissProgress, (p) => 1 - p * 0.5)
+  const backdrop = useTransform(dismissProgress, (p) => `rgba(0,0,0,${0.85 - p * 0.55})`)
+  /* 拖曳關閉時整個燈箱（含背景、標題列、縮圖列）一起淡出 */
+  const rootOpacity = useMotionValue(0)
   useEffect(() => {
+    const a = animate(rootOpacity, 1, { duration: 0.15 })
+    return () => a.stop()
+  }, [rootOpacity])
+
+  /* options 只建一次：embla-react 看到 options 變動會整個 reInit */
+  const [emblaOptions] = useState<NonNullable<Parameters<typeof useEmblaCarousel>[0]>>(() => ({
+    startIndex: index,
+    duration: 24,
+    // 縮放中交給 TransformWrapper 平移；在影片上拖曳是要拉進度條，不翻頁
+    watchDrag: (_api: UseEmblaCarouselType[1], evt: MouseEvent | TouchEvent) => !zoomedRef.current && !(evt.target instanceof Element && evt.target.closest('video')),
+  }))
+  const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions)
+
+  useEffect(() => {
+    if (!emblaApi) return
+    const onSelect = () => setIndex(emblaApi.selectedScrollSnap())
+    emblaApi.on('select', onSelect)
+    return () => { emblaApi.off('select', onSelect) }
+  }, [emblaApi])
+
+  const goTo = (i: number) => {
+    if (i < 0 || i >= media.length) return
+    if (emblaApi) emblaApi.scrollTo(i)
+    else setIndex(i)
+  }
+
+  /* 換張時把離開那張的縮放歸零（不重掛 TransformWrapper，免得切換瞬間重建 DOM 卡一下） */
+  const zoomRefs = useRef(new Map<number, ReactZoomPanPinchRef>())
+  const prevIndex = useRef(index)
+  useEffect(() => {
+    if (prevIndex.current === index) return
+    zoomRefs.current.get(prevIndex.current)?.resetTransform(0)
+    prevIndex.current = index
     setScale(1)
   }, [index])
+
+  /* 看過的（含左右相鄰）就一直掛著：滑回去不用重新載入、解碼 */
+  const mounted = useRef(new Set<number>())
+  for (let i = index - 1; i <= index + 1; i++) mounted.current.add(i)
 
   // overlayCount 只在掛載期間 ++ 一次（原本跟著 index 反覆 ++/-- 會讓疊層計數抖動）
   useEffect(() => {
@@ -67,17 +111,17 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); onClose() }
-      if (e.key === 'ArrowLeft' && index > 0) onIndexChange(index - 1)
-      if (e.key === 'ArrowRight' && index < media.length - 1) onIndexChange(index + 1)
+      if (e.key === 'ArrowLeft') emblaApi?.scrollPrev()
+      if (e.key === 'ArrowRight') emblaApi?.scrollNext()
     }
     window.addEventListener('keydown', onKey, { capture: true })
     return () => {
       window.removeEventListener('keydown', onKey, { capture: true })
     }
-  }, [index, media.length, onClose, onIndexChange])
+  }, [emblaApi, onClose])
 
-  /* FLIP 進場（保留 lite 的來源放大過渡）：initial 從來源卡片位置起跳，
-   * 進場後改由 controls 接手（拖曳關閉需要 controls.set 即時改 transform） */
+  /* FLIP 進場（保留 lite 的來源放大過渡）：initial 從來源卡片位置起跳，由 controls 放大到定位；
+   * 拖曳關閉時也用 controls 把整個內容淡出 */
   useEffect(() => {
     controls.start(
       { x: 0, y: 0, scale: 1, opacity: 1 },
@@ -87,41 +131,25 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
 
   if (!current) return null
 
-  /* 未縮放的圖片才能往下拖曳關閉（縮放中交給 TransformWrapper 平移；影片不啟用） */
-  const enableDragClose = current.type === 'photo' && !isZoomed
+  /* 未縮放時才能拖曳關閉；影片不啟用，免得跟播放控制列搶手勢 */
+  const canDismiss = current.type === 'photo' && !isZoomed
 
-  const onDrag = (_: unknown, info: PanInfo) => {
-    const t = calculateDragTransforms(info.offset.x, info.offset.y)
-    controls.set({ scale: t.scale, x: info.offset.x * 0.3, y: info.offset.y * 0.3, opacity: t.opacity })
-  }
-
-  const onDragEnd = async (_: unknown, info: PanInfo) => {
-    const dragDistance = Math.hypot(info.offset.x, info.offset.y)
-    const velocityDistance = Math.hypot(info.velocity.x, info.velocity.y)
-    /* 橫向為主的滑動＝切換上一張／下一張（對應 Folo App 燈箱的左右翻頁）。
-     * 到了第一張／最後一張就回彈，不要當成關閉 */
-    const horizontal = Math.abs(info.offset.x) > Math.abs(info.offset.y)
-    if (horizontal && media.length > 1) {
-      const swipe = Math.abs(info.offset.x) > 60 || Math.abs(info.velocity.x) > 400
-      const dir = info.offset.x < 0 ? 1 : -1
-      const target = index + dir
-      lastDragEndAt.current = performance.now()
-      controls.start({ x: 0, y: 0, scale: 1, opacity: 1 }, { type: 'spring', stiffness: 500, damping: 40 })
-      if (swipe && target >= 0 && target < media.length) onIndexChange(target)
-      return
-    }
+  const onDismissEnd = async (_: unknown, info: PanInfo) => {
+    lastDragEndAt.current = performance.now()
+    if (dragAxis.current !== 'y') return
     /* 閾值照 Folo PreviewMediaContent.tsx:122-123 */
-    const shouldClose =
-      info.offset.y > 100 || dragDistance > 150 || info.velocity.y > 300 || velocityDistance > 500
-    if (shouldClose) {
-      await controls.start(
-        { scale: 0.3, x: info.offset.x, y: info.offset.y, opacity: 0 },
-        { type: 'spring', stiffness: 400, damping: 40 },
-      )
+    if (Math.abs(info.offset.y) > 100 || Math.abs(info.velocity.y) > 300) {
+      /* 用固定時長的 tween 甩出去，不用彈簧：彈簧要等到「完全靜止」才結束，
+       * 尾巴拖了快一秒，那段時間半透明的圖停在畫面上、整個燈箱還擋著，看起來就是卡住 */
+      const away = (info.offset.y < 0 ? -1 : 1) * window.innerHeight * 0.6
+      const fly = { duration: 0.2, ease: [0.32, 0.72, 0, 1] } as const
+      await Promise.all([
+        animate(dismissY, away, fly),
+        animate(rootOpacity, 0, fly),
+      ])
       onClose()
     } else {
-      lastDragEndAt.current = performance.now()
-      controls.start({ x: 0, y: 0, scale: 1, opacity: 1 }, { type: 'spring', stiffness: 500, damping: 40 })
+      animate(dismissY, 0, SPRING_BACK)
     }
   }
 
@@ -147,11 +175,8 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.15 }}
-      style={{ zIndex: lightboxZIndex }}
-      className="fixed inset-0 flex flex-col bg-black/85"
+      style={{ zIndex: lightboxZIndex, backgroundColor: backdrop, opacity: rootOpacity }}
+      className="fixed inset-0 flex flex-col"
       onClick={() => {
         // 拖曳放開瞬間瀏覽器仍會補發 click，避免誤關（對應 Folo 的 lastDragEndAt 檢查）
         if (performance.now() - lastDragEndAt.current < 200) return
@@ -191,10 +216,10 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
       </div>
 
       {/* group：左右箭頭 hover 才浮現（對應 Folo 的 group-hover:opacity-100） */}
-      <div className="group relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
-        {/* FLIP 進場保留在外層容器；縮放（TransformWrapper）在內層，兩者不互相干擾 */}
+      <div className="group relative min-h-0 flex-1 overflow-hidden">
+        {/* 三層各管一件事：最外層 FLIP 進場、中間層上下拖曳關閉、embla 左右切換、每張裡的 TransformWrapper 縮放 */}
         <motion.div
-          className="flex size-full items-center justify-center"
+          className="size-full overflow-hidden"
           initial={origin ? {
             x: origin.x + origin.width / 2 - window.innerWidth / 2,
             y: origin.y + origin.height / 2 - window.innerHeight / 2,
@@ -202,68 +227,95 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
             opacity: 0.4,
           } : { scale: 0.92, opacity: 0 }}
           animate={controls}
-          drag={enableDragClose}
-          dragConstraints={{ top: 0, bottom: 300, left: -200, right: 200 }}
-          dragElastic={{ top: 0, bottom: 0.3, left: 0.2, right: 0.2 }}
-          onDrag={onDrag}
-          onDragEnd={onDragEnd}
-          style={{ cursor: enableDragClose ? 'grab' : undefined }}
         >
-          {current.type === 'video' ? (
-            <video
-              key={current.url}
-              src={current.url}
-              poster={current.previewImageUrl}
-              controls
-              autoPlay
-              className="max-h-full max-w-full rounded"
-              onClick={(e) => e.stopPropagation()}
-            />
-          ) : (
-            /* 對應 Folo DOMImageViewer 的 TransformWrapper 配置 */
-            <TransformWrapper
-              key={current.url}
-              initialScale={1}
-              minScale={1}
-              maxScale={4}
-              /* smooth 開啟時實際幅度是 step × |deltaY|，觸控板兩指縮放的 deltaY 很大，
-               * step 0.1 會一下就衝到 maxScale。壓到 0.012（略低於套件預設 0.015）才跟得上手感 */
-              wheel={{ step: 0.012 }}
-              pinch={{ step: 0.5 }}
-              doubleClick={{ step: 2, mode: 'toggle', animationTime: 200, animationType: 'easeInOutCubic' }}
-              limitToBounds
-              centerOnInit
-              centerZoomedOut
-              smooth
-              /* 未縮放時停用平移，讓外層「往下拖曳關閉」接手 */
-              panning={{ disabled: !isZoomed }}
-              onTransform={(_, state) => setScale(state.scale)}
-            >
-              <TransformComponent
-                wrapperClass="!size-full"
-                contentClass="!size-full flex items-center justify-center"
-              >
-                <img
-                  src={current.url}
-                  alt=""
-                  draggable={false}
-                  className={cn(
-                    'max-h-full max-w-full select-none rounded object-contain',
-                    isZoomed ? 'cursor-grab' : 'cursor-zoom-in',
-                  )}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </TransformComponent>
-            </TransformWrapper>
-          )}
+          <motion.div
+            className="size-full"
+            style={{ y: dismissY, scale: dismissScale, opacity: dismissOpacity, touchAction: 'none' }}
+            drag={canDismiss ? 'y' : false}
+            dragDirectionLock
+            dragMomentum={false}
+            dragElastic={0}
+            onDirectionLock={(axis) => { dragAxis.current = axis }}
+            onDragStart={() => { dragAxis.current = null }}
+            onDragEnd={onDismissEnd}
+          >
+            <div ref={emblaRef} className="size-full overflow-hidden">
+              <div className="flex h-full">
+                {media.map((m, i) => (
+                  <div
+                    key={m.url}
+                    className="flex h-full min-w-0 shrink-0 grow-0 basis-full items-center justify-center p-4"
+                  >
+                    {mounted.current.has(i) && (
+                      m.type === 'video' ? (
+                        i === index ? (
+                          <video
+                            src={m.url}
+                            poster={m.previewImageUrl}
+                            controls
+                            autoPlay
+                            className="max-h-full max-w-full rounded"
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        ) : (
+                          <img src={m.previewImageUrl ?? m.url} alt="" draggable={false} decoding="async" className="max-h-full max-w-full select-none rounded object-contain" />
+                        )
+                      ) : (
+                        /* 對應 Folo DOMImageViewer 的 TransformWrapper 配置 */
+                        <TransformWrapper
+                          ref={(r) => {
+                            if (r) zoomRefs.current.set(i, r)
+                            else zoomRefs.current.delete(i)
+                          }}
+                          initialScale={1}
+                          minScale={1}
+                          maxScale={4}
+                          /* smooth 開啟時實際幅度是 step × |deltaY|，觸控板兩指縮放的 deltaY 很大，
+                           * step 0.1 會一下就衝到 maxScale。壓到 0.012（略低於套件預設 0.015）才跟得上手感 */
+                          wheel={{ step: 0.012 }}
+                          pinch={{ step: 0.5 }}
+                          doubleClick={{ step: 2, mode: 'toggle', animationTime: 200, animationType: 'easeInOutCubic' }}
+                          limitToBounds
+                          centerOnInit
+                          centerZoomedOut
+                          smooth
+                          disabled={i !== index}
+                          /* 未縮放時停用平移，讓左右切換／拖曳關閉接手 */
+                          panning={{ disabled: !isZoomed }}
+                          onTransform={(_, state) => { if (i === index) setScale(state.scale) }}
+                        >
+                          <TransformComponent
+                            wrapperClass="!size-full"
+                            contentClass="!size-full flex items-center justify-center"
+                          >
+                            <img
+                              src={m.url}
+                              alt=""
+                              draggable={false}
+                              decoding="async"
+                              className={cn(
+                                'max-h-full max-w-full select-none rounded object-contain',
+                                i === index && isZoomed ? 'cursor-grab' : 'cursor-zoom-in',
+                              )}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </TransformComponent>
+                        </TransformWrapper>
+                      )
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </motion.div>
         </motion.div>
         {index > 0 && (
-          <NavArrow side="left" label={t('lite.ui.previous')} onClick={(e) => { e.stopPropagation(); onIndexChange(index - 1) }}>
+          <NavArrow side="left" label={t('lite.ui.previous')} onClick={(e) => { e.stopPropagation(); goTo(index - 1) }}>
             <LeftIcon className="size-5" />
           </NavArrow>
         )}
         {index < media.length - 1 && (
-          <NavArrow side="right" label={t('lite.ui.next')} onClick={(e) => { e.stopPropagation(); onIndexChange(index + 1) }}>
+          <NavArrow side="right" label={t('lite.ui.next')} onClick={(e) => { e.stopPropagation(); goTo(index + 1) }}>
             <RightArrowIcon className="size-5" />
           </NavArrow>
         )}
@@ -275,7 +327,7 @@ export function MediaLightbox({ media, index, title, entryUrl, origin, onIndexCh
           {media.map((m, i) => (
             <button
               key={m.url}
-              onClick={(e) => { e.stopPropagation(); onIndexChange(i) }}
+              onClick={(e) => { e.stopPropagation(); goTo(i) }}
               className={cn(
                 'relative size-11 shrink-0 overflow-hidden rounded-md transition-[opacity,box-shadow] duration-200',
                 i === index ? 'ring-2 ring-accent' : 'opacity-50 hover:opacity-90',
