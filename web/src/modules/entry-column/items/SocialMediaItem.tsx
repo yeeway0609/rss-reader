@@ -211,14 +211,14 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
           >
             {settings.autoExpandLongSocialMedia ? (
               <div
-                className={cn('prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0', translationClass)}
+                className={cn('prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0 prose-p:my-[0.6em]', translationClass)}
                 style={{ fontSize: settings.socialMediaFontSize }}
                 dangerouslySetInnerHTML={{ __html: textContent }}
               />
             ) : (
               <CollapsedContent entryId={entry.id}>
                 <div
-                  className={cn('prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0', translationClass)}
+                  className={cn('prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0 prose-p:my-[0.6em]', translationClass)}
                   // 摺疊分支也要套字級（先前只有自動展開分支有套，字級縮放鈕在摺疊模式下沒反應）
                   style={{ fontSize: settings.socialMediaFontSize }}
                   dangerouslySetInnerHTML={{ __html: textContent }}

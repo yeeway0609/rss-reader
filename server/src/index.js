@@ -9,7 +9,7 @@ import {
   getDataStats, cleanupOldEntries, clearReadabilityCache, backupDatabase,
   searchEntries, searchFeeds,
 } from './db.js'
-import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
+import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace, migrateThreadsLineBreaks } from './fetcher.js'
 import { fetchReadability } from './readability.js'
 import { prepareEntryTranslation, testTranslation, TranslateError } from './translate.js'
 import { importOpml, buildOpml, OpmlError } from './opml.js'
@@ -338,4 +338,5 @@ refreshFeeds({ staleMinutes: 30 }).catch(() => {})
 setInterval(() => refreshFeeds({ staleMinutes: 30 }).catch(() => {}), 30 * 60 * 1000)
 
 // 每日備份：設了物件儲存就上傳，否則寫到 BACKUP_DIR
+migrateThreadsLineBreaks()
 startBackupSchedule()

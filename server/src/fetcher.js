@@ -1,6 +1,7 @@
 import Parser from 'rss-parser'
 import sanitizeHtml from 'sanitize-html'
-import { allFeedRows, insertEntry, setFeedFetchResult } from './db.js'
+import { parseHTML } from 'linkedom'
+import { allFeedRows, db, insertEntry, setFeedFetchResult } from './db.js'
 import { prefetchImages } from './img-cache.js'
 
 const parser = new Parser({
@@ -144,9 +145,100 @@ function collectMedia(item, content) {
   return media
 }
 
-function toEntry(feedId, item) {
+/* RSSHub 的 Threads 內文把貼文換行留成純文字 \n、直接夾在 <p> 裡；HTML 會把 \n 當空白，整篇擠成一段。
+ * 照 Threads App 的顯示方式還原：單一換行＝<br>，連續兩個以上的換行＝分段（拆成新的 <p>，
+ * 段距由前端 CSS 控制，約半行；直接放兩個 <br> 會空出整整一行）。
+ * 翻譯也靠這些標記保住換行：送翻譯前文字裡的空白會被壓成一格。
+ * 只處理 Threads：一般文章 feed 的 \n 多半只是 HTML 原始碼排版，轉了反而亂斷行 */
+const isThreadsFeed = (url) => /(^rsshub:\/\/|rsshub[^/]*\/)threads\//.test(url)
+
+const SKIP_LINE_BREAK_TAGS = new Set(['PRE', 'CODE', 'SCRIPT', 'STYLE', 'TEXTAREA'])
+
+/** 文字節點 → 一串節點：\n 換成 <br>（緊貼段落頭尾的 <br> 最後統一清掉） */
+function linesToNodes(document, text) {
+  const nodes = []
+  text.split('\n').forEach((line, i) => {
+    if (i) nodes.push(document.createElement('br'))
+    if (line) nodes.push(document.createTextNode(line))
+  })
+  return nodes
+}
+
+/** 還原換行（見上）。重複執行結果不變：轉完的內容已經不含 \n */
+export function preserveLineBreaks(html) {
+  if (!html.includes('\n')) return html
+  const { document } = parseHTML(`<!doctype html><html><body><div id="fl-root">${html}</div></body></html>`)
+  const root = document.getElementById('fl-root')
+  const texts = []
+  const walk = (node) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === 3) {
+        if (/\S/.test(child.textContent) && child.textContent.includes('\n')) texts.push(child)
+      } else if (child.nodeType === 1 && !SKIP_LINE_BREAK_TAGS.has(child.tagName)) {
+        walk(child)
+      }
+    }
+  }
+  walk(root)
+  for (const text of texts) {
+    const paragraphs = text.textContent.replace(/\r\n?/g, '\n').split(/\n\s*\n/)
+    const parent = text.parentNode
+    if (paragraphs.length === 1 || parent.tagName !== 'P') {
+      // 不在 <p> 底下（例如連結文字裡）就不拆段，分段處退回兩個 <br>
+      const nodes = paragraphs.flatMap((para, i) => [
+        ...(i ? [document.createElement('br'), document.createElement('br')] : []),
+        ...linesToNodes(document, para),
+      ])
+      text.replaceWith(...nodes)
+      continue
+    }
+    // 在 <p> 底下：第一段留在原本的 <p>，之後每段各開一個新的 <p>，原本在這段文字後面的節點跟著最後一段走
+    const after = []
+    for (let n = text.nextSibling; n; n = n.nextSibling) after.push(n)
+    text.replaceWith(...linesToNodes(document, paragraphs[0]))
+    let last = parent
+    for (const para of paragraphs.slice(1)) {
+      const p = document.createElement('p')
+      p.append(...linesToNodes(document, para))
+      last.after(p)
+      last = p
+    }
+    last.append(...after)
+  }
+  // 拆完可能留下空段落，或緊貼段落頭尾的 <br>
+  for (const p of Array.from(root.querySelectorAll('p'))) {
+    while (p.firstChild?.nodeName === 'BR') p.firstChild.remove()
+    while (p.lastChild?.nodeName === 'BR') p.lastChild.remove()
+    if (!p.childNodes.length) p.remove()
+  }
+  return root.innerHTML
+}
+
+/** 資料庫裡的 Threads 貼文也還原換行（伺服器啟動時跑）。
+ *  也處理先前版本轉成兩個 <br> 的分段（還原成 \n\n 再轉一次）；轉完的不含 \n 也沒有連續 <br>，不會再動 */
+export function migrateThreadsLineBreaks() {
+  const rows = db.prepare(`
+    SELECT e.id, e.content, f.url FROM entries e JOIN feeds f ON f.id = e.feed_id
+    WHERE f.url LIKE '%threads/%' AND (instr(e.content, char(10)) > 0 OR instr(e.content, '<br><br>') > 0)
+  `).all()
+  const update = db.prepare('UPDATE entries SET content = ? WHERE id = ?')
+  let changed = 0
+  for (const row of rows) {
+    if (!isThreadsFeed(row.url)) continue
+    const next = preserveLineBreaks(row.content.replace(/(?:<br>){2,}/g, '\n\n'))
+    if (next !== row.content) {
+      update.run(next, row.id)
+      changed++
+    }
+  }
+  if (changed) console.log(`[threads] 還原換行：${changed} 則貼文`)
+}
+
+function toEntry(feed, item) {
   const rawContent = item['content:encoded'] ?? item.content ?? item.summary ?? ''
-  const content = sanitizeEntryHtml(rawContent, item.link)
+  const sanitized = sanitizeEntryHtml(rawContent, item.link)
+  const content = isThreadsFeed(feed.url) ? preserveLineBreaks(sanitized) : sanitized
+  const feedId = feed.id
   const snippet = textOf(rawContent).slice(0, 240)
   const published = item.isoDate ? Date.parse(item.isoDate) : Date.now()
   const media = collectMedia(item, rawContent)
@@ -173,7 +265,7 @@ export async function fetchFeed(feed) {
     const staleCutoff = Date.now() - 7 * 86400000
     const imageUrls = []
     for (const item of parsed.items ?? []) {
-      const entry = toEntry(feed.id, item)
+      const entry = toEntry(feed, item)
       if (feed.lastFetchedAt && entry.publishedAt < staleCutoff) entry.read = true
       const result = insertEntry(entry)
       if (result.changes > 0) added++
