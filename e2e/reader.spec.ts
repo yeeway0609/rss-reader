@@ -1,0 +1,102 @@
+// 桌面版主要流程。資料由 e2e/start-server.mjs 灌入：
+//   文章 Dev Blog（Tech 資料夾）3 篇、社群媒體 Alice 2 則、圖片 Gallery 2 張，翻譯 API 回「【譯】原文」
+// 測試共用同一個資料庫、依序執行，每個測試動不同的文章
+import { expect, test, type Page } from '@playwright/test'
+
+const sidebar = (page: Page) => page.getByRole('complementary')
+const reader = (page: Page) => page.getByRole('navigation')
+const viewTab = (page: Page, name: string) => sidebar(page).getByRole('button', { name, exact: true })
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Rust 2026 roadmap')).toBeVisible()
+})
+
+test('打開文章：顯示內文、網址帶上文章 id、標成已讀', async ({ page }) => {
+  await expect(viewTab(page, '文章')).toHaveText('3')
+  await page.getByText('Understanding SQLite WAL').click()
+
+  await expect(page).toHaveURL(/\/timeline\/articles\/all\/\d+$/)
+  await expect(page.getByRole('link', { name: 'Understanding SQLite WAL' })).toBeVisible()
+  await expect(page.getByRole('code').getByText('PRAGMA journal_mode = WAL;')).toBeVisible()
+  await expect(viewTab(page, '文章')).toHaveText('2')
+
+  // 重新整理後還是同一篇（深層連結）
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Understanding SQLite WAL' })).toBeVisible()
+
+  // 標回未讀
+  await reader(page).getByRole('button', { name: '標記為未讀' }).click()
+  await expect(viewTab(page, '文章')).toHaveText('3')
+})
+
+test('收藏後出現在收藏列表', async ({ page }) => {
+  await page.getByText('Rust 2026 roadmap').click()
+  await reader(page).getByRole('button', { name: '收藏', exact: true }).click()
+
+  await sidebar(page).getByRole('button', { name: '收藏', exact: true }).click()
+  await expect(page).toHaveURL(/\/collections/)
+  // 列表只剩收藏的那一篇
+  const items = page.locator('[data-entry-id]')
+  await expect(items).toHaveCount(1)
+  await expect(items).toContainText('Rust 2026 roadmap')
+})
+
+test('翻譯：譯文插在原文後面', async ({ page }) => {
+  await page.getByText('CSS anchor positioning').click()
+  await reader(page).getByRole('button', { name: '翻譯' }).click()
+  await expect(page.getByText('【譯】Anchor positioning is finally here.')).toBeVisible()
+  // 原文還在（雙語對照）
+  await expect(page.getByRole('main').getByRole('paragraph').filter({ hasText: /^Anchor positioning is finally here\.$/ })).toBeVisible()
+})
+
+test('⌘K 搜尋並跳到文章', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+k')
+  const dialog = page.getByRole('dialog', { name: '搜尋' })
+  await dialog.getByRole('combobox', { name: '搜尋' }).fill('sqlite')
+  await dialog.getByRole('option', { name: /Understanding SQLite WAL/ }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Understanding SQLite WAL' })).toBeVisible()
+})
+
+test('切換視圖：社群媒體與圖片', async ({ page }) => {
+  await viewTab(page, '社群媒體').click()
+  await expect(page).toHaveURL(/\/timeline\/social-media\//)
+  await expect(page.getByText('Beautiful morning in the park')).toBeVisible()
+  await expect(page.getByText('Second coffee of the day')).toBeVisible()
+
+  await viewTab(page, '圖片').click()
+  await expect(page).toHaveURL(/\/timeline\/pictures\//)
+  await expect(page.getByRole('gridcell', { name: /Sunset/ })).toBeVisible()
+  await expect(page.getByRole('gridcell', { name: /Mountains/ })).toBeVisible()
+})
+
+test('全部標記為已讀要按兩次確認', async ({ page }) => {
+  await viewTab(page, '圖片').click()
+  await expect(viewTab(page, '圖片')).toHaveText('2')
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: '全部標記為已讀' }).click()
+  // 第一次只是變成確認狀態，還沒標
+  await expect(main.getByRole('button', { name: '確認將全部標記為已讀？' })).toBeVisible()
+  await expect(viewTab(page, '圖片')).toHaveText('2')
+  await main.getByRole('button', { name: '確認將全部標記為已讀？' }).click()
+  await expect(viewTab(page, '圖片')).toHaveText('0')
+})
+
+test('稍後閱讀：用 API 存網址，背景抓到全文後在列表與閱讀頁出現', async ({ page, request }) => {
+  const feeds = await (await request.get('/api/feeds')).json() as { url: string }[]
+  const fixtureBase = new URL(feeds.find((f) => f.url.endsWith('/articles.xml'))!.url).origin
+
+  const res = await request.post('/api/service/read-later', { data: { url: `${fixtureBase}/page/hello?utm_source=e2e` } })
+  expect(await res.json()).toMatchObject({ ok: true, created: true })
+
+  await sidebar(page).getByRole('button', { name: '稍後閱讀' }).click()
+  // 全文在背景抓：標題會從網址換成網頁標題
+  await expect(async () => {
+    await page.reload()
+    await expect(page.getByRole('main').getByText('Saved: hello').first()).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 10_000 })
+
+  await page.getByRole('main').getByText('Saved: hello').first().click()
+  await expect(page.getByText('Saved paragraph 0 with enough words')).toBeVisible()
+})

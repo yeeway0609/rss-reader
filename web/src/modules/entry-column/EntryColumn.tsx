@@ -834,6 +834,7 @@ function EntryList({
             ) : (
               <ContextMenu items={buildEntryMenu(row.entry, { translatable })}>
               <div
+                data-entry-id={row.entry.id}
                 data-active={row.entry.id === selectedEntryId}
                 onClick={() => onSelectEntry(row.entry.id)}
                 // 對應 Folo layouts/EntryItemWrapper.tsx:114-125：雙擊列項直接開原文
