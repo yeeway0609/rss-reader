@@ -23,6 +23,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { useTranslation } from 'react-i18next'
 import { MotionConfig } from 'motion/react'
 import { useMobile } from '@/hooks/useMobile'
+import { useStableValue } from '@/hooks/useStableValue'
 import { MobileLayout } from './mobile'
 import type { EntrySummary, Feed, SearchEntry } from '@/api'
 
@@ -56,11 +57,13 @@ export default function App() {
 
   /* URL → 狀態（對應 Folo useRouteParams） */
   const showDiscover = location.pathname === '/discover'
-  const selection = useMemo(
+  // 內容沒變就沿用同一個物件：feeds 每分鐘重抓、讀一篇未讀數就變，selection 若跟著換新，
+  // 列表的 query key 與新文章輪詢的 interval 會一直被重設（每 2 分鐘內讀一篇，輪詢就永遠跑不到）
+  const selection = useStableValue(useMemo(
     () => paramsToSelection(params, feedsQuery.data ?? []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [params.timelineId, params.feedId, feedsQuery.data],
-  )
+  ))
   // 僅接受純數字段，避免 /timeline/.../abc 產生 NaN 去打 /api/entries/NaN
   const selectedEntryId = params.entryId && /^\d+$/.test(params.entryId) ? Number.parseInt(params.entryId, 10) : null
 

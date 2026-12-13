@@ -19,6 +19,7 @@ import { LoadingCircle } from '@/components/ui/loading'
 import { RelativeTime } from '@/components/ui/datetime'
 import { Autocomplete } from '@/components/ui/auto-completion'
 import { FeedIcon } from '@/modules/feed/feed-icon'
+import { invalidateFeedData } from '@/lib/entry-state'
 
 type PreviewData = Awaited<ReturnType<typeof api.previewFeed>>
 
@@ -141,7 +142,7 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
         : api.addFeed({ url: feed.feedUrl, title, htmlUrl: feed.siteUrl, group: values.view, folder })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries()
+      invalidateFeedData(queryClient)
       toast.success(isSubscribed ? t('feed_form.updated') : t('feed_form.followed'), { duration: 1500 })
       onClose()
     },

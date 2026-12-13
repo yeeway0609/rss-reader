@@ -12,6 +12,7 @@ import { Modal } from '@/components/ui/modal'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { invalidateFeedData } from '@/lib/entry-state'
 
 const moveSchema = z.object({ value: z.string() })
 
@@ -37,7 +38,7 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
   const save = useMutation({
     mutationFn: (value: string) => api.updateFeed(feed.id, { folder: value.trim() || null }),
     onSuccess: () => {
-      queryClient.invalidateQueries()
+      invalidateFeedData(queryClient)
       toast.success(t('lite.sidebar.moved'))
       onClose()
     },

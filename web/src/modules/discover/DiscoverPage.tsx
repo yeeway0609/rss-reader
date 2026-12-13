@@ -17,6 +17,7 @@ import {
   buildRouteUrl, parseRouteParams, routePath, NAMESPACES, PINNED_ROUTES,
   type RSSHubNamespace, type RSSHubRoute,
 } from './rsshub-data'
+import { invalidateFeedData } from '@/lib/entry-state'
 
 /* UnifiedDiscoverForm 的輸入類型自動偵測 */
 function detectInputType(value: string): 'rss' | 'rsshub' | 'search' {
@@ -62,7 +63,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
       <section className="mx-auto mb-8 w-full max-w-5xl">
         <div className="rounded-[28px] border border-border bg-material-medium px-6 py-8 shadow-sm">
           <div className="text-center">
-            <h1 className="mb-2 text-3xl font-bold text-text">{t('words.discover', { ns: 'common', defaultValue: '發現' })}</h1>
+            <h1 className="mb-2 text-3xl font-bold text-text">{t('words.discover', { ns: 'common' })}</h1>
             <p className="text-sm text-text-secondary">{t('discover.tips.search_keyword')}</p>
           </div>
           <div className="mt-6 flex flex-col items-center">
@@ -105,7 +106,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
                     <ToolLink icon="icon-[mingcute--file-upload-line]" label={t('discover.tools.import')} onClick={() => setShowImport(true)} />
                     <ToolLink
                       icon="icon-[mingcute--file-download-line]"
-                      label={t('discover.tools.export', { defaultValue: '匯出 OPML' })}
+                      label={t('discover.tools.export')}
                       onClick={() => window.open('/api/export-opml', '_blank')}
                     />
                   </div>
@@ -504,7 +505,7 @@ function ImportOpmlModal({ onClose }: { onClose: () => void }) {
 
   const importMutation = useMutation({
     mutationFn: (content: string) => api.importOpml(content),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: () => invalidateFeedData(queryClient),
   })
 
   const onFile = async (file: File | undefined) => {

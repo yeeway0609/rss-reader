@@ -1,6 +1,9 @@
 // 設定系統：閱讀行為/外觀存後端 SQLite（跨裝置同一份），主題、欄寬、字級與「標為已讀」行為存 localStorage（裝置各自）
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { api } from '@/api'
+import i18next from '@/i18n'
 import type { ViewName } from '@/constants/views'
 
 export interface Settings {
@@ -197,29 +200,8 @@ function loadDeviceSettings(): DeviceSettings {
 }
 
 /* ---- Context ---- */
-interface SettingsContextValue {
-  settings: Settings
-  set: <K extends keyof Settings>(key: K, value: Settings[K]) => void
-  setMany: (partial: Partial<Settings>) => void
-}
-
-const SettingsContext = createContext<SettingsContextValue>({
-  settings: defaultSettings,
-  set: () => {},
-  setMany: () => {},
-})
-
-export const useSettings = () => useContext(SettingsContext)
-
-export function SettingsProvider({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient()
-  const [deviceSettings, setDeviceSettings] = useState(loadDeviceSettings)
-  const query = useQuery({
-    queryKey: ['settings'],
-    queryFn: () => fetch('/api/settings').then((r) => r.json() as Promise<Partial<Settings>>),
-    staleTime: Infinity,
-  })
-
+/** 後端設定＋裝置設定 → 完整設定：補預設值、舊格式遷移 */
+export function resolveSettings(serverData: Partial<Settings> | undefined, deviceSettings: DeviceSettings): Settings {
   /* 舊版布林值 → per-view 物件的遷移 */
   const normalizePerView = (
     v: boolean | Partial<Record<ViewName, boolean>> | undefined,
@@ -229,7 +211,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (v && typeof v === 'object') return { ...fallback, ...v }
     return fallback
   }
-  const raw = { ...defaultSettings, ...query.data, ...deviceSettings }
+  const raw = { ...defaultSettings, ...serverData, ...deviceSettings }
   // 既有工具欄設定補上新動作（放大/縮小字體）
   // 已移除的動作要從既有工具欄設定濾掉、改名的換成新 id，不然自訂工具欄會留下空格。
   // 兩個舊 id 併成同一個時只留第一次出現的位置（main 優先），免得 sortable 出現重複 id
@@ -267,6 +249,36 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     hoverMarkUnread: normalizePerView(raw.hoverMarkUnread as never, defaultSettings.hoverMarkUnread),
     renderMarkUnread: normalizePerView(raw.renderMarkUnread as never, defaultSettings.renderMarkUnread),
   }
+  return settings
+}
+
+interface SettingsContextValue {
+  settings: Settings
+  /** 回傳是否已存到後端（只寫 localStorage 的裝置設定一律 true）。失敗會自己跳提示，不會 reject */
+  set: <K extends keyof Settings>(key: K, value: Settings[K]) => Promise<boolean>
+  setMany: (partial: Partial<Settings>) => Promise<boolean>
+}
+
+const SettingsContext = createContext<SettingsContextValue>({
+  settings: defaultSettings,
+  set: () => Promise.resolve(true),
+  setMany: () => Promise.resolve(true),
+})
+
+export const useSettings = () => useContext(SettingsContext)
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
+  const [deviceSettings, setDeviceSettings] = useState(loadDeviceSettings)
+  const saveChainRef = useRef<Promise<unknown>>(Promise.resolve())
+  const query = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => api.settings() as Promise<Partial<Settings>>,
+    staleTime: Infinity,
+  })
+
+  // 每次 render 都重算會讓 settings 永遠是新物件，所有 useSettings() 的元件跟著重繪
+  const settings = useMemo(() => resolveSettings(query.data, deviceSettings), [query.data, deviceSettings])
 
   /* 一次寫入多個 key（單次 PUT）：需要原子更新兩個欄位時用（如自訂工具欄跨容器拖拉），
    * 避免兩次 set() 產生「項目兩邊都不在」的中間狀態 PUT 亂序覆蓋 */
@@ -285,18 +297,23 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         return nextDevice
       })
     }
-    if (!Object.keys(serverPart).length) return
-    const next = { ...defaultSettings, ...(queryClient.getQueryData(['settings']) as Partial<Settings>), ...serverPart }
-    queryClient.setQueryData(['settings'], next)
-    fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(next),
-    }).catch((err) => console.warn('settings 儲存失敗', err))
+    if (!Object.keys(serverPart).length) return Promise.resolve(true)
+    const snapshot = { ...defaultSettings, ...(queryClient.getQueryData(['settings']) as Partial<Settings>), ...serverPart }
+    queryClient.setQueryData(['settings'], snapshot)
+    // 每次 PUT 都是整份設定：排隊依序送，避免後送的舊快照比先送的新快照晚到、把它蓋掉
+    const saved = saveChainRef.current.then(() => api.saveSettings(snapshot)).then(
+      () => true,
+      (err: Error) => {
+        toast.error(i18next.t('lite.settings.save_failed', { message: err.message }))
+        return false
+      },
+    )
+    saveChainRef.current = saved
+    return saved
   }, [queryClient])
 
   const set = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
-    setMany({ [key]: value })
+    return setMany({ [key]: value })
   }, [setMany])
 
   /* 套用外觀副作用 */
@@ -308,10 +325,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   /* 介面語言 */
   useEffect(() => {
-    import('@/i18n').then(({ default: i18next }) => {
-      if (i18next.language !== settings.language) i18next.changeLanguage(settings.language)
-    })
+    if (i18next.language !== settings.language) i18next.changeLanguage(settings.language)
   }, [settings.language])
 
-  return <SettingsContext.Provider value={{ settings, set, setMany }}>{children}</SettingsContext.Provider>
+  const value = useMemo(() => ({ settings, set, setMany }), [settings, set, setMany])
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>
 }

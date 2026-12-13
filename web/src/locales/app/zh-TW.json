@@ -670,5 +670,12 @@
   "words.user": "使用者",
   "words.view": "視圖",
   "words.which.all": "全部",
-  "words.zero_items": "沒有內容"
+  "words.zero_items": "沒有內容",
+  "entry_actions.open_in_new_tab": "在新分頁中開啟",
+  "entry_actions.more": "更多操作",
+  "discover.tools.export": "匯出 OPML",
+  "entry_list_header.new_entries_available": "{{count}} 個新條目",
+  "sidebar.sort_by_unread": "未讀多到少（點選切換為名稱 A-Z）",
+  "sidebar.sort_by_alphabetical": "名稱 A-Z（點選切換為未讀多到少）",
+  "lite.settings.save_failed": "設定儲存失敗：{{message}}"
 }

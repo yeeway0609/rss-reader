@@ -6,7 +6,8 @@ import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/rea
 import { api, type EntryCursor, type EntrySummary, type Feed, type Selection } from '@/api'
 import { getView, readableContentMaxWidth } from '@/constants/views'
 import { nav } from '@/lib/nav'
-import { isManuallyUnread, markEntriesRead, patchEntriesCache, setEntryState } from '@/lib/entry-state'
+import { createReadBatcher } from '@/lib/read-batcher'
+import { isManuallyUnread, markEntriesRead, patchEntriesCache, setEntryState, invalidateFeedData } from '@/lib/entry-state'
 import { scrollRangeIntoView } from './scroll-into-view'
 import { useSettings } from '@/atoms/settings'
 import {
@@ -37,26 +38,6 @@ const PAGE_SIZE = 60
 
 /* 捲動位置記憶（對應 Folo list.tsx 的 scroll offset LRU 快取） */
 const scrollMemory = new Map<string, number>()
-
-/* 滾動即標已讀的批次器（Folo batchMarkRead + READ_MARK_BATCH_WINDOW） */
-function createReadBatcher(onFlush: () => void) {
-  const queue = new Set<number>()
-  const sent = new Set<number>()
-  let timer: ReturnType<typeof setTimeout> | null = null
-  return {
-    add(ids: number[]) {
-      for (const id of ids) if (!sent.has(id)) { queue.add(id); sent.add(id) }
-      if (queue.size && !timer) {
-        timer = setTimeout(() => {
-          const batch = [...queue]
-          queue.clear()
-          timer = null
-          api.markReadBatch(batch).then(onFlush)
-        }, 500)
-      }
-    },
-  }
-}
 
 /* 瀏覽器連線狀態。不用 TanStack 的 onlineManager：它開頁時一律當作在線，
  * 離線狀態下開頁、之後恢復連線，它不會發出變化 */
@@ -195,7 +176,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
 
   const markAllMutation = useMutation({
     mutationFn: () => api.markAllRead(selection),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: () => invalidateFeedData(queryClient),
   })
 
   /* 「全部標為已讀」按兩下確認：第一下只把按鈕切成待確認（實心圖示），第二下才 mutate。
@@ -218,7 +199,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
           const status = await api.refreshStatus()
           if (!status.running) {
             clearInterval(poll)
-            queryClient.invalidateQueries()
+            invalidateFeedData(queryClient)
             toast.success(t('lite.entry.refresh_done', { count: status.done }))
             resolve()
           }
@@ -260,7 +241,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
   }, [scrollKey, scrollEl])
 
   /* 滾動即標已讀：只更新快取內的 read 標記，不觸發列表重排 */
-  const readBatcher = useMemo(() => createReadBatcher(() => {
+  const readBatcher = useMemo(() => createReadBatcher(api.markReadBatch, () => {
     queryClient.invalidateQueries({ queryKey: ['feeds'] })
   }), [queryClient])
 
@@ -392,8 +373,8 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     ...(view.gridMode ? [{
       key: 'select',
       title: selectMode
-        ? t('entry_list_header.selection.exit', { defaultValue: '結束選取（Esc）' })
-        : t('entry_list_header.selection.enter', { defaultValue: '選取' }),
+        ? t('entry_list_header.selection.exit')
+        : t('entry_list_header.selection.enter'),
       icon: (
         <IconSwap
           swapped={selectMode}
@@ -469,7 +450,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
             }}
             className="absolute left-1/2 top-16 z-10 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white shadow-lg hover:opacity-90"
           >
-            ↑ {t('entry_list_header.new_entries_available', { defaultValue: `${newCount} 個新條目` })}
+            ↑ {t('entry_list_header.new_entries_available', { count: newCount })}
           </motion.button>
         )}
       </AnimatePresence>
@@ -688,7 +669,7 @@ function dateLabel(ts: number): string {
   const diffDays = Math.round((startOfDay(today) - startOfDay(d)) / 86400000)
   if (diffDays === 0) return i18next.t('time.today', { ns: 'common' })
   if (diffDays === 1) return i18next.t('time.yesterday', { ns: 'common' })
-  return d.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric' })
+  return d.toLocaleDateString(i18next.language, { month: 'long', day: 'numeric' })
 }
 
 /* 對應 list.tsx：@tanstack/react-virtual 動態高度虛擬列表 */

@@ -680,5 +680,14 @@
   "words.user": "User",
   "words.view": "View",
   "words.which.all": "all",
-  "words.zero_items": "Zero items"
+  "words.zero_items": "Zero items",
+  "entry_actions.open_in_new_tab": "Open in new tab",
+  "entry_actions.more": "More actions",
+  "discover.tools.export": "Export OPML",
+  "entry_list_header.new_entries_available_one": "{{count}} new entry",
+  "entry_list_header.new_entries_available_other": "{{count}} new entries",
+  "sidebar.sort_by_unread": "Most unread first (click for A–Z)",
+  "sidebar.sort_by_alphabetical": "Name A–Z (click for most unread first)",
+  "entry_content.readability": "Full content",
+  "lite.settings.save_failed": "Failed to save settings: {{message}}"
 }

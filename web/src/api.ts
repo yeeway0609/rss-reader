@@ -137,8 +137,14 @@ export function thumbnailImage(url: string | undefined): string | undefined {
 
 /** 內文 HTML 裡的 <img src> 也要換成代理網址（閱讀面板用） */
 export function proxyContentImages(html: string): string {
-  return html.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/gi, (_m, pre, src, post) =>
-    `${pre}${CORP_BLOCKED.test(src) ? `/api/img?url=${encodeURIComponent(src)}` : src}${post}`)
+  return html.replace(/<img\b[^>]*>/gi, (tag) => {
+    let out = tag.replace(/(\bsrc=")([^"]+)(")/i, (_m, pre, src, post) =>
+      `${pre}${CORP_BLOCKED.test(src) ? `/api/img?url=${encodeURIComponent(src)}` : src}${post}`)
+    // 長文常有幾十張圖：捲到附近才載入、解碼不卡主執行緒
+    if (!/\bloading=/i.test(out)) out = out.replace(/^<img\b/i, '<img loading="lazy"')
+    if (!/\bdecoding=/i.test(out)) out = out.replace(/^<img\b/i, '<img decoding="async"')
+    return out
+  })
 }
 
 const normalizeEntry = <T extends { media: unknown; image: string | null; feedImage: string | null }>(e: T) => ({
@@ -230,6 +236,15 @@ export const api = {
 
   deleteReadLater: (id: number) =>
     apiFetch(`/api/read-later/${id}`, { method: 'DELETE' }).then((r) => jsonOrError<{ ok: boolean }>(r)),
+
+  settings: () => apiFetch('/api/settings').then((r) => json<Record<string, unknown>>(r)),
+
+  saveSettings: (settings: object) =>
+    apiFetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    }).then((r) => json<unknown>(r)),
 
   refresh: () =>
     apiFetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })

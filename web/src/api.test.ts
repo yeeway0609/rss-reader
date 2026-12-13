@@ -14,7 +14,14 @@ describe('圖片網址', () => {
 
   it('內文 <img> 的 src 也換成代理網址', () => {
     expect(proxyContentImages(`<p><img alt="x" src="${IG}"><img src="https://a.example/i.jpg"></p>`))
-      .toBe(`<p><img alt="x" src="/api/img?url=${encodeURIComponent(IG)}"><img src="https://a.example/i.jpg"></p>`)
+      .toBe(`<p><img decoding="async" loading="lazy" alt="x" src="/api/img?url=${encodeURIComponent(IG)}"><img decoding="async" loading="lazy" src="https://a.example/i.jpg"></p>`)
+  })
+
+  it('內文圖片補上 lazy／async，原本就有指定的不蓋掉', () => {
+    expect(proxyContentImages('<img loading="eager" src="https://a.example/i.jpg">'))
+      .toBe('<img decoding="async" loading="eager" src="https://a.example/i.jpg">')
+    expect(proxyContentImages('<IMG SRC="https://a.example/i.jpg" decoding="sync">'))
+      .toBe('<img loading="lazy" SRC="https://a.example/i.jpg" decoding="sync">')
   })
 
   it('Twitter 縮圖改抓 medium，其他網址不動', () => {

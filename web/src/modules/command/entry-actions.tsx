@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, type EntrySummary, type Feed } from '@/api'
 import { nav } from '@/lib/nav'
-import { markEntriesRead, setEntryState } from '@/lib/entry-state'
+import { markEntriesRead, setEntryState, invalidateFeedData } from '@/lib/entry-state'
 import { MenuItem } from '@/components/ui/context-menu'
 import { isEntryTranslationOn, toggleEntryTranslation } from '@/lib/translation'
 import { confirmDialog } from '@/components/ui/modal/confirm'
@@ -41,7 +41,7 @@ export function useEntryActions() {
   const queryClient = useQueryClient()
   const ctx = useContext(EntryActionsContext)
 
-  const invalidate = useCallback(() => queryClient.invalidateQueries(), [queryClient])
+  const invalidate = useCallback(() => invalidateFeedData(queryClient), [queryClient])
 
   const markBatch = useCallback((ids: number[]) => {
     if (!ids.length) {
@@ -76,7 +76,7 @@ export function useEntryActions() {
     {
       // Folo 桌面版另有 openInBrowser（丟給外部瀏覽器）；web 上兩者相同，只留這個
       id: 'openInNewTab',
-      label: t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中開啟' }),
+      label: t('entry_actions.open_in_new_tab'),
       icon: 'icon-[mingcute--external-link-line]',
       shortcut: 'B',
       available: (entry) => !!entry.url,

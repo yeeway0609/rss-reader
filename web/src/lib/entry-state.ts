@@ -46,3 +46,12 @@ export const setEntryState = (queryClient: QueryClient, id: number, state: Entry
 
 export const markEntriesRead = (queryClient: QueryClient, ids: number[]) =>
   api.markReadBatch(ids).then(() => syncAfterChange(queryClient, ids, { read: true }))
+
+/** 訂閱源、文章這類「伺服器上的資料變了」時要重抓的快取。
+ *  不要用不帶 key 的 invalidateQueries()：它會連翻譯（staleTime: Infinity、只存在快取）
+ *  一起重抓，等於把正在看的文章再送一次 LLM；全文、設定、RSSHub 清單也都會白抓一次 */
+export const FEED_DATA_KEYS = [['feeds'], ['entries'], ['entry'], ['data-stats']] as const
+
+export function invalidateFeedData(queryClient: QueryClient) {
+  return Promise.all(FEED_DATA_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+}

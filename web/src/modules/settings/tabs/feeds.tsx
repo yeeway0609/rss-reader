@@ -17,6 +17,7 @@ import { confirmDialog } from '@/components/ui/modal/confirm'
 import { WarningIcon } from '@/components/icons'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { invalidateFeedData } from '@/lib/entry-state'
 
 type SortField = 'name' | 'view' | 'unread'
 type SortDirection = 'asc' | 'desc'
@@ -220,7 +221,7 @@ export function SettingFeedsTab() {
       void view
     },
     onError: (err) => toast.error(t('lite.feeds.move_failed', { message: err.message })),
-    onSettled: () => queryClient.invalidateQueries(), // 部分成功也要刷新
+    onSettled: () => invalidateFeedData(queryClient), // 部分成功也要刷新
   })
 
   const toggleAutoReadability = useMutation({
@@ -258,7 +259,7 @@ export function SettingFeedsTab() {
       setSelectedFeeds(new Set())
     },
     onError: (err) => toast.error(t('lite.feeds.unsubscribe_failed', { message: err.message })),
-    onSettled: () => queryClient.invalidateQueries(),
+    onSettled: () => invalidateFeedData(queryClient),
   })
 
   return (

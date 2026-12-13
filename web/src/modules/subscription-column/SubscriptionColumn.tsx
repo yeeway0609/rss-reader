@@ -23,6 +23,7 @@ import { SortButton } from './SortButton'
 import { useFolderOpen } from './folder-open'
 import { useGroupedFeeds } from './group-feeds'
 import { AddReadLaterModal } from './feed-management'
+import { invalidateFeedData } from '@/lib/entry-state'
 
 /* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
  * 方向感知的視圖橫向滑動切換，Spring.presets.snappy（duration 0.4 / bounce 0.15） */
@@ -245,7 +246,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     } catch (err) {
       toast.error(t('lite.sidebar.batch_partial_failed', { error: String((err as Error).message ?? err) }))
     } finally {
-      queryClient.invalidateQueries() // 部分成功也要刷新，讓 UI 反映實際狀態
+      invalidateFeedData(queryClient) // 部分成功也要刷新，讓 UI 反映實際狀態
     }
   }, [queryClient, t])
 
@@ -302,9 +303,9 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
    * 全部標記為已讀 ／ --- ／ 重新命名 (E)、取消跟隨 (⌘⌫) ／ --- ／ 移動到資料夾 ▸ ／ --- ／
    * 在新分頁開啟 Feed、在新分頁開啟網站、複製 Feed ID (⌘⇧C) */
   const buildFeedMenu = (feed: Feed): MenuItem[] => {
-    const whichTab = t('words.newTab', { ns: 'common', defaultValue: '新分頁' })
+    const whichTab = t('words.newTab', { ns: 'common' })
     return [
-      { label: t('sidebar.feed_actions.mark_all_as_read'), icon: 'icon-[mingcute--check-circle-line]', onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => queryClient.invalidateQueries()) },
+      { label: t('sidebar.feed_actions.mark_all_as_read'), icon: 'icon-[mingcute--check-circle-line]', onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => invalidateFeedData(queryClient)) },
       { type: 'separator' },
       // lite 的 feed 只能改標題，「編輯」改成「重新命名」並比照資料夾就地編輯
       { label: t('sidebar.feed_actions.rename'), icon: 'icon-[mingcute--edit-line]', shortcut: 'E', onClick: () => onRenamingFeedIdChange(feed.id) },
@@ -320,7 +321,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
             danger: true,
           })) {
             api.deleteFeed(feed.id).then(() => {
-              queryClient.invalidateQueries()
+              invalidateFeedData(queryClient)
               toast.success(t('lite.sidebar.unfollowed', { title: feed.title }))
             })
           }
@@ -373,7 +374,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
       } catch (err) {
         toast.error(t('lite.sidebar.batch_partial_failed', { error: String((err as Error).message ?? err) }))
       } finally {
-        queryClient.invalidateQueries() // 部分成功也要刷新，讓 UI 反映實際狀態
+        invalidateFeedData(queryClient) // 部分成功也要刷新，讓 UI 反映實際狀態
       }
     }
     return [
@@ -381,7 +382,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
         label: t('sidebar.feed_actions.mark_all_as_read'),
         icon: 'icon-[mingcute--check-circle-line]',
         onClick: () => api.markAllRead({ view: folderFeeds[0]?.group ?? selection.view, feedIds: folderFeeds.map((f) => f.id) })
-          .then(() => queryClient.invalidateQueries()),
+          .then(() => invalidateFeedData(queryClient)),
       },
       ...(!isAutoGroup ? [{
         label: t('sidebar.feed_column.context_menu.rename_category', { defaultValue: '重新命名資料夾' }),
@@ -444,10 +445,10 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
           <FoloLogo className="size-5" />
         </div>
         <div className="relative flex items-center gap-1">
-          <HeaderIconButton title={t('words.discover', { ns: 'common', defaultValue: '發現' })} onClick={onOpenDiscover}>
+          <HeaderIconButton title={t('words.discover', { ns: 'common' })} onClick={onOpenDiscover}>
             <AddIcon className="size-5" />
           </HeaderIconButton>
-          <HeaderIconButton title={t('words.settings', { ns: 'common', defaultValue: '設定' })} onClick={() => setShowSettings(true)}>
+          <HeaderIconButton title={t('words.settings', { ns: 'common' })} onClick={() => setShowSettings(true)}>
             <SettingsIcon className="size-[18px]" />
           </HeaderIconButton>
         </div>
@@ -536,7 +537,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
                     {
                       label: t('sidebar.feed_actions.mark_all_as_read'),
                       icon: 'icon-[mingcute--check-circle-line]',
-                      onClick: () => api.markAllRead({ view: readLaterFeed.group, feedId: readLaterFeed.id }).then(() => queryClient.invalidateQueries()),
+                      onClick: () => api.markAllRead({ view: readLaterFeed.group, feedId: readLaterFeed.id }).then(() => invalidateFeedData(queryClient)),
                     },
                   ]}>
                     <div>
@@ -911,7 +912,7 @@ function InlineRenameForm({ initialValue, save: saveFn, successMessage, onFinish
   const save = useMutation({
     mutationFn: saveFn,
     onSuccess: () => {
-      queryClient.invalidateQueries()
+      invalidateFeedData(queryClient)
       toast.success(successMessage)
       onFinished()
     },

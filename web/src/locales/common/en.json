@@ -123,5 +123,8 @@
   "words.unsaved_changes": "Unsaved changes",
   "words.update": "Update",
   "words.which.above": "above",
-  "words.which.all": "all"
+  "words.which.all": "all",
+  "words.settings": "Settings",
+  "words.discover": "Discover",
+  "words.newTab": "new tab"
 }

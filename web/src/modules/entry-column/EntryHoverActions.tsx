@@ -84,7 +84,7 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
         return (
           <MiniAction
             key={id}
-            title={t('entry_actions.open_in_new_tab', { defaultValue: '在新分頁中開啟' })}
+            title={t('entry_actions.open_in_new_tab')}
             onClick={(e) => { e.stopPropagation(); window.open(entry.url!, '_blank') }}
           >
             <ExternalLinkIcon className="size-3.5" />
@@ -149,7 +149,7 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
           <DropdownMenu items={moreItems} onOpenChange={onMenuOpenChange}>
             <button
               onClick={(e) => e.stopPropagation()}
-              title={t('entry_actions.more', { defaultValue: '更多操作' })}
+              title={t('entry_actions.more')}
               className="flex size-6 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover hover:text-text"
             >
               <span className="icon-[mingcute--more-1-fill] size-3.5" />

@@ -89,7 +89,7 @@ export function SelectionBar({ entries, selectedIds, onSelectAll, onClear, onExi
       <button
         type="button"
         onClick={onExit}
-        title={t('entry_list_header.selection.exit', { defaultValue: '結束選取（Esc）' })}
+        title={t('entry_list_header.selection.exit')}
         className="ml-0.5 flex size-8 items-center justify-center rounded-full text-text-secondary hover:bg-item-hover hover:text-text"
       >
         <span className="icon-[mingcute--close-line] size-4" />

@@ -59,7 +59,7 @@ export function useReaderActions(ctl: ReaderControls) {
         }
       }
       case 'readability': {
-        const label = t('entry_content.readability', { defaultValue: '全文模式' })
+        const label = t('entry_content.readability')
         return {
           id,
           tooltip: label,

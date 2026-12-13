@@ -133,9 +133,9 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   // 內文實際顯示的字數：去掉 HTML 標籤與空白，只算看得到的文字。用翻譯前的內容算，譯文不重複計
   const textLength = useMemo(() => {
     if (!baseContent) return 0
-    const div = document.createElement('div')
-    div.innerHTML = baseContent
-    return (div.textContent ?? '').replace(/\s+/g, '').length
+    // 用 DOMParser 不用 div.innerHTML：後者會真的去載入內文每一張圖（還沒經過代理、追蹤像素也會觸發）
+    const doc = new DOMParser().parseFromString(baseContent, 'text/html')
+    return (doc.body.textContent ?? '').replace(/\s+/g, '').length
   }, [baseContent])
   // 預估閱讀時間（中文每分鐘 500 字），<200 字不顯示
   const readingMinutes = textLength < 200 ? 0 : Math.max(1, Math.round(textLength / 500))

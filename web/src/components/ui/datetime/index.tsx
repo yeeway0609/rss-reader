@@ -24,11 +24,11 @@ export function formatRelativeTime(ts: number): string {
   if (h < 24) return i18next.t('lite.ui.time.hours_ago', { ns: 'common', count: h })
   const d = Math.floor(h / 24)
   if (d < 30) return i18next.t('lite.ui.time.days_ago', { ns: 'common', count: d })
-  return new Date(ts).toLocaleDateString('zh-TW', { year: 'numeric', month: 'short', day: 'numeric' })
+  return new Date(ts).toLocaleDateString(i18next.language, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 export function formatAbsoluteTime(ts: number): string {
-  return new Date(ts).toLocaleString('zh-TW', {
+  return new Date(ts).toLocaleString(i18next.language, {
     year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
   })
 }

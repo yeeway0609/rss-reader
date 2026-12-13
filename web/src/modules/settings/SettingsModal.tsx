@@ -23,6 +23,7 @@ import { toast } from 'sonner'
 import { api } from '@/api'
 import { SettingFeedsTab } from './tabs/feeds'
 import { useMobile } from '@/hooks/useMobile'
+import { invalidateFeedData } from '@/lib/entry-state'
 
 /* label 為 settings ns 的 titles.* key（一般 / 外觀） */
 const TABS = [
@@ -212,10 +213,9 @@ function GeneralTab() {
       <SettingRow label={t('lite.general.read_later_in_timeline.label')} description={t('lite.general.read_later_in_timeline.description')}>
         <Switch
           checked={settings.readLaterInTimeline}
-          onChange={(v) => {
-            set('readLaterInTimeline', v)
-            // 過濾在後端做，已快取的列表要重抓
-            queryClient.invalidateQueries({ queryKey: ['entries'] })
+          onChange={async (v) => {
+            // 過濾在後端做：等設定存好再重抓列表，不然重抓可能比 PUT 先到、拿舊設定過濾
+            if (await set('readLaterInTimeline', v)) queryClient.invalidateQueries({ queryKey: ['entries'] })
           }}
         />
       </SettingRow>
@@ -374,7 +374,7 @@ function DataTab() {
   const cleanup = useMutation({
     mutationFn: () => api.dataCleanup(Number(cleanupDays)),
     onSuccess: (r) => {
-      queryClient.invalidateQueries()
+      invalidateFeedData(queryClient)
       toast.success(t('lite.data.cleanup.done', { count: r.deleted }))
     },
   })

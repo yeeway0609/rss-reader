@@ -179,7 +179,7 @@ function MobileSidebar({ onClose, onOpenSettings, children }: {
             className="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium active:bg-item-hover"
           >
             <SettingsIcon className="size-5 text-text-secondary" />
-            {t('words.settings', { ns: 'common', defaultValue: '設定' })}
+            {t('words.settings', { ns: 'common' })}
           </button>
         </div>
       </motion.aside>
