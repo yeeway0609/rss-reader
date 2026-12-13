@@ -1,8 +1,8 @@
 // 手機版閱讀頁的零件（對應 Folo App 的 EntryNavigationHeader / EntryContentHeaderRightActions）。
 // 跟桌面 header 差很多（固定按鈕、捲動時收起、沒有自訂工具列與快捷鍵），另外寫；動作定義共用 reader-actions
+import { useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSettings } from '@/atoms/settings'
-import type { EntrySummary } from '@/api'
 import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
 import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
@@ -77,30 +77,115 @@ export function MobileEntryHeader({ controls, hidden }: { controls: ReaderContro
   )
 }
 
-/* 左下角浮動的上一篇／下一篇按鈕，不隨內文捲動。
- * 文章清單取自鍵盤導航用的 nav.entries（列表在閱讀頁底下仍掛著） */
-export function MobileEntryNavigator({ entryId }: { entryId: number }) {
-  const { t } = useTranslation()
-  const idx = nav.entries.findIndex((e) => e.id === entryId)
-  if (idx < 0) return null
-  const prev = idx > 0 ? nav.entries[idx - 1] : undefined
-  const next = nav.entries[idx + 1]
-  if (!prev && !next) return null
-  const button = (entry: EntrySummary | undefined, dir: 'prev' | 'next') => (
-    <button
-      type="button"
-      disabled={!entry}
-      onClick={() => entry && nav.selectEntry(entry.id)}
-      aria-label={t(dir === 'prev' ? 'lite.mobile.prev_entry' : 'lite.mobile.next_entry')}
-      className="center size-11 rounded-full text-text-secondary active:bg-item-hover disabled:opacity-30"
-    >
-      <span className={cn(dir === 'prev' ? 'icon-[mingcute--left-line]' : 'icon-[mingcute--right-line]', 'size-5')} />
-    </button>
-  )
-  return (
-    <div className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-10 flex rounded-full border border-border bg-background/90 shadow-lg backdrop-blur">
-      {button(prev, 'prev')}
-      {button(next, 'next')}
-    </div>
-  )
+/** 離螢幕左右邊緣這麼近開始的觸控不接手，留給系統手勢（iOS 邊緣滑動返回／前進） */
+const EDGE_GUARD = 24
+/** 移動超過這個距離才判斷是橫滑還是捲動 */
+const LOCK_DISTANCE = 10
+/** 放開時橫移超過這個距離就換篇；距離不夠但甩得夠快也算 */
+const TRIGGER_DISTANCE = 72
+const FLICK_SPEED = 0.5 // px/ms
+const OUT_MS = 180
+
+/** 觸控點底下有可以橫向捲動的元素（程式碼塊、寬表格）時，橫滑讓給它 */
+function inHorizontalScroller(target: EventTarget | null, root: HTMLElement) {
+  for (let el = target instanceof Element ? target : null; el && el !== root; el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth + 1) {
+      const ox = getComputedStyle(el).overflowX
+      if (ox === 'auto' || ox === 'scroll') return true
+    }
+  }
+  return false
+}
+
+function neighbors() {
+  const idx = nav.entries.findIndex((e) => e.id === nav.selectedId)
+  if (idx < 0) return { prev: undefined, next: undefined }
+  return { prev: idx > 0 ? nav.entries[idx - 1] : undefined, next: nav.entries[idx + 1] }
+}
+
+/* 手機閱讀頁左右滑動換篇：往左滑下一篇、往右滑上一篇，內文跟著手指移動。
+ * 文章清單取自鍵盤導航用的 nav.entries（列表在閱讀頁底下仍掛著）。
+ * 只在判定為橫滑後才 preventDefault，直向捲動、程式碼塊橫捲、選字都不受影響 */
+export function useEntrySwipe(el: HTMLElement | null, entryId: number, enabled: boolean) {
+  useEffect(() => {
+    if (!el || !enabled) return
+    let start: { x: number; y: number; t: number } | null = null
+    let axis: 'x' | 'y' | null = null
+    let dx = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const setX = (x: number, animate: boolean, opacity = 1) => {
+      el.style.transition = animate ? `transform ${OUT_MS}ms ease-out, opacity ${OUT_MS}ms ease-out` : ''
+      el.style.transform = x ? `translateX(${x}px)` : ''
+      el.style.opacity = opacity === 1 ? '' : String(opacity)
+    }
+
+    const onStart = (e: TouchEvent) => {
+      start = null
+      if (e.touches.length !== 1 || nav.overlayOpen || timer) return
+      const t = e.touches[0]
+      if (t.clientX < EDGE_GUARD || t.clientX > window.innerWidth - EDGE_GUARD) return
+      if (inHorizontalScroller(e.target, el)) return
+      start = { x: t.clientX, y: t.clientY, t: e.timeStamp }
+      axis = null
+      dx = 0
+    }
+    const onMove = (e: TouchEvent) => {
+      if (!start) return
+      const t = e.touches[0]
+      const mx = t.clientX - start.x
+      const my = t.clientY - start.y
+      if (!axis) {
+        if (Math.hypot(mx, my) < LOCK_DISTANCE) return
+        axis = Math.abs(mx) > Math.abs(my) * 1.5 ? 'x' : 'y'
+        // 正在選字（拖選取範圍的把手）也不接手
+        if (axis === 'y' || window.getSelection()?.toString()) { start = null; return }
+      }
+      e.preventDefault()
+      dx = mx
+      const { prev, next } = neighbors()
+      // 那個方向沒有文章：只給一點阻尼回饋
+      setX((mx > 0 ? prev : next) ? mx : mx * 0.2, false)
+    }
+    const onEnd = (e: TouchEvent) => {
+      if (!start || axis !== 'x') { start = null; return }
+      const speed = Math.abs(dx) / Math.max(1, e.timeStamp - start.t)
+      start = null
+      const { prev, next } = neighbors()
+      const target = dx > 0 ? prev : next
+      if (target && (Math.abs(dx) > TRIGGER_DISTANCE || (Math.abs(dx) > 30 && speed > FLICK_SPEED))) {
+        setX(Math.sign(dx) * el.clientWidth * 0.5, true, 0)
+        timer = setTimeout(() => {
+          timer = undefined
+          nav.selectEntry(target.id)
+        }, OUT_MS)
+      } else {
+        setX(0, true)
+      }
+    }
+    const onCancel = () => {
+      if (start && axis === 'x') setX(0, true)
+      start = null
+    }
+
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchmove', onMove, { passive: false })
+    el.addEventListener('touchend', onEnd)
+    el.addEventListener('touchcancel', onCancel)
+    return () => {
+      clearTimeout(timer)
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+      el.removeEventListener('touchend', onEnd)
+      el.removeEventListener('touchcancel', onCancel)
+      setX(0, false)
+    }
+  }, [el, enabled])
+
+  // 換到新文章時把滑出去的內文歸位（新內文有自己的進場動畫）
+  useLayoutEffect(() => {
+    if (!el) return
+    el.style.transition = ''
+    el.style.transform = ''
+    el.style.opacity = ''
+  }, [el, entryId])
 }

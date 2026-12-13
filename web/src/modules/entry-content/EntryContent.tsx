@@ -25,7 +25,7 @@ import { ContainerToc, EdgeToc, useTocLayout } from './ContainerToc'
 import { applyTranslations, translationQueryOptions, type TranslationSource } from '@/lib/translation'
 import { useMobile } from '@/hooks/useMobile'
 import { EntryHeader } from './entry-header'
-import { MobileEntryHeader, MobileEntryNavigator } from './mobile-reader'
+import { MobileEntryHeader, useEntrySwipe } from './mobile-reader'
 import type { ReaderControls } from './reader-actions'
 
 /** 顯示文字少於這個字數就當成摘要，在內文底部提示可以取得完整內容 */
@@ -47,6 +47,8 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     scrollElRef.current = el
     setScrollEl(el)
   }, [])
+  // 手機：左右滑動換篇（取代原本左下角的上一篇／下一篇按鈕）
+  useEntrySwipe(scrollEl, entryId, isMobile)
   const [readabilityOn, setReadabilityOn] = useState(false)
 
   const entryQuery = useQuery({
@@ -411,8 +413,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
         )}
         </div>
       </ScrollArea>
-
-      {isMobile && <MobileEntryNavigator entryId={entryId} />}
 
       {/* 放不下目錄時改成滑鼠移到右緣浮出 */}
       {!isMobile && tocLayout === 'edge' && <EdgeToc contentEl={contentEl} scrollEl={scrollEl} />}
