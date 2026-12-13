@@ -2,7 +2,7 @@
 
 自架的簡易版 RSS 閱讀器，介面仿 [Folo](https://github.com/RSSNext/Folo) 的三欄式設計
 
-技術棧比照 Folo：**Fastify** 後端 + **React 19 / Vite / Tailwind CSS 4 / TanStack Query** 前端。資料庫用 Node 內建的 `node:sqlite`，零原生依賴。
+後端用 **Hono**（跑在 `@hono/node-server` 上），前端比照 Folo 用 **React 19 / Vite / Tailwind CSS 4 / TanStack Query**。資料庫用 Node 內建的 `node:sqlite`，零原生依賴。
 
 ## 快速啟動
 

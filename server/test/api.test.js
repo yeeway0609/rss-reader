@@ -1,14 +1,23 @@
-// HTTP 層：路由、參數轉換、狀態碼、敏感資料遮蔽。用 app.inject()，不開真的 port
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+// HTTP 層：路由、參數轉換、狀態碼、敏感資料遮蔽。用 app.request()，不開真的 port
+import { beforeEach, describe, expect, it } from 'vitest'
 import { app } from '../src/app.js'
-import { getEntry, getSettings, listFeeds, readLaterFeedId, setEntryState } from '../src/db.js'
+import { getEntry, getSettings, listFeeds, readLaterFeedId, saveSettings, setEntryState } from '../src/db.js'
 import { addEntry, addFeed, resetDb } from './helpers/db.js'
+import { startServer } from './helpers/http.js'
 
 beforeEach(resetDb)
-afterAll(() => app.close())
 
-const get = (url) => app.inject({ method: 'GET', url })
-const send = (method, url, payload) => app.inject({ method, url, payload })
+/** 打 API 並把回應讀完：statusCode、headers、body（文字）、json()、raw（Buffer） */
+async function call(url, init) {
+  const res = await app.request(url, init)
+  const raw = Buffer.from(await res.arrayBuffer())
+  const body = raw.toString('utf8')
+  return { statusCode: res.status, headers: res.headers, body, raw, json: () => JSON.parse(body) }
+}
+const get = (url) => call(url)
+const send = (method, url, payload) => call(url, payload === undefined
+  ? { method }
+  : { method, body: JSON.stringify(payload), headers: { 'content-type': 'application/json' } })
 
 describe('文章', () => {
   it('GET /api/entries 把 query string 轉成查詢條件', async () => {
@@ -105,13 +114,13 @@ describe('訂閱源', () => {
 describe('OPML', () => {
   const xml = '<?xml version="1.0"?><opml version="2.0"><body><outline text="Articles"><outline text="A" xmlUrl="https://127.0.0.1:1/a.xml"/></outline></body></opml>'
   const importXml = (payload, contentType = 'text/xml') =>
-    app.inject({ method: 'POST', url: '/api/import-opml', payload, headers: { 'content-type': contentType } })
+    call('/api/import-opml', { method: 'POST', body: payload, headers: { 'content-type': contentType } })
 
   it('匯入後匯出看得到', async () => {
     const res = await importXml(xml)
     expect(res.json()).toEqual({ ok: true, added: 1, existing: 0, count: 1 })
     const exported = await get('/api/export-opml')
-    expect(exported.headers['content-type']).toMatch(/text\/x-opml/)
+    expect(exported.headers.get('content-type')).toMatch(/text\/x-opml/)
     expect(exported.body).toContain('xmlUrl="https://127.0.0.1:1/a.xml"')
   })
 
@@ -180,7 +189,7 @@ describe('資料管理', () => {
     expect((await get('/api/data/stats')).json()).toMatchObject({ entries: 1, unread: 1 })
     const backup = await get('/api/data/backup')
     expect(backup.statusCode).toBe(200)
-    expect(backup.rawPayload.subarray(0, 15).toString()).toBe('SQLite format 3')
+    expect(backup.raw.subarray(0, 15).toString()).toBe('SQLite format 3')
   })
 
   it('物件儲存沒設定時，測試連線回 400', async () => {
@@ -193,5 +202,61 @@ describe('圖片代理', () => {
     for (const url of ['http://127.0.0.1/a.jpg', 'https://evil.example/a.jpg', 'https://fbcdn.net.evil.example/a.jpg']) {
       expect((await get(`/api/img?url=${encodeURIComponent(url)}`)).statusCode).toBe(400)
     }
+  })
+})
+
+describe('HTTP 細節', () => {
+  it('不存在的 API 回 404 JSON', async () => {
+    const res = await get('/api/nope')
+    expect(res.statusCode).toBe(404)
+    expect(res.json()).toEqual({ error: 'not found' })
+  })
+
+  it('壞掉的 JSON 當成空 body，由各路由回 400，不會變成 500', async () => {
+    const res = await call('/api/feeds', { method: 'POST', body: '{oops', headers: { 'content-type': 'application/json' } })
+    expect(res.statusCode).toBe(400)
+  })
+
+  it('一般 API 的 body 上限 1MB；稍後閱讀可以帶整頁 HTML（20MB）', async () => {
+    const big = 'x'.repeat(2 * 1024 * 1024)
+    const tooBig = await send('PUT', '/api/settings', { big })
+    expect(tooBig.statusCode).toBe(413)
+    expect(getSettings()).toEqual({})
+
+    const page = `<html><body><article>${'<p>long article paragraph text. </p>'.repeat(60_000)}</article></body></html>`
+    expect(page.length).toBeGreaterThan(2 * 1024 * 1024)
+    const saved = await send('POST', '/api/read-later', { url: 'https://big.example/post', html: page })
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json()).toMatchObject({ ok: true, created: true })
+  })
+
+  it('翻譯回 NDJSON 串流：skeleton → seg → done', async () => {
+    const llm = await startServer((req, res, { body }) => {
+      const { segments } = JSON.parse(JSON.parse(body).messages[1].content)
+      const content = JSON.stringify({ translations: segments.map((s) => `譯:${s}`) })
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content } }] }))
+    })
+    try {
+      saveSettings({ translation: { baseUrl: llm.url, model: 'm' } })
+      const id = addEntry(addFeed(), { content: '<p>Hello</p>' })
+      const res = await send('POST', `/api/entries/${id}/translate`, {})
+      expect(res.statusCode).toBe(200)
+      expect(res.headers.get('content-type')).toMatch(/application\/x-ndjson/)
+      const events = res.body.trim().split('\n').map((line) => JSON.parse(line))
+      expect(events).toEqual([
+        { type: 'skeleton', html: '<p data-fl-seg="0">Hello</p>', total: 1 },
+        { type: 'seg', i: 0, html: '譯:Hello' },
+        { type: 'done', translated: 1 },
+      ])
+    } finally {
+      await llm.close()
+    }
+  })
+
+  it('翻譯在開始串流前的錯誤回一般的錯誤狀態碼', async () => {
+    const id = addEntry(addFeed())
+    const res = await send('POST', `/api/entries/${id}/translate`, {})
+    expect(res.statusCode).toBe(400)
+    expect(res.json().error).toMatch(/翻譯服務/)
   })
 })

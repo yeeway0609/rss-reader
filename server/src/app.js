@@ -1,7 +1,11 @@
-import Fastify from 'fastify'
-import fastifyStatic from '@fastify/static'
-import { existsSync } from 'node:fs'
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { stream } from 'hono/streaming'
+import { serveStatic } from '@hono/node-server/serve-static'
+import { createReadStream, existsSync, readFileSync, unlink } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import {
   listFeeds, queryEntries, getEntry, setEntryState, markAllRead,
@@ -17,22 +21,45 @@ import { importOpml, buildOpml, OpmlError } from './opml.js'
 import { runBackup, s3Config } from './backup.js'
 import { testConnection, listObjects } from './s3.js'
 import { IMG_PROXY_ALLOW, readCachedImage, fetchAndCacheImage, pruneImageCache } from './img-cache.js'
-import { tmpdir } from 'node:os'
-import { createReadStream, unlink } from 'node:fs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-// 只註冊路由、不 listen：測試直接用 app.inject() 打，不用真的開 port。
-// 啟動、排程在 index.js
-export const app = Fastify({ logger: { level: process.env.LOG_LEVEL || 'warn' } })
 
-app.get('/api/feeds', () => listFeeds())
+// 只註冊路由、不 listen：測試直接用 app.request() 打，不用真的開 port。
+// 啟動、排程在 index.js
+export const app = new Hono()
+
+const MB = 1024 * 1024
+const tooLarge = (c) => c.json({ error: '內容太大' }, 413)
+// 一般 API 的 body 上限；稍後閱讀可以帶整頁 HTML，另外放寬
+const defaultLimit = bodyLimit({ maxSize: 1 * MB, onError: tooLarge })
+const READ_LATER_PATHS = new Set(['/api/read-later', '/api/service/read-later'])
+app.use('/api/*', (c, next) => (READ_LATER_PATHS.has(c.req.path) ? next() : defaultLimit(c, next)))
+
+/** JSON body；沒有 body 或格式錯誤時當成空物件（各路由自己檢查必填欄位） */
+const jsonBody = async (c) => {
+  try {
+    const body = await c.req.json()
+    return body && typeof body === 'object' ? body : {}
+  } catch {
+    return {}
+  }
+}
+const errorText = (err) => String(err?.message ?? err).slice(0, 200)
+const notFound = (c) => c.json({ error: 'not found' }, 404)
+
+app.onError((err, c) => {
+  console.error(err)
+  return c.json({ error: errorText(err) }, 500)
+})
+
+app.get('/api/feeds', (c) => c.json(listFeeds()))
 
 /** 時間軸要不要排除稍後閱讀（收藏視圖照樣顯示收藏的稍後閱讀文章） */
 const hideReadLaterInTimeline = (starred) => !starred && getSettings().readLaterInTimeline === false
 
-app.get('/api/entries', (req) => {
-  const q = req.query
-  return queryEntries({
+app.get('/api/entries', (c) => {
+  const q = c.req.query()
+  return c.json(queryEntries({
     group: q.group,
     folder: q.folder,
     feedId: q.feedId ? Number(q.feedId) : undefined,
@@ -47,23 +74,23 @@ app.get('/api/entries', (req) => {
     limit: Math.min(Number(q.limit) || 60, 200),
     withContent: q.withContent === '1',
     excludeReadLater: hideReadLaterInTimeline(q.starred === '1'),
-  })
+  }))
 })
 
 /* Cmd+K 搜尋：一次回文章與訂閱源兩組結果 */
-app.get('/api/search', (req) => {
-  const keyword = String(req.query.q ?? '').trim()
-  if (!keyword) return { entries: [], feeds: [] }
-  const limit = Math.min(Number(req.query.limit) || 50, 200)
-  return { entries: searchEntries(keyword, limit), feeds: searchFeeds(keyword, limit) }
+app.get('/api/search', (c) => {
+  const keyword = String(c.req.query('q') ?? '').trim()
+  if (!keyword) return c.json({ entries: [], feeds: [] })
+  const limit = Math.min(Number(c.req.query('limit')) || 50, 200)
+  return c.json({ entries: searchEntries(keyword, limit), feeds: searchFeeds(keyword, limit) })
 })
 
-app.get('/api/entries/:id', (req, reply) => {
-  const entry = getEntry(Number(req.params.id))
-  if (!entry) return reply.code(404).send({ error: 'not found' })
+app.get('/api/entries/:id', (c) => {
+  const entry = getEntry(Number(c.req.param('id')))
+  if (!entry) return notFound(c)
   // 稍後閱讀的文章語言各不相同，自動翻譯看的是這篇的語言，不是 feed 的開關
   if (entry.feedKind === 'read_later') entry.feedAutoTranslate = shouldAutoTranslate(entry.lang) ? 1 : 0
-  return entry
+  return c.json(entry)
 })
 
 /* ---- 稍後閱讀 ----
@@ -71,101 +98,101 @@ app.get('/api/entries/:id', (req, reply) => {
  * /api/service/read-later 是同一支 API，給 iOS 捷徑和 Chrome 擴充功能用 Access service token 呼叫；分開路徑的話，
  * 想縮小 token 範圍時可以另外開一個只涵蓋 /api/service 的 Access 應用程式。
  * 瀏覽器（桌面加入網址、移除、擴充功能）走 /api/read-later，用登入的 cookie */
-const saveReadLaterHandler = (req, reply) => {
-  const { url, html } = req.body ?? {}
+const saveReadLaterHandler = async (c) => {
+  const { url, html } = await jsonBody(c)
   try {
     const result = saveReadLater({ url, html: typeof html === 'string' && html ? html : undefined })
     // message 給 iOS 捷徑直接拿去當通知文字（捷徑判斷布林值很麻煩）
-    return { ok: true, ...result, message: result.created ? '已加入稍後閱讀' : '已經存過了，移回最上面' }
+    return c.json({ ok: true, ...result, message: result.created ? '已加入稍後閱讀' : '已經存過了，移回最上面' })
   } catch (err) {
-    if (err instanceof ReadLaterError) return reply.code(err.status).send({ error: err.message })
+    if (err instanceof ReadLaterError) return c.json({ error: err.message }, err.status)
     throw err
   }
 }
-app.post('/api/read-later', { bodyLimit: 20 * 1024 * 1024 }, saveReadLaterHandler)
-app.post('/api/service/read-later', { bodyLimit: 20 * 1024 * 1024 }, saveReadLaterHandler)
+const readLaterLimit = bodyLimit({ maxSize: 20 * MB, onError: tooLarge })
+app.post('/api/read-later', readLaterLimit, saveReadLaterHandler)
+app.post('/api/service/read-later', readLaterLimit, saveReadLaterHandler)
 
 /** 從稍後閱讀移除（只能刪稍後閱讀的文章，RSS 的文章刪了下次抓取又會回來） */
-app.delete('/api/read-later/:id', (req, reply) => {
-  const result = deleteReadLaterEntry(Number(req.params.id))
-  if (!result.changes) return reply.code(404).send({ error: 'not found' })
-  return { ok: true }
+app.delete('/api/read-later/:id', (c) => {
+  const result = deleteReadLaterEntry(Number(c.req.param('id')))
+  if (!result.changes) return notFound(c)
+  return c.json({ ok: true })
 })
 
-app.post('/api/entries/:id/state', (req) => {
-  setEntryState(Number(req.params.id), req.body ?? {})
-  return { ok: true }
+app.post('/api/entries/:id/state', async (c) => {
+  setEntryState(Number(c.req.param('id')), await jsonBody(c))
+  return c.json({ ok: true })
 })
 
-app.post('/api/mark-all-read', (req) => {
-  const { group, folder, feedId, feedIds, starred } = req.body ?? {}
+app.post('/api/mark-all-read', async (c) => {
+  const { group, folder, feedId, feedIds, starred } = await jsonBody(c)
   const result = markAllRead({ group, folder, feedId, feedIds, starred: !!starred, excludeReadLater: hideReadLaterInTimeline(!!starred) })
-  return { ok: true, changed: result.changes }
+  return c.json({ ok: true, changed: result.changes })
 })
 
 /* ---- 圖片代理 ----
  * IG/FB CDN（Threads 頭貼與貼圖）回應帶 Cross-Origin-Resource-Policy: same-origin，
  * 瀏覽器拒絕跨站嵌入，必須由後端轉一手變成同源。先讀快取（網址過期後只剩快取可用） */
-app.get('/api/img', async (req, reply) => {
-  const url = String(req.query.url ?? '')
-  if (!IMG_PROXY_ALLOW.test(url)) return reply.code(400).send({ error: '不支援的圖片來源' })
+app.get('/api/img', async (c) => {
+  const url = String(c.req.query('url') ?? '')
+  if (!IMG_PROXY_ALLOW.test(url)) return c.json({ error: '不支援的圖片來源' }, 400)
   try {
     const img = readCachedImage(url) ?? await fetchAndCacheImage(url)
-    if (!img.buf) return reply.code(img.status).send()
-    reply.header('Content-Type', img.type)
-    reply.header('Cache-Control', 'public, max-age=21600')
-    return reply.send(img.buf)
+    if (!img.buf) return c.body(null, img.status)
+    return c.body(img.buf, 200, { 'Content-Type': img.type, 'Cache-Control': 'public, max-age=21600' })
   } catch (err) {
-    return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
+    return c.json({ error: errorText(err) }, 502)
   }
 })
 
 /* ---- 資料管理 ---- */
-app.get('/api/data/stats', () => getDataStats())
+app.get('/api/data/stats', (c) => c.json(getDataStats()))
 
-app.post('/api/data/cleanup', (req, reply) => {
-  const days = Number(req.body?.days)
-  if (!Number.isInteger(days) || days < 1) return reply.code(400).send({ error: 'days 需為正整數' })
+app.post('/api/data/cleanup', async (c) => {
+  const days = Number((await jsonBody(c)).days)
+  if (!Number.isInteger(days) || days < 1) return c.json({ error: 'days 需為正整數' }, 400)
   const deleted = cleanupOldEntries(days)
   pruneImageCache()
-  return { ok: true, deleted }
+  return c.json({ ok: true, deleted })
 })
 
-app.post('/api/data/clear-readability', () => ({ ok: true, cleared: clearReadabilityCache() }))
+app.post('/api/data/clear-readability', (c) => c.json({ ok: true, cleared: clearReadabilityCache() }))
 
-app.get('/api/data/backup', (_req, reply) => {
+app.get('/api/data/backup', (c) => {
   const dest = join(tmpdir(), `folo-lite-backup-${Date.now()}.db`)
   backupDatabase(dest)
-  reply.header('Content-Type', 'application/octet-stream')
-  reply.header('Content-Disposition', `attachment; filename="folo-lite-${new Date().toISOString().slice(0, 10)}.db"`)
-  const stream = createReadStream(dest)
-  stream.on('close', () => unlink(dest, () => {}))
-  return reply.send(stream)
+  // 串流送出、送完（或中斷）就刪掉暫存檔：資料庫可能上百 MB，不整個讀進記憶體
+  const file = createReadStream(dest)
+  file.on('close', () => unlink(dest, () => {}))
+  return c.body(Readable.toWeb(file), 200, {
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': `attachment; filename="folo-lite-${new Date().toISOString().slice(0, 10)}.db"`,
+  })
 })
 
 /* ---- OPML 匯出 ---- */
-app.get('/api/export-opml', (_req, reply) => {
-  reply.header('Content-Type', 'text/x-opml; charset=utf-8')
-  reply.header('Content-Disposition', 'attachment; filename="folo-lite.opml"')
-  return buildOpml()
-})
+app.get('/api/export-opml', (c) => c.body(buildOpml(), 200, {
+  'Content-Type': 'text/x-opml; charset=utf-8',
+  'Content-Disposition': 'attachment; filename="folo-lite.opml"',
+}))
 
-app.post('/api/refresh', (req, reply) => {
-  const { feedId } = req.body ?? {}
+app.post('/api/refresh', async (c) => {
+  const { feedId } = await jsonBody(c)
   if (feedId) {
     // 單一 feed 直接抓，不走全域 refresh（否則背景排程執行中會被 running 旗標默默丟棄）
     const feed = getFeed(Number(feedId))
-    if (!feed) return reply.code(404).send({ error: 'not found' })
-    if (feed.kind !== 'rss') return { ok: true }
-    fetchFeed(feed).catch((err) => app.log.error(err))
-    return { ok: true }
+    if (!feed) return notFound(c)
+    if (feed.kind !== 'rss') return c.json({ ok: true })
+    fetchFeed(feed).catch((err) => console.error(err))
+    return c.json({ ok: true })
   }
   // 背景執行，前端輪詢 /api/refresh/status 看進度
-  refreshFeeds({}).catch((err) => app.log.error(err))
-  return { ok: true }
+  refreshFeeds({}).catch((err) => console.error(err))
+  return c.json({ ok: true })
 })
 
-app.get('/api/refresh/status', () => refreshStatus)
+app.get('/api/refresh/status', (c) => c.json(refreshStatus))
 
 /* ---- 設定（單列 JSON） ---- */
 // S3 secret 與翻譯 API key 不回傳給前端，只告訴它「有沒有設過」。前端顯示成佔位符，
@@ -183,10 +210,10 @@ const maskSettings = (s) => {
   return out
 }
 
-app.get('/api/settings', () => maskSettings(getSettings()))
+app.get('/api/settings', (c) => c.json(maskSettings(getSettings())))
 
-app.put('/api/settings', (req) => {
-  const next = req.body ?? {}
+app.put('/api/settings', async (c) => {
+  const next = await jsonBody(c)
   if (next.s3) {
     const { hasSecret, ...s3 } = next.s3
     // 空字串＝沒填新的，沿用舊金鑰（每次存設定都要求重打一次不合理）；
@@ -203,169 +230,174 @@ app.put('/api/settings', (req) => {
     next.translation = translation
   }
   saveSettings(next)
-  return { ok: true }
+  return c.json({ ok: true })
 })
 
 /* ---- 備份（物件儲存） ---- */
-app.post('/api/backup/test', async (_req, reply) => {
+app.post('/api/backup/test', async (c) => {
   const cfg = s3Config()
-  if (!cfg) return reply.code(400).send({ error: '物件儲存設定不完整' })
+  if (!cfg) return c.json({ error: '物件儲存設定不完整' }, 400)
   try {
-    return await testConnection(cfg)
+    return c.json(await testConnection(cfg))
   } catch (err) {
-    return reply.code(400).send({ error: err.message })
+    return c.json({ error: err.message }, 400)
   }
 })
 
-app.post('/api/backup/run', async (_req, reply) => {
+app.post('/api/backup/run', async (c) => {
   try {
     const { file, bytes, opml, target } = await runBackup()
-    return { ok: true, file, bytes, opml, target }
+    return c.json({ ok: true, file, bytes, opml, target })
   } catch (err) {
-    return reply.code(500).send({ error: err.message })
+    return c.json({ error: err.message }, 500)
   }
 })
 
-app.get('/api/backup/list', async (_req, reply) => {
+app.get('/api/backup/list', async (c) => {
   const cfg = s3Config()
-  if (!cfg) return reply.code(400).send({ error: '物件儲存設定不完整' })
+  if (!cfg) return c.json({ error: '物件儲存設定不完整' }, 400)
   try {
     const objects = await listObjects(cfg, 'folo-')
-    return objects
+    return c.json(objects
       .filter((o) => o.key.endsWith('.db'))
       .sort((a, b) => b.key.localeCompare(a.key))
-      .map((o) => ({ key: o.key, size: o.size, lastModified: o.lastModified }))
+      .map((o) => ({ key: o.key, size: o.size, lastModified: o.lastModified })))
   } catch (err) {
-    return reply.code(400).send({ error: err.message })
+    return c.json({ error: err.message }, 400)
   }
 })
 
 /* ---- 批次標已讀（滾動即標已讀用） ---- */
-app.post('/api/entries/read-batch', (req) => {
-  const ids = (req.body?.ids ?? []).map(Number).filter(Number.isFinite)
-  const result = markReadBatch(ids)
-  return { ok: true, changed: result.changes }
+app.post('/api/entries/read-batch', async (c) => {
+  const { ids } = await jsonBody(c)
+  const result = markReadBatch((Array.isArray(ids) ? ids : []).map(Number).filter(Number.isFinite))
+  return c.json({ ok: true, changed: result.changes })
 })
 
 /* ---- Readability 全文 ---- */
-app.get('/api/entries/:id/readability', async (req, reply) => {
+app.get('/api/entries/:id/readability', async (c) => {
   try {
-    const result = await fetchReadability(Number(req.params.id))
-    if (result.error) return reply.code(result.status ?? 500).send({ error: result.error })
-    return result
+    const result = await fetchReadability(Number(c.req.param('id')))
+    if (result.error) return c.json({ error: result.error }, result.status ?? 500)
+    return c.json(result)
   } catch (err) {
-    return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
+    return c.json({ error: errorText(err) }, 502)
   }
 })
 
 /* ---- 翻譯（結果不存 DB，前端自己快取） ---- */
-app.post('/api/entries/:id/translate', async (req, reply) => {
-  const source = req.body?.source === 'readability' ? 'readability' : 'content'
+app.post('/api/entries/:id/translate', async (c) => {
+  const source = (await jsonBody(c)).source === 'readability' ? 'readability' : 'content'
   let run
   try {
-    run = prepareEntryTranslation(Number(req.params.id), source)
+    run = prepareEntryTranslation(Number(c.req.param('id')), source)
   } catch (err) {
-    if (err instanceof TranslateError) return reply.code(err.status).send({ error: err.message })
-    return reply.code(500).send({ error: `翻譯失敗：${String(err.message ?? err).slice(0, 200)}` })
+    if (err instanceof TranslateError) return c.json({ error: err.message }, err.status)
+    return c.json({ error: `翻譯失敗：${errorText(err)}` }, 500)
   }
   // 串流回 NDJSON：每翻好一段就送一行，前端邊收邊插（格式見 prepareEntryTranslation）
-  reply.hijack()
-  const res = reply.raw
-  res.writeHead(200, {
-    'Content-Type': 'application/x-ndjson; charset=utf-8',
-    'Cache-Control': 'no-cache',
-    'X-Accel-Buffering': 'no',
+  c.header('Content-Type', 'application/x-ndjson; charset=utf-8')
+  c.header('Cache-Control', 'no-cache')
+  c.header('X-Accel-Buffering', 'no')
+  return stream(c, async (out) => {
+    // 前端斷線（關掉分頁、重新整理）就中斷還在跑的翻譯，不再消耗額度
+    const controller = new AbortController()
+    out.onAbort(() => controller.abort())
+    c.req.raw.signal?.addEventListener('abort', () => controller.abort(), { once: true })
+    const send = (event) => { if (!out.aborted) out.write(`${JSON.stringify(event)}\n`) }
+    try {
+      await run(send, controller.signal)
+    } catch (err) {
+      send({ type: 'error', message: errorText(err) })
+    }
   })
-  // 前端斷線（關掉分頁、重新整理）就中斷還在跑的翻譯，不再消耗額度
-  const controller = new AbortController()
-  res.on('close', () => { if (!res.writableFinished) controller.abort() })
-  try {
-    await run((event) => { if (!res.destroyed) res.write(`${JSON.stringify(event)}\n`) }, controller.signal)
-  } catch (err) {
-    if (!res.destroyed) res.write(`${JSON.stringify({ type: 'error', message: String(err.message ?? err).slice(0, 200) })}\n`)
-  }
-  res.end()
 })
 
-app.post('/api/translate/test', async (_req, reply) => {
+app.post('/api/translate/test', async (c) => {
   try {
-    return await testTranslation()
+    return c.json(await testTranslation())
   } catch (err) {
-    if (err instanceof TranslateError) return reply.code(err.status).send({ error: err.message })
-    return reply.code(500).send({ error: String(err.message ?? err).slice(0, 200) })
+    if (err instanceof TranslateError) return c.json({ error: err.message }, err.status)
+    return c.json({ error: errorText(err) }, 500)
   }
 })
 
 /* ---- RSSHub 路由目錄（Discover 分類頁用） ---- */
-app.get('/api/rsshub/namespace/:ns', async (req, reply) => {
+app.get('/api/rsshub/namespace/:ns', async (c) => {
   try {
-    return await rsshubNamespace(req.params.ns)
+    return c.json(await rsshubNamespace(c.req.param('ns')))
   } catch (err) {
-    return reply.code(502).send({ error: String(err.message ?? err).slice(0, 200) })
+    return c.json({ error: errorText(err) }, 502)
   }
 })
 
 /* ---- 訂閱管理 ---- */
-app.post('/api/feeds/preview', async (req, reply) => {
-  const { url } = req.body ?? {}
-  if (!url) return reply.code(400).send({ error: 'url 必填' })
+app.post('/api/feeds/preview', async (c) => {
+  const { url } = await jsonBody(c)
+  if (!url) return c.json({ error: 'url 必填' }, 400)
   try {
-    return await previewFeed(url)
+    return c.json(await previewFeed(url))
   } catch (err) {
-    return reply.code(422).send({ error: String(err.message ?? err).slice(0, 200) })
+    return c.json({ error: errorText(err) }, 422)
   }
 })
 
-app.post('/api/feeds', async (req, reply) => {
-  const { url, title, group, folder } = req.body ?? {}
-  if (!url || !title || !group) return reply.code(400).send({ error: 'url / title / group 必填' })
-  upsertFeed({ url, title, htmlUrl: req.body.htmlUrl, group, folder })
+app.post('/api/feeds', async (c) => {
+  const body = await jsonBody(c)
+  const { url, title, group, folder } = body
+  if (!url || !title || !group) return c.json({ error: 'url / title / group 必填' }, 400)
+  upsertFeed({ url, title, htmlUrl: body.htmlUrl, group, folder })
   const feed = getFeedByUrl(url)
   fetchFeed(feed).catch(() => {})
-  return { ok: true, id: feed.id }
+  return c.json({ ok: true, id: feed.id })
 })
 
-app.patch('/api/feeds/:id', (req, reply) => {
-  const feed = getFeed(Number(req.params.id))
-  if (!feed) return reply.code(404).send({ error: 'not found' })
+app.patch('/api/feeds/:id', async (c) => {
+  const feed = getFeed(Number(c.req.param('id')))
+  if (!feed) return notFound(c)
+  const body = await jsonBody(c)
   // 稍後閱讀固定在文章視圖，不能搬走
-  if (feed.kind !== 'rss' && (req.body?.group !== undefined || req.body?.folder !== undefined)) {
-    return reply.code(400).send({ error: '稍後閱讀不能移動' })
+  if (feed.kind !== 'rss' && (body.group !== undefined || body.folder !== undefined)) {
+    return c.json({ error: '稍後閱讀不能移動' }, 400)
   }
-  updateFeed(feed.id, req.body ?? {})
-  return { ok: true }
+  updateFeed(feed.id, body)
+  return c.json({ ok: true })
 })
 
 /* ---- OPML 匯入（body 直接是 OPML/XML 內容） ---- */
-app.addContentTypeParser(['text/xml', 'application/xml'], { parseAs: 'string' }, (_req, body, done) => done(null, body))
-app.post('/api/import-opml', (req, reply) => {
-  // 空檔案時 body 可能是 undefined，交給 importOpml 回報「沒有內容」；其他型別才是送錯 Content-Type
-  if (req.body != null && typeof req.body !== 'string') {
-    return reply.code(415).send({ error: '請以 text/xml 傳送 OPML 內容' })
+app.post('/api/import-opml', async (c) => {
+  const type = c.req.header('content-type') ?? ''
+  // 沒帶 Content-Type 的空 body 交給 importOpml 回報「沒有內容」；其他型別才是送錯 Content-Type
+  const text = await c.req.text()
+  if (text && !/^(text|application)\/xml\b/i.test(type)) {
+    return c.json({ error: '請以 text/xml 傳送 OPML 內容' }, 415)
   }
   try {
-    const { added, existing, count } = importOpml(req.body ?? '')
+    const { added, existing, count } = importOpml(text)
     if (added) refreshFeeds({ staleMinutes: 30 }).catch(() => {})
-    return { ok: true, added, existing, count }
+    return c.json({ ok: true, added, existing, count })
   } catch (err) {
-    if (err instanceof OpmlError) return reply.code(422).send({ error: err.message.slice(0, 200) })
-    return reply.code(500).send({ error: `匯入失敗：${String(err.message ?? err).slice(0, 200)}` })
+    if (err instanceof OpmlError) return c.json({ error: err.message.slice(0, 200) }, 422)
+    return c.json({ error: `匯入失敗：${errorText(err)}` }, 500)
   }
 })
 
-app.delete('/api/feeds/:id', (req, reply) => {
-  const feed = getFeed(Number(req.params.id))
-  if (!feed) return reply.code(404).send({ error: 'not found' })
-  if (feed.kind !== 'rss') return reply.code(400).send({ error: '稍後閱讀不能刪除' })
+app.delete('/api/feeds/:id', (c) => {
+  const feed = getFeed(Number(c.req.param('id')))
+  if (!feed) return notFound(c)
+  if (feed.kind !== 'rss') return c.json({ error: '稍後閱讀不能刪除' }, 400)
   deleteFeed(feed.id)
-  return { ok: true }
+  return c.json({ ok: true })
 })
 
+/* ---- 前端靜態檔（SPA）：找不到的非 API GET 一律回 index.html，交給前端路由 ---- */
 const webDist = join(__dirname, '..', '..', 'web', 'dist')
-if (existsSync(webDist)) {
-  app.register(fastifyStatic, { root: webDist })
-  app.setNotFoundHandler((req, reply) => {
-    if (req.method === 'GET' && !req.url.startsWith('/api/')) return reply.sendFile('index.html')
-    return reply.code(404).send({ error: 'not found' })
-  })
-}
+const hasWebDist = existsSync(webDist)
+if (hasWebDist) app.use('*', serveStatic({ root: webDist }))
+
+app.notFound((c) => {
+  if (hasWebDist && c.req.method === 'GET' && !c.req.path.startsWith('/api/')) {
+    return c.html(readFileSync(join(webDist, 'index.html'), 'utf8'))
+  }
+  return notFound(c)
+})
