@@ -75,6 +75,9 @@ export function EntryList({
     count: rows.length,
     getScrollElement: () => scrollElement,
     estimateSize: (i) => (rows[i]?.type === 'date' ? 36 : 112),
+    // 量到的高度要跟著「那一列」而不是索引：預設用索引當 key，列表一變動（新文章進來、移除一列）
+    // 同一個 DOM 節點換了索引卻不會重量，就會沿用原本在那個位置的列的高度，有大縮圖的列跟下一列疊在一起
+    getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 5,
     gap: view === 'SocialMedia' ? 10 : 0,
     rangeExtractor: useCallback((range: Range) => {
