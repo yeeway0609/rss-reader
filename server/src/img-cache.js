@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { allImageUrls } from './db.js'
+import { join } from 'node:path'
+import { allImageUrls, dataDir } from './db.js'
 
 /* ---- 圖片快取 ----
  * IG/FB CDN 網址帶簽章（oe= 到期時間），約 1～6 天就回 403，過期後再也抓不到。
@@ -15,8 +14,7 @@ export const IMG_PROXY_ALLOW = /^https:\/\/[^/]+\.(cdninstagram\.com|fbcdn\.net)
 const MAX_BYTES = 200 * 1024 * 1024
 const PREFETCH_CONCURRENCY = 4
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const cacheDir = join(__dirname, '..', '..', 'data', 'img-cache')
+const cacheDir = join(dataDir, 'img-cache')
 mkdirSync(cacheDir, { recursive: true })
 
 const keyOf = (url) => createHash('sha1').update(new URL(url).pathname).digest('hex')

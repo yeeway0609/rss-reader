@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const dataDir = join(__dirname, '..', '..', 'data')
+// DATA_DIR：測試用暫存目錄，正式環境不設，沿用專案的 data/
+export const dataDir = process.env.DATA_DIR || join(__dirname, '..', '..', 'data')
 mkdirSync(dataDir, { recursive: true })
 
 export const db = new DatabaseSync(join(dataDir, 'folo.db'))
