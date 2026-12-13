@@ -48,12 +48,6 @@ export default function App() {
 
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds, refetchInterval: 60_000 })
 
-  /* 分頁標題未讀數（對應 Folo showDockBadge 的 web 版） */
-  useEffect(() => {
-    const unread = (feedsQuery.data ?? []).reduce((s, f) => s + f.unread, 0)
-    document.title = unread > 0 ? `(${unread}) Folo Lite` : 'Folo Lite'
-  }, [feedsQuery.data])
-
   /* URL → 狀態（對應 Folo useRouteParams） */
   const showDiscover = location.pathname === '/discover'
   // 內容沒變就沿用同一個物件：feeds 每分鐘重抓、讀一篇未讀數就變，selection 若跟著換新，
