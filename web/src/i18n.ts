@@ -1,4 +1,5 @@
-// i18n：直接使用 Folo 的 locale 檔（locales/{app,common,settings,shortcuts,errors}）
+// i18n：locale 檔源自 Folo（locales/{app,common,settings,shortcuts}），只留程式有用到的 key；
+// 要找 Folo 原本的其他字串，看 git 歷史裡 2026-12 修剪前的版本
 // 套件同款：i18next + react-i18next。預設正體中文，缺字回退英文。
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
@@ -11,17 +12,15 @@ import settingsEn from './locales/settings/en.json'
 import settingsZh from './locales/settings/zh-TW.json'
 import shortcutsEn from './locales/shortcuts/en.json'
 import shortcutsZh from './locales/shortcuts/zh-TW.json'
-import errorsEn from './locales/errors/en.json'
-import errorsZh from './locales/errors/zh-TW.json'
 
 i18next.use(initReactI18next).init({
   lng: 'zh-TW',
   fallbackLng: 'en',
   defaultNS: 'app',
-  ns: ['app', 'common', 'settings', 'shortcuts', 'errors'],
+  ns: ['app', 'common', 'settings', 'shortcuts'],
   resources: {
-    'zh-TW': { app: appZh, common: commonZh, settings: settingsZh, shortcuts: shortcutsZh, errors: errorsZh },
-    en: { app: appEn, common: commonEn, settings: settingsEn, shortcuts: shortcutsEn, errors: errorsEn },
+    'zh-TW': { app: appZh, common: commonZh, settings: settingsZh, shortcuts: shortcutsZh },
+    en: { app: appEn, common: commonEn, settings: settingsEn, shortcuts: shortcutsEn },
   },
   interpolation: { escapeValue: false },
 })
