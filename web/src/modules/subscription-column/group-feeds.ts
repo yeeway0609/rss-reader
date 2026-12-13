@@ -2,17 +2,9 @@
 import { useMemo } from 'react'
 import type { Feed } from '@/api'
 import { useSettings } from '@/atoms/settings'
-
-/** autoGroup：無資料夾的訂閱源依網域自動聚合（≥2 個同網域才成組），對應 Folo general.autoGroup */
-function domainOf(feed: Feed): string | null {
-  try {
-    const host = new URL(feed.htmlUrl ?? feed.url).host.replace(/^www\./, '')
-    const parts = host.split('.')
-    return parts.length > 2 ? parts.slice(-2)[0] : parts[0]
-  } catch {
-    return null
-  }
-}
+// autoGroup：無資料夾的訂閱源依網域自動聚合（≥2 個同網域才成組），對應 Folo general.autoGroup。
+// 網域的算法跟路由（資料夾網址換算 feed 清單）必須一致，所以共用同一個函式
+import { domainOf } from '@/hooks/biz/useRouteParams'
 
 /** 依資料夾（含 autoGroup 的網域組）分組，資料夾與訂閱源依設定排序（未讀多到少／名稱 A-Z） */
 export function useGroupedFeeds(feeds: Feed[]) {

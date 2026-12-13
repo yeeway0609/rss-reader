@@ -18,6 +18,7 @@ import { WarningIcon } from '@/components/icons'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { invalidateFeedData } from '@/lib/entry-state'
+import { setFeedFlag, updateFeeds } from '@/lib/feed-mutations'
 
 type SortField = 'name' | 'view' | 'unread'
 type SortDirection = 'asc' | 'desc'
@@ -212,43 +213,17 @@ export function SettingFeedsTab() {
     })
 
   const moveToView = useMutation({
-    mutationFn: async (view: ViewName) => {
-      await Promise.all([...selectedFeeds].map((id) => api.updateFeed(id, { group: view })))
-    },
-    onSuccess: (_d, view) => {
+    mutationFn: (view: ViewName) => updateFeeds(queryClient, [...selectedFeeds], { group: view }),
+    onSuccess: () => {
       toast.success(t('lite.feeds.moved', { count: selectedFeeds.size }))
       setSelectedFeeds(new Set())
-      void view
     },
     onError: (err) => toast.error(t('lite.feeds.move_failed', { message: err.message })),
-    onSettled: () => invalidateFeedData(queryClient), // 部分成功也要刷新
   })
 
-  const toggleAutoReadability = useMutation({
-    mutationFn: ({ id, on }: { id: number; on: boolean }) => api.updateFeed(id, { autoReadability: on }),
-    onMutate: ({ id, on }) => {
-      queryClient.setQueryData<Feed[]>(['feeds'], (old) =>
-        old?.map((f) => (f.id === id ? { ...f, autoReadability: on ? 1 : 0 } : f)))
-    },
-    onError: (err) => toast.error(t('lite.feeds.update_failed', { message: err.message })),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['feeds'] })
-      queryClient.invalidateQueries({ queryKey: ['entry'] })
-    },
-  })
-
-  const toggleAutoTranslate = useMutation({
-    mutationFn: ({ id, on }: { id: number; on: boolean }) => api.updateFeed(id, { autoTranslate: on }),
-    onMutate: ({ id, on }) => {
-      queryClient.setQueryData<Feed[]>(['feeds'], (old) =>
-        old?.map((f) => (f.id === id ? { ...f, autoTranslate: on ? 1 : 0 } : f)))
-    },
-    onError: (err) => toast.error(t('lite.feeds.update_failed', { message: err.message })),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['feeds'] })
-      queryClient.invalidateQueries({ queryKey: ['entry'] })
-    },
-  })
+  const toggleFlag = (id: number, key: 'autoReadability' | 'autoTranslate', on: boolean) =>
+    setFeedFlag(queryClient, id, key, on)
+      .catch((err: Error) => toast.error(t('lite.feeds.update_failed', { message: err.message })))
 
   const batchUnsubscribe = useMutation({
     mutationFn: async () => {
@@ -341,8 +316,8 @@ export function SettingFeedsTab() {
                     feed={feed}
                     selected={selectedFeeds.has(feed.id)}
                     onSelect={toggleOne}
-                    onToggleAutoReadability={(id, on) => toggleAutoReadability.mutate({ id, on })}
-                    onToggleAutoTranslate={(id, on) => toggleAutoTranslate.mutate({ id, on })}
+                    onToggleAutoReadability={(id, on) => toggleFlag(id, 'autoReadability', on)}
+                    onToggleAutoTranslate={(id, on) => toggleFlag(id, 'autoTranslate', on)}
                   />
                 </div>
               )

@@ -1,5 +1,6 @@
 import type { ViewName } from './constants/views'
 import i18next from './i18n'
+import type { RSSHubNamespace } from './modules/discover/rsshub-data'
 
 export interface Feed {
   id: number
@@ -91,16 +92,19 @@ function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respons
   })
 }
 
-async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
-  return res.json() as Promise<T>
-}
-
-/** 同 json()，但失敗時優先用後端回的 error 訊息——S3 的失敗原因都在 body 裡，
- *  只顯示狀態碼等於把「AccessDenied」「NoSuchBucket」這種關鍵資訊丟掉 */
-async function jsonOrError<T>(res: Response): Promise<T> {
-  const body = await res.json().catch(() => null)
-  if (!res.ok) throw new Error((body as { error?: string })?.error ?? `${res.status} ${res.statusText}`)
+/** 讀 JSON 回應。失敗時優先用後端回的 error 訊息（S3 的「AccessDenied」「NoSuchBucket」、
+ *  抓全文失敗原因都在 body 裡）；成功但不是 JSON 多半是 Cloudflare Access 登入過期、
+ *  被導到登入頁，直接 res.json() 只會丟出看不懂的 SyntaxError */
+export async function json<T>(res: Response): Promise<T> {
+  const text = await res.text()
+  let body: unknown
+  try {
+    body = text ? JSON.parse(text) : null
+  } catch {
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    throw new Error(i18next.t('lite.api.not_json'))
+  }
+  if (!res.ok) throw new Error((body as { error?: string } | null)?.error ?? `${res.status} ${res.statusText}`)
   return body as T
 }
 
@@ -232,10 +236,10 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
-    }).then((r) => jsonOrError<{ ok: boolean; id: number; created: boolean }>(r)),
+    }).then((r) => json<{ ok: boolean; id: number; created: boolean }>(r)),
 
   deleteReadLater: (id: number) =>
-    apiFetch(`/api/read-later/${id}`, { method: 'DELETE' }).then((r) => jsonOrError<{ ok: boolean }>(r)),
+    apiFetch(`/api/read-later/${id}`, { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
 
   settings: () => apiFetch('/api/settings').then((r) => json<Record<string, unknown>>(r)),
 
@@ -262,11 +266,7 @@ export const api = {
     }).then((r) => json<{ ok: boolean; changed: number }>(r)),
 
   readability: (id: number) =>
-    apiFetch(`/api/entries/${id}/readability`).then(async (r) => {
-      const body = await r.json()
-      if (!r.ok) throw new Error(body.error ?? `${r.status}`)
-      return body as { content: string }
-    }),
+    apiFetch(`/api/entries/${id}/readability`).then((r) => json<{ content: string }>(r)),
 
   /** source：'content' 翻 RSS 內容，'readability' 翻全文模式抓回來的全文。
    *  後端串流回 NDJSON，每收到一行就呼叫 onEvent（格式見 server/src/translate.js prepareEntryTranslation） */
@@ -277,7 +277,7 @@ export const api = {
       body: JSON.stringify({ source }),
     })
     if (!r.ok || !r.body) {
-      await jsonOrError(r)
+      await json(r)
       return
     }
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -294,37 +294,29 @@ export const api = {
   },
 
   translateTest: () =>
-    apiFetch('/api/translate/test', { method: 'POST' }).then((r) => jsonOrError<{ sample: string; model: string }>(r)),
+    apiFetch('/api/translate/test', { method: 'POST' }).then((r) => json<{ sample: string; model: string }>(r)),
 
   previewFeed: (url: string) =>
     apiFetch('/api/feeds/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
-    }).then(async (r) => {
-      const body = await r.json()
-      if (!r.ok) throw new Error(body.error ?? `${r.status}`)
-      return body as {
-        feedUrl: string
-        title: string
-        description: string
-        siteUrl: string | null
-        itemCount: number
-        latest: string | null
-        items: { title: string | null; url: string | null; image: string | null; publishedAt: number | null }[]
-      }
-    }),
+    }).then((r) => json<{
+      feedUrl: string
+      title: string
+      description: string
+      siteUrl: string | null
+      itemCount: number
+      latest: string | null
+      items: { title: string | null; url: string | null; image: string | null; publishedAt: number | null }[]
+    }>(r)),
 
   importOpml: (xml: string) =>
     apiFetch('/api/import-opml', {
       method: 'POST',
       headers: { 'Content-Type': 'text/xml' },
       body: xml,
-    }).then(async (r) => {
-      const body = await r.json()
-      if (!r.ok) throw new Error(body.error ?? `${r.status}`)
-      return body as { ok: boolean; count: number; added: number; existing: number }
-    }),
+    }).then((r) => json<{ ok: boolean; count: number; added: number; existing: number }>(r)),
 
   addFeed: (data: { url: string; title: string; htmlUrl?: string | null; group: string; folder?: string | null }) =>
     apiFetch('/api/feeds', {
@@ -359,19 +351,15 @@ export const api = {
       .then((r) => json<{ ok: boolean; cleared: number }>(r)),
 
   backupTest: () =>
-    apiFetch('/api/backup/test', { method: 'POST' }).then((r) => jsonOrError<{ ok: boolean; objects: number }>(r)),
+    apiFetch('/api/backup/test', { method: 'POST' }).then((r) => json<{ ok: boolean; objects: number }>(r)),
 
   backupRun: () =>
     apiFetch('/api/backup/run', { method: 'POST' })
-      .then((r) => jsonOrError<{ ok: boolean; file: string; bytes: number; opml: string; target: string }>(r)),
+      .then((r) => json<{ ok: boolean; file: string; bytes: number; opml: string; target: string }>(r)),
 
   backupList: () =>
-    apiFetch('/api/backup/list').then((r) => jsonOrError<{ key: string; size: number; lastModified: string }[]>(r)),
+    apiFetch('/api/backup/list').then((r) => json<{ key: string; size: number; lastModified: string }[]>(r)),
 
   rsshubNamespace: (ns: string) =>
-    apiFetch(`/api/rsshub/namespace/${ns}`).then(async (r) => {
-      const body = await r.json()
-      if (!r.ok) throw new Error(body.error ?? `${r.status}`)
-      return body
-    }),
+    apiFetch(`/api/rsshub/namespace/${ns}`).then((r) => json<RSSHubNamespace>(r)),
 }

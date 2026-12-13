@@ -23,6 +23,7 @@ import { SortButton } from './SortButton'
 import { useFolderOpen } from './folder-open'
 import { useGroupedFeeds } from './group-feeds'
 import { invalidateFeedData } from '@/lib/entry-state'
+import { setFeedFlag, updateFeeds } from '@/lib/feed-mutations'
 
 /* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper：
  * 方向感知的視圖橫向滑動切換，Spring.presets.snappy（duration 0.4 / bounce 0.15） */
@@ -243,12 +244,10 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
   /* 批次搬移（拖放共用）：逐一呼叫既有的 updateFeed，完成後 invalidate＋toast */
   const moveFeedsBatch = useCallback(async (ids: number[], data: { folder?: string | null; group?: ViewName }, done: string) => {
     try {
-      await Promise.all(ids.map((id) => api.updateFeed(id, data)))
+      await updateFeeds(queryClient, ids, data)
       toast.success(done)
     } catch (err) {
       toast.error(t('lite.sidebar.batch_partial_failed', { error: String((err as Error).message ?? err) }))
-    } finally {
-      invalidateFeedData(queryClient) // 部分成功也要刷新，讓 UI 反映實際狀態
     }
   }, [queryClient, t])
 
@@ -336,12 +335,8 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
         icon: feed.autoReadability ? 'icon-[mingcute--document-fill]' : 'icon-[mingcute--document-line]',
         onClick: () => {
           const next = !feed.autoReadability
-          api.updateFeed(feed.id, { autoReadability: next })
-            .then(() => {
-              toast.success(t(next ? 'lite.sidebar.auto_readability_enabled' : 'lite.sidebar.auto_readability_disabled', { title: feed.title }))
-              queryClient.invalidateQueries({ queryKey: ['feeds'] })
-              queryClient.invalidateQueries({ queryKey: ['entry'] })
-            })
+          setFeedFlag(queryClient, feed.id, 'autoReadability', next)
+            .then(() => toast.success(t(next ? 'lite.sidebar.auto_readability_enabled' : 'lite.sidebar.auto_readability_disabled', { title: feed.title })))
             .catch((err: Error) => toast.error(t('lite.sidebar.update_failed', { error: err.message })))
         },
       },
@@ -350,12 +345,8 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
         icon: feed.autoTranslate ? 'icon-[mingcute--translate-2-fill]' : 'icon-[mingcute--translate-2-line]',
         onClick: () => {
           const next = !feed.autoTranslate
-          api.updateFeed(feed.id, { autoTranslate: next })
-            .then(() => {
-              toast.success(t(next ? 'lite.sidebar.auto_translate_enabled' : 'lite.sidebar.auto_translate_disabled', { title: feed.title }))
-              queryClient.invalidateQueries({ queryKey: ['feeds'] })
-              queryClient.invalidateQueries({ queryKey: ['entry'] })
-            })
+          setFeedFlag(queryClient, feed.id, 'autoTranslate', next)
+            .then(() => toast.success(t(next ? 'lite.sidebar.auto_translate_enabled' : 'lite.sidebar.auto_translate_disabled', { title: feed.title })))
             .catch((err: Error) => toast.error(t('lite.sidebar.update_failed', { error: err.message })))
         },
       },
@@ -398,7 +389,7 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
         children: views.map((v) => ({
           label: t(v.i18nKey, { ns: 'common', defaultValue: v.label }),
           icon: v.icon,
-          onClick: () => batch((f) => api.updateFeed(f.id, { group: v.view }), t('lite.sidebar.moved_to_view', { count: folderFeeds.length, view: t(v.i18nKey, { ns: 'common', defaultValue: v.label }) })),
+          onClick: () => moveFeedsBatch(folderFeeds.map((f) => f.id), { group: v.view }, t('lite.sidebar.moved_to_view', { count: folderFeeds.length, view: t(v.i18nKey, { ns: 'common', defaultValue: v.label }) })),
         })),
       },
       ...(!isAutoGroup ? [{
@@ -411,7 +402,7 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
             confirmText: t('sidebar.category_remove_dialog.continue'),
             cancelText: t('sidebar.category_remove_dialog.cancel'),
           })) {
-            batch((f) => api.updateFeed(f.id, { folder: null }), t('sidebar.category_remove_dialog.success'))
+            moveFeedsBatch(folderFeeds.map((f) => f.id), { folder: null }, t('sidebar.category_remove_dialog.success'))
           }
         },
       } as MenuItem] : []),

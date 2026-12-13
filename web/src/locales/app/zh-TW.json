@@ -207,5 +207,6 @@
   "entry_list_header.new_entries_available": "{{count}} 個新條目",
   "sidebar.sort_by_unread": "未讀多到少（點選切換為名稱 A-Z）",
   "sidebar.sort_by_alphabetical": "名稱 A-Z（點選切換為未讀多到少）",
-  "lite.settings.save_failed": "設定儲存失敗：{{message}}"
+  "lite.settings.save_failed": "設定儲存失敗：{{message}}",
+  "lite.api.not_json": "伺服器回應的不是 JSON，可能是登入過期，重新整理頁面試試"
 }

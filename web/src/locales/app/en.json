@@ -219,5 +219,6 @@
   "sidebar.sort_by_unread": "Most unread first (click for A–Z)",
   "sidebar.sort_by_alphabetical": "Name A–Z (click for most unread first)",
   "entry_content.readability": "Full content",
-  "lite.settings.save_failed": "Failed to save settings: {{message}}"
+  "lite.settings.save_failed": "Failed to save settings: {{message}}",
+  "lite.api.not_json": "The server did not return JSON. Your sign-in may have expired; reload the page."
 }
