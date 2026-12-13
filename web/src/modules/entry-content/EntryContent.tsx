@@ -24,6 +24,7 @@ import { Spring } from '@/constants/spring'
 import { ContainerToc, EdgeToc, useTocLayout } from './ContainerToc'
 import { applyTranslations, translationQueryOptions, type TranslationSource } from '@/lib/translation'
 import { useMobile } from '@/hooks/useMobile'
+import { useCodeHighlight } from './useCodeHighlight'
 import { EntryHeader } from './entry-header'
 import { MobileEntryHeader, useEntrySwipe } from './mobile-reader'
 import type { ReaderControls } from './reader-actions'
@@ -144,7 +145,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   const isShortContent = detectShortContent && !readabilityOn && !!entry?.url
     && textLength > 0 && textLength < SHORT_CONTENT_CHARS
 
-  /* 程式碼高亮（shiki，A6）：lang 缺失時用 flourite 猜測（guessCodeLanguage） */
   const contentElRef = useRef<HTMLDivElement | null>(null)
   // 內文元素也存進 state：TOC 要在內文掛載後掃描 h1–h6
   const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null)
@@ -159,58 +159,12 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     const el = contentElRef.current
     if (el && translation) applyTranslations(el, translation.segments, autolink)
   }, [translation, contentHtml, contentEl])
-  useEffect(() => {
-    if (!displayContent) return
-    const el = contentElRef.current
-    if (!el) return
-    let cancelled = false
-    ;(async () => {
-      const blocks = [...el.querySelectorAll('pre > code')]
-      if (!blocks.length) return
-      const { codeToHtml } = await import('shiki')
-      for (const code of blocks) {
-        if (cancelled) return
-        const pre = code.parentElement
-        if (!pre || pre.getAttribute('data-highlighted')) continue
-        const text = code.textContent ?? ''
-        let lang = /language-([\w-]+)/.exec(code.className)?.[1]
-        if (!lang && settings.guessCodeLanguage && text.length > 20) {
-          const { default: flourite } = await import('flourite')
-          const guess = flourite(text, { shiki: true }).language
-          if (guess && guess !== 'unknown') lang = guess
-        }
-        try {
-          const html = await codeToHtml(text, {
-            lang: lang ?? 'text',
-            themes: { light: settings.codeHighlightThemeLight, dark: settings.codeHighlightThemeDark },
-          })
-          if (cancelled) return
-          const wrapper = document.createElement('div')
-          wrapper.innerHTML = html
-          const next = wrapper.firstElementChild as HTMLElement | null
-          if (next) {
-            next.setAttribute('data-highlighted', 'true')
-            // 程式碼塊右上角複製鈕（對應 Folo HTML renderer 的 code block 增強）
-            const holder = document.createElement('div')
-            holder.className = 'group/code relative'
-            const copyBtn = document.createElement('button')
-            copyBtn.className = 'absolute right-2 top-2 z-[1] flex size-7 items-center justify-center rounded-md bg-black/30 text-white/80 opacity-0 backdrop-blur transition-opacity duration-200 group-hover/code:opacity-100 hover:bg-black/50 pointer-coarse:opacity-100'
-            copyBtn.innerHTML = '<span class="icon-[mingcute--copy-line] size-3.5"></span>'
-            copyBtn.title = t('lite.reader.copy_code')
-            copyBtn.addEventListener('click', async () => {
-              // 複製失敗（非安全來源、權限被拒）就不要亮打勾
-              try { await navigator.clipboard.writeText(text) } catch { return }
-              copyBtn.innerHTML = '<span class="icon-[mingcute--check-line] size-3.5"></span>'
-              setTimeout(() => { copyBtn.innerHTML = '<span class="icon-[mingcute--copy-line] size-3.5"></span>' }, 1500)
-            })
-            holder.append(next, copyBtn)
-            pre.replaceWith(holder)
-          }
-        } catch { /* 不支援的語言略過 */ }
-      }
-    })()
-    return () => { cancelled = true }
-  }, [displayContent, settings.codeHighlightThemeLight, settings.codeHighlightThemeDark, settings.guessCodeLanguage, t])
+  // contentEl 是 state：換主題時內文以新 key 重掛，元素換了 effect 才會重跑
+  useCodeHighlight(contentEl, displayContent, {
+    themeLight: settings.codeHighlightThemeLight,
+    themeDark: settings.codeHighlightThemeDark,
+    guessLanguage: settings.guessCodeLanguage,
+  })
 
   /* header 需要的狀態與操作（桌面 EntryHeader／手機 MobileEntryHeader 共用） */
   const controls: ReaderControls = {

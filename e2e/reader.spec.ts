@@ -128,3 +128,13 @@ test('列表：滑過才出現工具列，右鍵選單打開時才建', async ({
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toBeHidden()
 })
+
+test('程式碼塊：shiki 上色、有複製鈕，不下載 Oniguruma wasm', async ({ page }) => {
+  const wasm: string[] = []
+  page.on('request', (r) => { if (/wasm/i.test(r.url())) wasm.push(r.url()) })
+  await page.getByText('Understanding SQLite WAL').click()
+  const block = page.locator('pre[data-highlighted]')
+  await expect(block).toContainText('PRAGMA journal_mode = WAL;')
+  await expect(page.getByTitle('複製程式碼')).toHaveCount(1)
+  expect(wasm).toEqual([])
+})

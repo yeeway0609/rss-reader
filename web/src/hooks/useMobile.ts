@@ -5,7 +5,9 @@ import { useSyncExternalStore } from 'react'
 
 const QUERY = '(max-width: 767px)'
 
-const getMql = () => window.matchMedia(QUERY)
+// MediaQueryList 建一次就好：getSnapshot 每次 render 都會呼叫，每次 matchMedia 都要重新解析查詢
+let mql: MediaQueryList | null = null
+const getMql = () => (mql ??= window.matchMedia(QUERY))
 
 function subscribe(onChange: () => void) {
   const mql = getMql()
