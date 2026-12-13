@@ -71,6 +71,31 @@ pnpm dev         # 前端 http://localhost:5173、後端 http://localhost:3456
 不用 Docker 跑閱讀器的話，`pnpm build` 之後 `pnpm start` 也可以，
 但 `.env` 的 `RSSHUB_BASE` 要指到 `http://localhost:1200`（容器內用的是服務名 `rsshub`）。
 
+## 檢查與測試
+
+```bash
+pnpm install                     # 首次
+pnpm exec playwright install chromium   # 首次，e2e 用的瀏覽器
+pnpm check                       # 全部：lint → 型別 → 單元測試 → e2e
+```
+
+| 指令 | 內容 |
+|---|---|
+| `pnpm lint` | oxlint（設定在 `.oxlintrc.json`） |
+| `pnpm typecheck` | 前端型別檢查（同 Docker build 裡的 `tsrs -b`） |
+| `pnpm test` | Vitest：後端 `server/test/`、前端 `web/src/**/*.test.ts` |
+| `pnpm test:e2e` | 先 build 前端，再用 Playwright 跑桌面版與手機版的主要流程（`e2e/`） |
+
+測試**不會碰到 `data/folo.db`，也不佔用 3456**，可以和容器同時跑：
+
+- 後端測試：每個測試檔各自一個暫存 `DATA_DIR`（見 `server/test/setup.js`）。
+  RSS、網頁、翻譯 API 都用本機的假伺服器，不連外網。
+- e2e：`e2e/start-server.mjs` 在 4599 開一個獨立的 folo-lite，
+  資料放在系統暫存目錄的 `folo-lite-e2e/`（每次啟動清空），
+  訂閱源、稍後閱讀的網頁和翻譯 API 也都是本機假的。
+
+`DATA_DIR` 環境變數可以把資料庫與圖片快取改到別的目錄，正式環境不用設。
+
 ## 備份
 
 server 內建每日備份排程（`server/src/backup.js`），**台北時間 00:00 自動備份**，
