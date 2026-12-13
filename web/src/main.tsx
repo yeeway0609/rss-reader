@@ -8,6 +8,7 @@ import { SettingsProvider, initTheme } from './atoms/settings'
 import './i18n'
 import './index.css'
 import { useMobile } from './hooks/useMobile'
+import { preloadLazyComponents } from './lib/lazy'
 
 initTheme()
 
@@ -31,8 +32,9 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+preloadLazyComponents()
 
-/* 手機版通知改從上方出現，避免蓋住底部 tab bar 與閱讀頁的上下篇按鈕 */
+/* 手機版通知改從上方出現，避免蓋住底部 tab bar */
 function AppToaster() {
   const isMobile = useMobile()
   return (

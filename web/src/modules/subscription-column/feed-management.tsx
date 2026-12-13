@@ -1,9 +1,7 @@
 // 訂閱管理：移動資料夾（改名改成 sidebar 就地編輯；新增跟隨改走 modules/discover/FeedForm 的 FeedFormModal）
-// 表單走 Folo 同款 react-hook-form + zod
+// 表單走 react-hook-form（只用來追 isDirty；欄位都是自由字串，不需要 schema 驗證）
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -14,8 +12,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { invalidateFeedData } from '@/lib/entry-state'
 
-const moveSchema = z.object({ value: z.string() })
-
 /* 移動到資料夾的小輸入 modal（可輸入新資料夾名稱） */
 export function MoveFeedModal({ feed, feeds, onClose }: {
   feed: Feed
@@ -24,8 +20,7 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const form = useForm<z.infer<typeof moveSchema>>({
-    resolver: zodResolver(moveSchema),
+  const form = useForm<{ value: string }>({
     defaultValues: { value: feed.folder ?? '' },
   })
   // render 時讀取才會訂閱 isDirty，關閉前確認要用
@@ -82,7 +77,7 @@ export function AddReadLaterModal({ onClose, onSaved }: {
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const form = useForm<z.infer<typeof moveSchema>>({ defaultValues: { value: '' } })
+  const form = useForm<{ value: string }>({ defaultValues: { value: '' } })
   const save = useMutation({
     mutationFn: (url: string) => api.saveReadLater(url),
     onSuccess: ({ id, created }) => {

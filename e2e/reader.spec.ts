@@ -100,3 +100,14 @@ test('稍後閱讀：用 API 存網址，背景抓到全文後在列表與閱讀
   await page.getByRole('main').getByText('Saved: hello').first().click()
   await expect(page.getByText('Saved paragraph 0 with enough words')).toBeVisible()
 })
+
+test('按需載入的頁面：設定、發現都打得開', async ({ page }) => {
+  await sidebar(page).getByRole('button', { name: '設定', exact: true }).click()
+  await expect(page.getByText('介面語言')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('介面語言')).toBeHidden()
+
+  await sidebar(page).getByRole('button', { name: '發現', exact: true }).click()
+  await expect(page).toHaveURL(/\/discover$/)
+  await expect(page.getByRole('heading', { name: '發現' })).toBeVisible()
+})

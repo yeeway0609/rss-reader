@@ -7,7 +7,7 @@ import { CloseIcon } from '@/components/icons'
 import { ActionButton } from '@/components/ui/button/action-button'
 import { DropdownMenu, type MenuItem } from '@/components/ui/context-menu'
 import { cn } from '@/lib/cn'
-import { CustomizeToolbarModal } from '@/modules/customize-toolbar/modal'
+import { CustomizeToolbarModal } from '@/lib/lazy'
 import { useReaderActions, type ReaderControls } from './reader-actions'
 
 export function EntryHeader({ controls, isAtTop }: { controls: ReaderControls; isAtTop: boolean }) {

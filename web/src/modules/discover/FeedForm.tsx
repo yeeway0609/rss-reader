@@ -2,8 +2,6 @@
 // 結構照原版：FollowSummary + 標題（填充預設）+ 資料夾 + ViewSelectorRadioGroup + 底部按鈕列
 import { cloneElement, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -23,12 +21,11 @@ import { invalidateFeedData } from '@/lib/entry-state'
 
 type PreviewData = Awaited<ReturnType<typeof api.previewFeed>>
 
-const formSchema = z.object({
-  view: z.enum(['Articles', 'SocialMedia', 'Pictures']),
-  category: z.string(),
-  title: z.string(),
-})
-type FormValues = z.infer<typeof formSchema>
+interface FormValues {
+  view: ViewName
+  category: string
+  title: string
+}
 
 export function FeedFormModal({ feeds, url, defaultView = 'Articles', onClose }: {
   feeds: Feed[]
@@ -112,7 +109,6 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
   const isSubscribed = !!existing
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
     // 已跟隨時帶入現有訂閱值（對應 Folo 的 subscription setValue）
     defaultValues: {
       view: existing?.group ?? defaultView,

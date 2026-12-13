@@ -30,7 +30,6 @@ export const SadIcon = make('icon-[mingcute--sad-line]')                // i-mgc
 export const WarningIcon = make('icon-[mingcute--warning-fill]')
 export const ExternalLinkIcon = make('icon-[mingcute--external-link-line]')
 export const SettingsIcon = make('icon-[mingcute--settings-3-line]')
-export const DownIcon = make('icon-[mingcute--down-line]')
 export const PaletteIcon = make('icon-[mingcute--palette-line]')
 export const SettingsGearIcon = make('icon-[mingcute--settings-7-line]')
 export const CheckIcon = make('icon-[mingcute--check-line]')

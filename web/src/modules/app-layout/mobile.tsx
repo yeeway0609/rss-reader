@@ -12,7 +12,7 @@ import { views, type ViewName } from '@/constants/views'
 import { selectionToPath } from '@/hooks/biz/useRouteParams'
 import { EntryColumn } from '@/modules/entry-column/EntryColumn'
 import { EntryContent } from '@/modules/entry-content/EntryContent'
-import { MobileSettingsPage } from '@/modules/settings/SettingsModal'
+import { MobileSettingsPage } from '@/lib/lazy'
 import { MobileSubscriptionList } from '@/modules/subscription-column/MobileSubscriptionList'
 
 export function MobileViewTabBar({ active, onChange }: {

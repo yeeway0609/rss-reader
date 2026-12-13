@@ -7,7 +7,7 @@ import { useSettings } from '@/atoms/settings'
 import { DocumentFillIcon, DocumentIcon, StarIcon } from '@/components/icons'
 import { cn } from '@/lib/cn'
 import { useEntryActions } from '@/modules/command/entry-actions'
-import { FontZoomIcon } from '@/modules/customize-toolbar/modal'
+import { FontZoomIcon } from '@/modules/customize-toolbar/font-zoom-icon'
 
 export interface ReaderControls {
   /** 還在載入時是 undefined：header 只顯示關閉鈕 */

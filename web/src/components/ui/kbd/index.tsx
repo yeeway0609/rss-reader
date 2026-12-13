@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn'
 import { getOS } from '@/lib/utils'
 import type { FC } from "react"
 import * as React from "react"
-import { Fragment, memo } from "react"
+import { memo } from "react"
 
 const os = getOS()
 
@@ -50,42 +50,6 @@ const SpecialKeys = {
 SpecialKeys.iOS = SpecialKeys.macOS
 // @ts-ignore
 SpecialKeys.Android = SpecialKeys.Linux
-
-export const KbdCombined: FC<{
-  children: string
-  className?: string
-  joint?: boolean
-  kbdProps?: Partial<React.ComponentProps<typeof Kbd>>
-  abbr?: string
-}> = ({ children, joint, className, kbdProps, abbr }) => {
-  const keys = children.split(",")
-  return (
-    <div className="flex items-center gap-1">
-      {keys.map((k, i) => (
-        <Fragment key={k}>
-          {joint ? (
-            <Kbd className={className} {...kbdProps} abbr={abbr}>
-              {k}
-            </Kbd>
-          ) : (
-            <div className="flex items-center gap-1">
-              {k.split("+").map((key) => (
-                <Kbd key={key} className={className} {...kbdProps} abbr={abbr}>
-                  {key}
-                </Kbd>
-              ))}
-            </div>
-          )}
-          {i !== keys.length - 1 && (
-            <span>
-              <i className="icon-[mingcute--minimize-line] size-[0.75em] shrink-0 origin-center translate-y-[0.15em] rotate-[-25deg] text-text-secondary" />
-            </span>
-          )}
-        </Fragment>
-      ))}
-    </div>
-  )
-}
 
 // Key: `[` `1` `Meta+B`
 function simulateKeyPress(key: string) {

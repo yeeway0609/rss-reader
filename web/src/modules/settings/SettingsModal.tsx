@@ -13,7 +13,7 @@ import {
   type ColorMode, type S3Settings, type TranslationDisplayMode, type TranslationSettings,
 } from '@/atoms/settings'
 import { views as viewsList } from '@/constants/views'
-import { CustomizeToolbarModal } from '@/modules/customize-toolbar/modal'
+import { CustomizeToolbarModal } from '@/lib/lazy'
 import { useOverlayFlag, useOverlayZIndex } from '@/components/ui/modal'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
