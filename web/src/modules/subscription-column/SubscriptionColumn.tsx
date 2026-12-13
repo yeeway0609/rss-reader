@@ -7,7 +7,7 @@ import { api, type Feed, type Selection } from '@/api'
 import { views, getView, type ViewName } from '@/constants/views'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { AddIcon, FoloLogo, RightIcon, SettingsIcon, StarIcon, WarningIcon } from '@/components/icons'
-import { ContextMenu, type MenuItem } from '@/components/ui/context-menu'
+import { ContextMenu, type MenuItem, type MenuItems } from '@/components/ui/context-menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { AnimatePresence, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
@@ -118,7 +118,8 @@ interface FeedsLoadError {
   onRetry: () => void
 }
 
-export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width, renamingFeedId, onRenamingFeedIdChange, isFeedsLoading, feedsLoadError }: Props) {
+/* memo：App 每換一次網址（點一篇文章）都會重繪，側欄的 props 都已經穩定，沒變就跳過 */
+export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width, renamingFeedId, onRenamingFeedIdChange, isFeedsLoading, feedsLoadError }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { settings } = useSettings()
@@ -137,13 +138,15 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     return map
   }, [feeds, settings.readLaterInTimeline])
 
-  const feedsOfView = useCallback((view: ViewName) => {
-    let list = feeds.filter((f) => f.group === view && f.kind === 'rss')
-    // Folo useHideAllReadSubscriptions：hideAllReadSubscriptions && unreadOnly
-    // 改名中的 feed 即使已讀完也要留著，否則從文章欄觸發改名會找不到列
-    if (settings.hideAllReadSubscriptions && settings.unreadOnly) list = list.filter((f) => f.unread > 0 || f.id === renamingFeedId)
-    return list
+  // 每個視圖的 feed 清單先算好：每次 render 都 filter 出新陣列的話，下游 useGroupedFeeds 的 memo 永遠失效
+  const feedsByView = useMemo(() => {
+    const hideRead = settings.hideAllReadSubscriptions && settings.unreadOnly
+    return Object.fromEntries(views.map((v) => [v.view, feeds.filter((f) => f.group === v.view && f.kind === 'rss'
+      // Folo useHideAllReadSubscriptions：hideAllReadSubscriptions && unreadOnly
+      // 改名中的 feed 即使已讀完也要留著，否則從文章欄觸發改名會找不到列
+      && (!hideRead || f.unread > 0 || f.id === renamingFeedId))])) as Record<ViewName, Feed[]>
   }, [feeds, settings.hideAllReadSubscriptions, settings.unreadOnly, renamingFeedId])
+  const feedsOfView = useCallback((view: ViewName) => feedsByView[view], [feedsByView])
 
   const { buildMoveToCategorySubmenu } = useEntryActions()
 
@@ -622,7 +625,7 @@ export function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover,
     </aside>
     </SidebarDndContext.Provider>
   )
-}
+})
 
 function HeaderIconButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -721,7 +724,7 @@ function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, buildFold
         ))}
         {noFolder.map((feed) => (
           <FeedItem key={feed.id} feed={feed} selection={selection} onSelect={onSelect}
-            menu={buildFeedMenu(feed)} indentClass="pl-2.5" />
+            menu={() => buildFeedMenu(feed)} indentClass="pl-2.5" />
         ))}
       </div>
     </>
@@ -788,7 +791,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
 
   return (
     <div>
-      <ContextMenu items={buildFolderMenu(folderName, feeds)}>
+      <ContextMenu items={() => buildFolderMenu(folderName, feeds)}>
       <div
         data-active={isActive || dnd.ctxMenuKey === `folder-${folderName}`}
         className={clsx(
@@ -878,7 +881,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
           >
             {feeds.map((feed) => (
               <FeedItem key={feed.id} feed={feed} selection={selection} onSelect={onSelect}
-                menu={buildFeedMenu(feed)} indentClass="pl-6" />
+                menu={() => buildFeedMenu(feed)} indentClass="pl-6" />
             ))}
           </motion.div>
         )}
@@ -954,7 +957,7 @@ function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
   feed: Feed
   selection: Selection
   onSelect: (sel: Selection) => void
-  menu: MenuItem[]
+  menu: MenuItems
   indentClass: string
 }) {
   const { t } = useTranslation()

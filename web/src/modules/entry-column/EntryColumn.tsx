@@ -1,5 +1,6 @@
 // 對應 Folo modules/entry-column/index.tsx + list.tsx + layouts/EntryListHeader.tsx
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEventCallback } from '@/hooks/useEventCallback'
 import clsx from 'clsx'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
@@ -689,8 +690,6 @@ function EntryList({
   groupByDate: boolean
   hoverMarkUnread: boolean
 }) {
-  const queryClient = useQueryClient()
-
   const rows = useMemo<DisplayRow[]>(() => {
     if (!groupByDate) return entries.map((e) => ({ type: 'entry', entry: e, key: `e-${e.id}` }))
     const out: DisplayRow[] = []
@@ -768,24 +767,16 @@ function EntryList({
     return () => el.removeEventListener('scroll', onScroll)
   }, [onScrolledPast, rows, virtualizer, scrollElement])
 
-  const toggleState = (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
-    setEntryState(queryClient, entry.id, state)
-
-  const { buildEntryMenu } = useEntryActions()
-  // 社群貼文的選單有「翻譯／取消翻譯」，開關變動時要重算標籤
-  useEntryTranslationVersion()
   const translatable = view === 'SocialMedia'
   const { settings: { toolbarMain } } = useSettings()
   // 社群貼文的 hover 列不放複製連結（收在 ⋯ 裡）；文章列表照閱讀面板的自訂工具列
-  const hoverActionIds = translatable ? toolbarMain.filter((id) => id !== 'copyLink') : undefined
-  // 手機沒有 hover：不掛 hover 工具列（改長按開選單）、不做滑過標已讀、不做雙擊開原文。
-  // iOS 在 mouseover 讓畫面內容變化時會把第一下點擊當成 hover 吃掉，工具列一出現點文章就要點兩次
-  const isMobile = useMobile()
-  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  // 照 Folo EntryItemWrapper 的 showAction：hover 到哪列才「掛載」那列的工具列
-  // （不能常駐渲染再用 CSS 藏：幾十列隱形 backdrop-blur/Radix 元件會拖垮 GPU）
-  const [hoverBarId, setHoverBarId] = useState<number | null>(null)
-  const [menuOpenId, setMenuOpenId] = useState<number | null>(null)
+  const hoverActionIds = useMemo(
+    () => (translatable ? toolbarMain.filter((id) => id !== 'copyLink') : undefined),
+    [translatable, toolbarMain],
+  )
+  // 列是 memo 的：傳進去的 callback 身分要穩定
+  const selectEntry = useEventCallback(onSelectEntry)
+  const scrolledPast = useEventCallback((ids: number[]) => onScrolledPast?.(ids))
 
   return (
     <div
@@ -813,60 +804,16 @@ function EntryList({
                 <div className="flex h-9 items-end pb-1 text-xs font-semibold text-text-secondary">{row.label}</div>
               </div>
             ) : (
-              <ContextMenu items={buildEntryMenu(row.entry, { translatable })}>
-              <div
-                data-entry-id={row.entry.id}
-                data-active={row.entry.id === selectedEntryId}
-                onClick={() => onSelectEntry(row.entry.id)}
-                // 對應 Folo layouts/EntryItemWrapper.tsx:114-125：雙擊列項直接開原文
-                onDoubleClick={(e) => {
-                  if (isMobile) return
-                  e.preventDefault()
-                  e.stopPropagation()
-                  if (row.entry.url) window.open(row.entry.url, '_blank', 'noopener,noreferrer')
-                }}
-                onMouseEnter={() => {
-                  if (isMobile) return
-                  setHoverBarId(row.entry.id)
-                  if (!hoverMarkUnread || row.entry.read || isManuallyUnread(row.entry.id)) return
-                  hoverTimer.current = setTimeout(() => {
-                    if (onScrolledPast) onScrolledPast([row.entry.id])
-                    else toggleState(row.entry, { read: true })
-                  }, 233)
-                }}
-                onMouseLeave={(e) => {
-                  if (hoverTimer.current) clearTimeout(hoverTimer.current)
-                  const { relatedTarget, currentTarget } = e
-                  if (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)) return
-                  setHoverBarId((id) => (id === row.entry.id ? null : id))
-                }}
-                className={clsx(
-                  readableContentMaxWidth, 'pl-4 pr-3',
-                  view === 'SocialMedia' && '@[700px]:pl-6 @[1024px]:pr-4',
-                  'group/wrapper relative rounded-md duration-200 hover:bg-item-hover data-[active=true]:bg-item-active',
-                )}
-              >
-                {view === 'SocialMedia'
-                  ? <SocialMediaItem entry={row.entry} />
-                  : <ListItem entry={row.entry} />}
-                {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列，hover 才掛載）；
-                    AnimatePresence 讓進出有 opacity＋位移動畫 */}
-                <AnimatePresence>
-                  {!isMobile && (hoverBarId === row.entry.id || menuOpenId === row.entry.id) && (
-                    <EntryHoverActions
-                      key="hover-actions"
-                      entry={row.entry}
-                      toggleState={toggleState}
-                      actionIds={hoverActionIds}
-                      moreItems={buildEntryMenu(row.entry, { translatable })}
-                      isFirstItem={vi.index === 0}
-                      onMenuOpenChange={(open) => setMenuOpenId(open ? row.entry.id : null)}
-                      translatable={translatable}
-                    />
-                  )}
-                </AnimatePresence>
-              </div>
-              </ContextMenu>
+              <EntryRow
+                entry={row.entry}
+                view={view}
+                isActive={row.entry.id === selectedEntryId}
+                isFirstItem={vi.index === 0}
+                onSelect={selectEntry}
+                onScrolledPast={onScrolledPast ? scrolledPast : undefined}
+                hoverMarkUnread={hoverMarkUnread}
+                hoverActionIds={hoverActionIds}
+              />
             )}
           </div>
         )
@@ -874,3 +821,92 @@ function EntryList({
     </div>
   )
 }
+
+/* 一列文章。hover 狀態放在列自己裡面：原本放在整個列表上，滑鼠移進任何一列
+ * 就讓所有可見列（含 SocialMediaItem 的整段內文）一起重繪 */
+const EntryRow = memo(function EntryRow({
+  entry, view, isActive, isFirstItem, onSelect, onScrolledPast, hoverMarkUnread, hoverActionIds,
+}: {
+  entry: EntrySummary
+  view: string
+  isActive: boolean
+  isFirstItem: boolean
+  onSelect: (id: number) => void
+  onScrolledPast?: (ids: number[]) => void
+  hoverMarkUnread: boolean
+  hoverActionIds: string[] | undefined
+}) {
+  const queryClient = useQueryClient()
+  const toggleState = useCallback((e: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
+    setEntryState(queryClient, e.id, state), [queryClient])
+  const { buildEntryMenu } = useEntryActions()
+  // 社群貼文的選單有「翻譯／取消翻譯」，開關變動時要重算標籤
+  useEntryTranslationVersion()
+  const translatable = view === 'SocialMedia'
+  // 手機沒有 hover：不掛 hover 工具列（改長按開選單）、不做滑過標已讀、不做雙擊開原文。
+  // iOS 在 mouseover 讓畫面內容變化時會把第一下點擊當成 hover 吃掉，工具列一出現點文章就要點兩次
+  const isMobile = useMobile()
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }, [])
+  // 照 Folo EntryItemWrapper 的 showAction：hover 到哪列才「掛載」那列的工具列
+  // （不能常駐渲染再用 CSS 藏：幾十列隱形 backdrop-blur/Radix 元件會拖垮 GPU）
+  const [hovered, setHovered] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  return (
+    <ContextMenu items={() => buildEntryMenu(entry, { translatable })}>
+      <div
+        data-entry-id={entry.id}
+        data-active={isActive}
+        onClick={() => onSelect(entry.id)}
+        // 對應 Folo layouts/EntryItemWrapper.tsx:114-125：雙擊列項直接開原文
+        onDoubleClick={(e) => {
+          if (isMobile) return
+          e.preventDefault()
+          e.stopPropagation()
+          if (entry.url) window.open(entry.url, '_blank', 'noopener,noreferrer')
+        }}
+        onMouseEnter={() => {
+          if (isMobile) return
+          setHovered(true)
+          if (!hoverMarkUnread || entry.read || isManuallyUnread(entry.id)) return
+          hoverTimer.current = setTimeout(() => {
+            if (onScrolledPast) onScrolledPast([entry.id])
+            else toggleState(entry, { read: true })
+          }, 233)
+        }}
+        onMouseLeave={(e) => {
+          if (hoverTimer.current) clearTimeout(hoverTimer.current)
+          const { relatedTarget, currentTarget } = e
+          if (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)) return
+          setHovered(false)
+        }}
+        className={clsx(
+          readableContentMaxWidth, 'pl-4 pr-3',
+          view === 'SocialMedia' && '@[700px]:pl-6 @[1024px]:pr-4',
+          'group/wrapper relative rounded-md duration-200 hover:bg-item-hover data-[active=true]:bg-item-active',
+        )}
+      >
+        {view === 'SocialMedia'
+          ? <SocialMediaItem entry={entry} />
+          : <ListItem entry={entry} />}
+        {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列，hover 才掛載）；
+            AnimatePresence 讓進出有 opacity＋位移動畫 */}
+        <AnimatePresence>
+          {!isMobile && (hovered || menuOpen) && (
+            <EntryHoverActions
+              key="hover-actions"
+              entry={entry}
+              toggleState={toggleState}
+              actionIds={hoverActionIds}
+              moreItems={buildEntryMenu(entry, { translatable })}
+              isFirstItem={isFirstItem}
+              onMenuOpenChange={setMenuOpen}
+              translatable={translatable}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+    </ContextMenu>
+  )
+})

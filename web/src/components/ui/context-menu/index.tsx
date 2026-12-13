@@ -128,7 +128,17 @@ function renderContextItems(items: MenuItem[]) {
   })
 }
 
-export function ContextMenu({ items, children }: { items: MenuItem[]; children: ReactNode }) {
+/** 選單項目可以直接給陣列，或給函式在打開時才建：列表每一列都掛一個右鍵選單，
+ *  平常就把全部選單建好（還要掃一遍所有 feed 組「移動到資料夾」子選單）很浪費 */
+export type MenuItems = MenuItem[] | (() => MenuItem[])
+const resolveItems = (items: MenuItems) => (typeof items === 'function' ? items() : items)
+
+/* 只在選單打開（Content 掛載）時才 render，函式形式的 items 這時才會被呼叫 */
+function ContextItems({ items }: { items: MenuItems }) {
+  return <div className="relative">{renderContextItems(resolveItems(items))}</div>
+}
+
+export function ContextMenu({ items, children }: { items: MenuItems; children: ReactNode }) {
   const isMobile = useMobile()
   if (isMobile) return <LongPressMenu items={items}>{children}</LongPressMenu>
   return (
@@ -137,7 +147,7 @@ export function ContextMenu({ items, children }: { items: MenuItem[]; children: 
       <ContextMenuPrimitive.Portal>
         <ContextMenuPrimitive.Content className={menuContentStyle} onCloseAutoFocus={keepMovedFocus}>
           <MenuInnerGlow />
-          <div className="relative">{renderContextItems(items)}</div>
+          <ContextItems items={items} />
         </ContextMenuPrimitive.Content>
       </ContextMenuPrimitive.Portal>
     </ContextMenuPrimitive.Root>
@@ -217,8 +227,10 @@ export function DropdownMenu({ items, children, onOpenChange }: {
 const LONG_PRESS_MS = 500
 const MOVE_TOLERANCE = 10
 
-function LongPressMenu({ items, children }: { items: MenuItem[]; children: ReactNode }) {
+function LongPressMenu({ items, children }: { items: MenuItems; children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  // 長按觸發時才建選單；關閉動畫期間沿用同一份，sheet 不會先變空
+  const [resolved, setResolved] = useState<MenuItem[]>([])
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const startRef = useRef<{ x: number; y: number } | null>(null)
   const firedRef = useRef(false)
@@ -232,6 +244,7 @@ function LongPressMenu({ items, children }: { items: MenuItem[]; children: React
     cancel()
     firedRef.current = true
     navigator.vibrate?.(10)
+    setResolved(resolveItems(items))
     setOpen(true)
   }
 
@@ -267,7 +280,7 @@ function LongPressMenu({ items, children }: { items: MenuItem[]; children: React
       >
         {children}
       </div>
-      <MobileMenuSheet open={open} onOpenChange={setOpen} items={items} />
+      <MobileMenuSheet open={open} onOpenChange={setOpen} items={resolved} />
     </>
   )
 }

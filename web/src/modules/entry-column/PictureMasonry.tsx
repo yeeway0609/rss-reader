@@ -2,7 +2,7 @@
 // 佈局引擎用 Folo 同款 masonic（虛擬化，數千項不掉幀）；捲動容器綁自家的 div
 // （Folo 在 packages/internal/components 也是 vendor 了 masonic 來綁自訂 ScrollArea）
 // 媒體用 SwipeMedia（embla 滾輪切換、影片 hover 播放）；支援網格模式（pictureViewMasonry off）
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -126,8 +126,15 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     let timer: ReturnType<typeof setTimeout> | null = null
     const container = containerRef.current
     const offset = container ? container.offsetTop : 0
+    // 捲動事件一個 frame 可能來好幾次：每個 frame 最多更新一次 scrollTop（每次更新 masonic 都要重排可見卡片）
+    let frame = 0
     const onScroll = () => {
-      setScrollTop(el.scrollTop - offset)
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          setScrollTop(el.scrollTop - offset)
+        })
+      }
       setIsScrolling(true)
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => setIsScrolling(false), 150)
@@ -140,6 +147,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       el.removeEventListener('scroll', onScroll)
       ro.disconnect()
       if (timer) clearTimeout(timer)
+      cancelAnimationFrame(frame)
     }
   }, [scrollElement])
 
@@ -177,7 +185,21 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   useEffect(() => () => intersectionObserver?.disconnect(), [intersectionObserver])
 
   const itemRefs = useRef(new Map<number, HTMLElement>())
-  const registerRef = useCallback((entryId: number) => (el: HTMLElement | null) => {
+  /* 每個 entry 的 ref callback 快取起來：每次 render 都給新函式的話，React 會先用 null 再用元素
+   * 各呼叫一次，等於每張卡、每個捲動 frame 都對 IntersectionObserver unobserve＋observe 一輪
+   * （observe 還會補發一次回呼）。IO 換掉時快取一起重建 */
+  // intersectionObserver 不在 factory 裡用到，但快取的 callback 抓的是它，換掉時要整個作廢
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const refCallbacks = useMemo(() => new Map<number, (el: HTMLElement | null) => void>(), [intersectionObserver])
+  const registerRef = useCallback((entryId: number) => {
+    const cached = refCallbacks.get(entryId)
+    if (cached) return cached
+    const callback = makeRegisterRef(entryId)
+    refCallbacks.set(entryId, callback)
+    return callback
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refCallbacks])
+  const makeRegisterRef = (entryId: number) => (el: HTMLElement | null) => {
     if (el) {
       itemRefs.current.set(entryId, el)
       intersectionObserver?.observe(el)
@@ -195,7 +217,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       if (prev) intersectionObserver?.unobserve(prev)
       itemRefs.current.delete(entryId)
     }
-  }, [intersectionObserver])
+  }
 
   const openLightbox = useCallback((entry: EntrySummary, index = 0) => {
     const el = itemRefs.current.get(entry.id)
@@ -231,7 +253,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       masonry
       ratio={ratios.get(entry.media.find((m) => m.type === 'photo')?.url ?? entry.image ?? '')}
       onReportRatio={reportRatio}
-      onPreview={(_media, index) => openLightbox(entry, index ?? 0)}
+      onOpenLightbox={openLightbox}
       imageOnly={imageOnly}
       isActive={entry.id === selectedEntryId}
       selectMode={selectMode}
@@ -314,7 +336,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
                   masonry={false}
                   ratio={ratios.get(entry.media.find((m) => m.type === 'photo')?.url ?? entry.image ?? '')}
                   onReportRatio={reportRatio}
-                  onPreview={(_media, index) => openLightbox(entry, index ?? 0)}
+                  onOpenLightbox={openLightbox}
                   imageOnly={imageOnly}
                   isActive={entry.id === selectedEntryId}
                   selectMode={selectMode}
@@ -345,13 +367,14 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
 }
 
 /* 對應 picture-item.tsx 的 PictureWaterFallItem：SwipeMedia + GridItemFooter */
-function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onPreview, imageOnly, isActive, selectMode, isSelected, onToggleSelect, className, registerRef }: {
+/* memo：masonic 每次捲動都會重新 render 可見的格子，props 沒變的卡片就跳過 */
+const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onOpenLightbox, imageOnly, isActive, selectMode, isSelected, onToggleSelect, className, registerRef }: {
   entry: EntrySummary
   itemWidth: number
   masonry: boolean
   ratio: number | undefined
   onReportRatio: (url: string, ratio: number) => void
-  onPreview: (media: MediaItem[], index?: number) => void
+  onOpenLightbox: (entry: EntrySummary, index: number) => void
   imageOnly: boolean
   /** 目前選取（對應 Folo picture-item.tsx:73,111-113 的 isActive 視覺） */
   isActive?: boolean
@@ -365,6 +388,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
   const media = entry.media.length ? entry.media : (entry.image ? [{ url: entry.image, type: 'photo' as const }] : [])
   const firstPhoto = media.find((m) => m.type === 'photo')?.url
   const [slide, setSlide] = useState(0)
+  const onPreview = useCallback((_media: MediaItem[], index?: number) => onOpenLightbox(entry, index ?? 0), [onOpenLightbox, entry])
   const mediaLink = getMediaPermalink(entry.url, media[slide], slide)
   const mediaHeight = masonry
     ? (firstPhoto || media.length ? itemWidth / (ratio ?? 1) : undefined)
@@ -381,7 +405,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
   const isMobile = useMobile()
 
   return (
-    <ContextMenu items={buildEntryMenu(entry, { mediaCard: true })}>
+    <ContextMenu items={() => buildEntryMenu(entry, { mediaCard: true })}>
     <div
       ref={registerRef}
       data-entry-id={entry.id}
@@ -468,7 +492,7 @@ function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio,
     </div>
     </ContextMenu>
   )
-}
+})
 
 /* 單張媒體的永久連結：目前只有 X 的貼文網址有這種格式（<status>/photo/N、<status>/video/N，
  * N 從 1 起算、照貼文內的媒體順序）。其他來源回 null，不顯示按鈕 */

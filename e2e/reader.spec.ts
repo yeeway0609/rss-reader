@@ -111,3 +111,20 @@ test('按需載入的頁面：設定、發現都打得開', async ({ page }) => 
   await expect(page).toHaveURL(/\/discover$/)
   await expect(page.getByRole('heading', { name: '發現' })).toBeVisible()
 })
+
+test('列表：滑過才出現工具列，右鍵選單打開時才建', async ({ page }) => {
+  const row = page.locator('[data-entry-id]', { hasText: 'CSS anchor positioning' })
+  const other = page.locator('[data-entry-id]', { hasText: 'Understanding SQLite WAL' })
+  await expect(row.getByTitle('更多操作')).toHaveCount(0)
+  await row.hover()
+  await expect(row.getByTitle('更多操作')).toBeVisible()
+  // 換到別列：原本那列的工具列收掉，只有滑到的那列有
+  await other.hover()
+  await expect(other.getByTitle('更多操作')).toBeVisible()
+  await expect(row.getByTitle('更多操作')).toHaveCount(0)
+
+  await row.click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: '在新分頁中開啟' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
+})

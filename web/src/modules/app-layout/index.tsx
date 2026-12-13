@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { MotionConfig } from 'motion/react'
 import { useMobile } from '@/hooks/useMobile'
 import { useStableValue } from '@/hooks/useStableValue'
+import { useEventCallback } from '@/hooks/useEventCallback'
 import { MobileLayout } from './mobile'
 import type { EntrySummary, Feed, SearchEntry } from '@/api'
 
@@ -26,6 +27,8 @@ import type { EntrySummary, Feed, SearchEntry } from '@/api'
 const FEED_COL_WIDTH = 200
 const ENTRY_COL_DEFAULT = 450
 const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
+
+const NO_FEEDS: Feed[] = []
 
 export default function App() {
   const params = useParams<{ timelineId?: string; feedId?: string; entryId?: string }>()
@@ -80,9 +83,10 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryClient, navigate, params.timelineId, params.feedId, feedsQuery.data, isMobile, selectedEntryId])
 
-  const changeSelection = useCallback((sel: Selection) => {
+  const changeSelection = useEventCallback((sel: Selection) => {
     navigate(selectionToPath(sel))
-  }, [navigate])
+  })
+  const openDiscover = useEventCallback(() => navigate('/discover'))
 
   /* 搜尋結果跳轉：目標文章不一定在目前的視圖／訂閱源，改用它自己的 group + feedId 組路由 */
   const openSearchEntry = useCallback((entry: SearchEntry) => {
@@ -244,19 +248,28 @@ export default function App() {
 
   const showRightColumn = !wideMode
 
+  // 下面這些都會傳進 memo 的側欄／context：身分要穩定，不然每點一篇文章整片重繪
+  const feeds = feedsQuery.data ?? NO_FEEDS
+  const entryActionsValue = useMemo(() => ({
+    feeds,
+    openMoveFeed: setMoveFeed,
+    openGallery: (entry: EntrySummary, index = 0) => setGallery({ entry, index }),
+  }), [feeds])
+  // 已有資料時背景重抓失敗就沿用舊資料，只有完全沒資料才算載入失敗
+  const loadFailed = feedsQuery.isError && !feedsQuery.data
+  const refetchFeeds = feedsQuery.refetch
+  const feedsLoadError = useMemo(
+    () => (loadFailed ? { isRetrying: feedsQuery.isFetching, onRetry: () => void refetchFeeds() } : undefined),
+    [loadFailed, feedsQuery.isFetching, refetchFeeds],
+  )
+
   return (
     <MotionConfig reducedMotion="user">
-    <EntryActionsContext.Provider
-      value={{
-        feeds: feedsQuery.data ?? [],
-        openMoveFeed: setMoveFeed,
-        openGallery: (entry, index = 0) => setGallery({ entry, index }),
-      }}
-    >
+    <EntryActionsContext.Provider value={entryActionsValue}>
     <div className={'relative z-0 flex h-dvh overflow-hidden bg-background text-text' + (isMobile ? ' flex-col' : '')}>
       {isMobile ? (
         <MobileLayout
-          feeds={feedsQuery.data ?? []}
+          feeds={feeds}
           isFeedsLoading={feedsQuery.isPending}
           selection={selection}
           onChangeSelection={changeSelection}
@@ -268,23 +281,20 @@ export default function App() {
       ) : (
       <>
       <SubscriptionColumn
-        feeds={feedsQuery.data ?? []}
+        feeds={feeds}
         selection={selection}
         onSelect={changeSelection}
-        onOpenDiscover={() => navigate('/discover')}
+        onOpenDiscover={openDiscover}
         width={FEED_COL_WIDTH}
         renamingFeedId={renamingFeedId}
         onRenamingFeedIdChange={setRenamingFeedId}
         isFeedsLoading={feedsQuery.isPending}
-        // 已有資料時背景重抓失敗就沿用舊資料，只有完全沒資料才算載入失敗
-        feedsLoadError={feedsQuery.isError && !feedsQuery.data
-          ? { isRetrying: feedsQuery.isFetching, onRetry: () => void feedsQuery.refetch() }
-          : undefined}
+        feedsLoadError={feedsLoadError}
       />
 
       <main className="flex min-w-0 flex-1 bg-background">
         {showDiscover ? (
-          <DiscoverPage feeds={feedsQuery.data ?? []} onClose={closeDiscover} />
+          <DiscoverPage feeds={feeds} onClose={closeDiscover} />
         ) : (
         <div className="flex h-full min-w-0 flex-1">
           {/* 第二欄：entry list（非寬模式時固定 450px，第三欄常駐） */}
@@ -298,7 +308,7 @@ export default function App() {
           >
             <EntryColumn
               selection={selection}
-              feeds={feedsQuery.data ?? []}
+              feeds={feeds}
               selectedEntryId={selectedEntryId}
               onSelectEntry={selectEntry}
             />
@@ -339,7 +349,7 @@ export default function App() {
       {moveFeed && (
         <MoveFeedModal
           feed={moveFeed}
-          feeds={feedsQuery.data ?? []}
+          feeds={feeds}
           onClose={() => setMoveFeed(null)}
         />
       )}
