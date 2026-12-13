@@ -42,8 +42,6 @@ export interface Settings {
   codeHighlightThemeLight: string
   codeHighlightThemeDark: string
   guessCodeLanguage: boolean
-  /** 稍後閱讀的文章不是目標語言時自動翻譯（後端在 GET /api/entries/:id 判斷） */
-  readLaterAutoTranslate: boolean
   /** 稍後閱讀的文章混在視圖時間軸裡（後端在 GET /api/entries 判斷；關掉後只在稍後閱讀自己的列表看得到） */
   readLaterInTimeline: boolean
   /** 閱讀面板工具欄順序（A1 自訂工具欄；id 見 entry-actions.tsx） */
@@ -127,7 +125,6 @@ export const defaultSettings: Settings = {
   codeHighlightThemeLight: 'github-light',
   codeHighlightThemeDark: 'github-dark',
   guessCodeLanguage: true,
-  readLaterAutoTranslate: true,
   readLaterInTimeline: true,
   toolbarMain: ['zoomOut', 'zoomIn', 'readability', 'translate', 'translationOnly', 'star', 'markUnread', 'openInNewTab'],
   toolbarMore: ['markAboveAsRead', 'markBelowAsRead', 'imageGallery', 'copyLink'],

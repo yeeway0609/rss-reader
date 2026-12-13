@@ -2,10 +2,9 @@
 // 先建一筆只有網址的佔位文章就回應（捷徑不用等抓取），全文在背景抓好再補上；
 // 抓不到的話佔位文章留著，打開時前端看到沒有 content 會自動開全文模式再試一次
 import {
-  findReadLaterEntry, insertReadLaterEntry, bumpReadLaterEntry, updateReadLaterEntry, getSettings,
+  findReadLaterEntry, insertReadLaterEntry, bumpReadLaterEntry, updateReadLaterEntry,
 } from './db.js'
 import { fetchPage, parsePage, extractArticle, PageError } from './readability.js'
-import { TRANSLATION_DEFAULTS } from './translate.js'
 
 export class ReadLaterError extends Error {
   constructor(message, status = 400) {
@@ -33,34 +32,6 @@ export function normalizeUrl(raw) {
 }
 
 const hostOf = (url) => new URL(url).hostname.replace(/^www\./, '')
-
-/* ---- 語言判斷：決定要不要自動翻譯 ---- */
-const count = (text, re) => text.match(re)?.length ?? 0
-
-/** 粗略判斷文字的語言：zh / ja / ko / en（拉丁字母）/ other；文字太少回 null */
-export function detectLang(text) {
-  const sample = String(text ?? '').slice(0, 5000)
-  const letters = count(sample, /\p{L}/gu)
-  if (letters < 40) return null
-  const kana = count(sample, /[\p{Script=Hiragana}\p{Script=Katakana}]/gu)
-  const hangul = count(sample, /\p{Script=Hangul}/gu)
-  const han = count(sample, /\p{Script=Han}/gu)
-  const latin = count(sample, /\p{Script=Latin}/gu)
-  if (kana / letters > 0.05) return 'ja'
-  if (hangul / letters > 0.2) return 'ko'
-  if (han / letters > 0.3) return 'zh'
-  if (latin / letters > 0.6) return 'en'
-  return 'other'
-}
-
-/** 稍後閱讀的文章要不要自動翻譯：設定開著、翻譯服務設好了，而且文章語言跟目標語言不同 */
-export function shouldAutoTranslate(lang) {
-  const settings = getSettings()
-  if (settings.readLaterAutoTranslate === false) return false
-  const cfg = { ...TRANSLATION_DEFAULTS, ...settings.translation }
-  if (!cfg.baseUrl || !cfg.model || !lang) return false
-  return lang !== cfg.targetLang.split('-')[0]
-}
 
 /* ---- 抽 metadata ---- */
 function meta(document, ...keys) {
@@ -116,7 +87,6 @@ export function articleFromHtml(html, pageUrl) {
     publishedAt: metaInfo.publishedAt ?? parseDate(article.publishedTime),
     content: article.content,
     snippet: (article.excerpt?.trim() || text).slice(0, 240),
-    lang: detectLang(text),
   }
 }
 

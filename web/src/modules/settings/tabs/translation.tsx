@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { SectionTitle, SettingRow } from '../control'
 import { Select } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { useSettings, type TranslationDisplayMode, type TranslationSettings } from '@/atoms/settings'
 import { api } from '@/api'
@@ -114,16 +113,6 @@ export function TranslationTab() {
             { value: 'translation-only', label: t('lite.translation.translation_only') },
           ]}
           onChange={(v) => setPreference({ displayMode: v })}
-        />
-      </SettingRow>
-      <SettingRow label={t('lite.translation.read_later_auto')} description={t('lite.translation.read_later_auto_description')}>
-        <Switch
-          checked={settings.readLaterAutoTranslate}
-          onChange={(v) => {
-            set('readLaterAutoTranslate', v)
-            // 自動翻譯的判斷在條目 API 裡，已快取的條目要重抓才會套用
-            queryClient.invalidateQueries({ queryKey: ['entry'] })
-          }}
         />
       </SettingRow>
     </div>

@@ -15,7 +15,7 @@ import {
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
-import { saveReadLater, shouldAutoTranslate, ReadLaterError } from './read-later.js'
+import { saveReadLater, ReadLaterError } from './read-later.js'
 import { prepareEntryTranslation, testTranslation, TranslateError } from './translate.js'
 import { importOpml, buildOpml, OpmlError } from './opml.js'
 import { runBackup, s3Config } from './backup.js'
@@ -88,8 +88,6 @@ app.get('/api/search', (c) => {
 app.get('/api/entries/:id', (c) => {
   const entry = getEntry(Number(c.req.param('id')))
   if (!entry) return notFound(c)
-  // 稍後閱讀的文章語言各不相同，自動翻譯看的是這篇的語言，不是 feed 的開關
-  if (entry.feedKind === 'read_later') entry.feedAutoTranslate = shouldAutoTranslate(entry.lang) ? 1 : 0
   return c.json(entry)
 })
 

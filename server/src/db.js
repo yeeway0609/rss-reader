@@ -61,10 +61,9 @@ if (!feedCols.includes('auto_translate')) db.exec('ALTER TABLE feeds ADD COLUMN 
 // feeds.kind：'rss' 一般訂閱；'read_later' 稍後閱讀（內建、不抓取、不匯出、不清理）
 if (!feedCols.includes('kind')) db.exec("ALTER TABLE feeds ADD COLUMN kind TEXT NOT NULL DEFAULT 'rss'")
 // 稍後閱讀的文章來自各個網站，列表的來源名稱用網站名稱而不是 feed 標題；
-// published_at 存的是加入清單的時間（列表照它排序），原文發布時間另存；lang 用來決定要不要自動翻譯
+// published_at 存的是加入清單的時間（列表照它排序），原文發布時間另存
 if (!entryCols.includes('site_name')) db.exec('ALTER TABLE entries ADD COLUMN site_name TEXT')
 if (!entryCols.includes('original_published_at')) db.exec('ALTER TABLE entries ADD COLUMN original_published_at INTEGER')
-if (!entryCols.includes('lang')) db.exec('ALTER TABLE entries ADD COLUMN lang TEXT')
 
 export const READ_LATER_URL = 'local://read-later'
 
@@ -280,7 +279,7 @@ export function getEntry(id) {
     SELECT e.id, e.feed_id AS feedId, e.guid, e.title, e.url, e.author, e.content, e.image, e.media,
            e.published_at AS publishedAt, e.read, e.starred, ${ENTRY_SOURCE_COLS},
            f.image AS feedImage, f.auto_readability AS feedAutoReadability, f.auto_translate AS feedAutoTranslate,
-           f.kind AS feedKind, e.original_published_at AS originalPublishedAt, e.lang
+           f.kind AS feedKind, e.original_published_at AS originalPublishedAt
     FROM entries e JOIN feeds f ON f.id = e.feed_id
     WHERE e.id = ?
   `).get(id)
@@ -346,9 +345,9 @@ export function deleteReadLaterEntry(id) {
 export function updateReadLaterEntry(id, a) {
   db.prepare(`
     UPDATE entries SET title = ?, author = ?, content = ?, snippet = ?, image = ?,
-      site_name = ?, original_published_at = ?, lang = ?
+      site_name = ?, original_published_at = ?
     WHERE id = ?
-  `).run(a.title, a.author, a.content, a.snippet, a.image, a.siteName, a.publishedAt, a.lang, id)
+  `).run(a.title, a.author, a.content, a.snippet, a.image, a.siteName, a.publishedAt, id)
 }
 
 /* ---- 資料管理 ---- */

@@ -68,8 +68,6 @@
   "lite.translation.preferences": "Translation preferences",
   "lite.translation.target_lang": "Target language",
   "lite.translation.display_mode": "Default display",
-  "lite.translation.read_later_auto": "Auto-translate Read Later",
-  "lite.translation.read_later_auto_description": "Translate Read Later articles automatically when they aren't in the target language",
   "lite.translation.translation_only": "Translation only",
   "lite.secret.placeholder": "Already set. Leave blank to keep it.",
   "lite.test_connection": "Test connection",

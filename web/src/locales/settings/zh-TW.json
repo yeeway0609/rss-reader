@@ -68,8 +68,6 @@
   "lite.translation.preferences": "翻譯偏好",
   "lite.translation.target_lang": "目標語言",
   "lite.translation.display_mode": "預設顯示方式",
-  "lite.translation.read_later_auto": "稍後閱讀自動翻譯",
-  "lite.translation.read_later_auto_description": "稍後閱讀的文章不是目標語言時，打開就自動翻譯",
   "lite.translation.translation_only": "只顯示譯文",
   "lite.secret.placeholder": "已設定，留空則不變更",
   "lite.test_connection": "測試連線",
