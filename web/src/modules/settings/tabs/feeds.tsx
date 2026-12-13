@@ -261,21 +261,6 @@ export function SettingFeedsTab() {
     onSettled: () => queryClient.invalidateQueries(),
   })
 
-  const HeaderButton = ({ field, className, children }: {
-    field: SortField
-    className?: string
-    children: React.ReactNode
-  }) => (
-    <button
-      type="button"
-      className={cn('text-left transition-colors hover:text-text', className)}
-      onClick={() => handleSort(field)}
-    >
-      {children}
-      {sortField === field && <span className="ml-1">{sortDirection === 'asc' ? '↑' : '↓'}</span>}
-    </button>
-  )
-
   return (
     <section ref={sectionRef} className="relative flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-8 max-md:px-4 max-md:pt-3">
@@ -320,10 +305,10 @@ export function SettingFeedsTab() {
             <div className="flex items-center justify-center">
               <CheckboxLite checked={isAllSelected} onChange={toggleAll} />
             </div>
-            <HeaderButton field="name">{t('feeds.tableHeaders.name')}</HeaderButton>
-            <HeaderButton field="view" className={cn('ml-4', DESKTOP_ONLY)}>{t('feeds.tableHeaders.view')}</HeaderButton>
+            <HeaderButton field="name" sortField={sortField} sortDirection={sortDirection} onSort={handleSort}>{t('feeds.tableHeaders.name')}</HeaderButton>
+            <HeaderButton field="view" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} className={cn('ml-4', DESKTOP_ONLY)}>{t('feeds.tableHeaders.view')}</HeaderButton>
             <div className={cn('text-left', DESKTOP_ONLY)}>{t('feed_form.category', { ns: 'app' })}</div>
-            <HeaderButton field="unread" className="text-center">{t('words.unread', { ns: 'app' })}</HeaderButton>
+            <HeaderButton field="unread" sortField={sortField} sortDirection={sortDirection} onSort={handleSort} className="text-center">{t('words.unread', { ns: 'app' })}</HeaderButton>
             <div className={cn('text-nowrap text-center', DESKTOP_ONLY)}>{t('lite.feeds.column.auto_readability')}</div>
             <div className={cn('text-nowrap text-center', DESKTOP_ONLY)}>{t('lite.feeds.column.auto_translate')}</div>
           </div>
@@ -465,6 +450,27 @@ export function SettingFeedsTab() {
         return dialogEl ? createPortal(batchBar, dialogEl) : batchBar
       })()}
     </section>
+  )
+}
+
+/* 放在元件外：定義在 render 裡的話每次重繪都是新的元件型別，按鈕會整個重掛 */
+function HeaderButton({ field, sortField, sortDirection, onSort, className, children }: {
+  field: SortField
+  sortField: SortField
+  sortDirection: SortDirection
+  onSort: (field: SortField) => void
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className={cn('text-left transition-colors hover:text-text', className)}
+      onClick={() => onSort(field)}
+    >
+      {children}
+      {sortField === field && <span className="ml-1">{sortDirection === 'asc' ? '↑' : '↓'}</span>}
+    </button>
   )
 }
 

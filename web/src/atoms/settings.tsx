@@ -258,8 +258,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const settings: Settings = {
     ...raw,
     // 後端回的 s3 缺欄位（舊設定、或 secret 被遮蔽）時補回預設值，避免 undefined 灌進 input
-    s3: { ...defaultS3Settings, ...(raw.s3 ?? {}) },
-    translation: { ...defaultTranslationSettings, ...(raw.translation ?? {}) },
+    s3: { ...defaultS3Settings, ...raw.s3 },
+    translation: { ...defaultTranslationSettings, ...raw.translation },
     toolbarMain,
     toolbarMore,
     oldestFirst: normalizePerView(raw.oldestFirst, defaultSettings.oldestFirst),
@@ -300,10 +300,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [setMany])
 
   /* 套用外觀副作用 */
+  const accent = resolveAccent(settings)
   useEffect(() => {
-    document.documentElement.style.setProperty('--accent', resolveAccent(settings))
+    document.documentElement.style.setProperty('--accent', accent)
     document.documentElement.style.fontSize = `${settings.uiTextSize}px`
-  }, [settings.accentColor, settings.customAccentColor, settings.uiTextSize])
+  }, [accent, settings.uiTextSize])
 
   /* 介面語言 */
   useEffect(() => {

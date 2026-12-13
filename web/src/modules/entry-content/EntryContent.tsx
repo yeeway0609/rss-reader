@@ -103,7 +103,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     setReadabilityOn(false)
     setTranslateOn(false)
     setTranslationOnly(defaultTranslationOnly)
-  }, [entryId])
+  }, [entryId]) // eslint-disable-line react-hooks/exhaustive-deps
   // 對應 Folo modules/entry-content/EntryContent.tsx:117-129：切文章時閱讀區捲回頂端
   useEffect(() => {
     const el = scrollElRef.current
@@ -208,7 +208,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
       }
     })()
     return () => { cancelled = true }
-  }, [displayContent, settings.codeHighlightThemeLight, settings.codeHighlightThemeDark, settings.guessCodeLanguage])
+  }, [displayContent, settings.codeHighlightThemeLight, settings.codeHighlightThemeDark, settings.guessCodeLanguage, t])
 
   /* header 需要的狀態與操作（桌面 EntryHeader／手機 MobileEntryHeader 共用） */
   const controls: ReaderControls = {

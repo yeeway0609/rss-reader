@@ -105,7 +105,7 @@ export async function runBackup() {
         unlinkSync(join(dir, name))
       } catch { /* 留在暫存區也好過刪掉 */ }
     }
-    throw new Error(`${err.message}（已將本次備份留在 ${BACKUP_DIR}）`)
+    throw new Error(`${err.message}（已將本次備份留在 ${BACKUP_DIR}）`, { cause: err })
   }
 
   for (const name of [file, opml]) unlinkSync(join(dir, name))

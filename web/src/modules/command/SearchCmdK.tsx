@@ -16,6 +16,8 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { PaperIcon, RssIcon, SadIcon, SearchIcon } from '@/components/icons'
 
 const EMPTY: SearchResult = { entries: [], feeds: [] }
+const NO_ENTRIES: SearchResult['entries'] = []
+const NO_FEEDS: SearchResult['feeds'] = []
 
 /* Folo 的分頁渲染（pageSize 16）：後端已限量 50 筆，這裡沿用同樣的漸進渲染避免一次塞滿列表 */
 const PAGE_SIZE = 16
@@ -93,8 +95,9 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
   }, [isCompositionRef, onClose])
 
   /* Folo 的漸進渲染：先填滿文章，剩餘額度才給訂閱源 */
-  const entries = type === 'feed' ? [] : result.entries
-  const feeds = type === 'entry' ? [] : result.feeds
+  // 篩掉的那組用固定的空陣列：每次 render 都 new 一個 [] 的話，下面的 useMemo 每次都會重算
+  const entries = type === 'feed' ? NO_ENTRIES : result.entries
+  const feeds = type === 'entry' ? NO_FEEDS : result.feeds
   const shown = (page + 1) * PAGE_SIZE
   const renderedEntries = useMemo(() => entries.slice(0, shown), [entries, shown])
   const renderedFeeds = useMemo(

@@ -322,7 +322,7 @@ export async function previewFeed(rawUrl) {
     const match = /<link[^>]+rel=["']alternate["'][^>]+type=["']application\/(?:rss|atom)\+xml["'][^>]*>/i.exec(html)
       ?? /<link[^>]+type=["']application\/(?:rss|atom)\+xml["'][^>]+rel=["']alternate["'][^>]*>/i.exec(html)
     const href = match && /href=["']([^"']+)["']/i.exec(match[0])?.[1]
-    if (!href) throw new Error(`不是有效的 feed，頁面裡也找不到 feed 連結（${String(err.message ?? err).slice(0, 80)}）`)
+    if (!href) throw new Error(`不是有效的 feed，頁面裡也找不到 feed 連結（${String(err.message ?? err).slice(0, 80)}）`, { cause: err })
     const feedUrl = new URL(href, res.url ?? url).href
     const parsed = await parser.parseURL(feedUrl)
     return {

@@ -45,8 +45,6 @@ const CANDIDATE_TAGS = new Set([
   'p', 'div', 'section', 'article', 'aside', 'header', 'footer', 'main',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'figcaption', 'li', 'dt', 'dd', 'td', 'th', 'summary',
 ])
-/** 這些區塊在後面插一個同名兄弟會破壞結構（多一個項目符號、多一格），譯文改插在元素內部 */
-const INNER_TAGS = new Set(['li', 'dt', 'dd', 'td', 'th', 'summary'])
 /** 整棵子樹都不翻 */
 const SKIP_TAGS = new Set(['pre', 'script', 'style', 'svg', 'math', 'video', 'audio', 'iframe', 'noscript'])
 /** 原樣保留在譯文裡、不送去翻的行內元素 */
@@ -460,7 +458,7 @@ async function translateTexts(cfg, texts, onSegment, signal) {
 /* ---- 對外 ---- */
 
 export function translationConfig() {
-  const cfg = { ...TRANSLATION_DEFAULTS, ...(getSettings().translation ?? {}) }
+  const cfg = { ...TRANSLATION_DEFAULTS, ...getSettings().translation }
   if (!cfg.baseUrl || !cfg.model) throw new TranslateError('請先到設定填入翻譯服務的 API 位址與模型', 400)
   return cfg
 }

@@ -763,7 +763,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
   const containsRenamingFeed = feeds.some((f) => f.id === dnd.renamingFeedId)
   useEffect(() => {
     if (containsRenamingFeed) setOpen(true)
-  }, [containsRenamingFeed])
+  }, [containsRenamingFeed, setOpen])
 
   /* 從 ⌘K、文章欄或深層連結開到這個資料夾裡的 feed：展開資料夾並把該列捲進可視範圍（對應 Folo 2a20f99e3）。
    * 只在選中的 feed「換了」才做，使用者之後自己收合就不再硬撐開 */
@@ -784,7 +784,7 @@ function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, b
     // 已展開就直接捲；收合中的話列還沒掛上，等展開動畫跑完（onAnimationComplete）再捲，高度還在長時位置不準
     if (open) scrollToSelectedFeed()
     else setOpen(true)
-  }, [selection.feedId, containsSelectedFeed, open, scrollToSelectedFeed])
+  }, [selection.feedId, containsSelectedFeed, open, scrollToSelectedFeed, setOpen])
 
   return (
     <div>

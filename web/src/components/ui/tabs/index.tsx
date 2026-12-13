@@ -153,6 +153,7 @@ const TabsTrigger = ({
         "inline-flex items-center justify-center whitespace-nowrap px-3 text-sm font-medium ring-offset-background transition-colors disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-text",
         "group relative z-[1]",
         tabsTriggerVariants({ variant }),
+        className,
       )}
       {...props}
     >

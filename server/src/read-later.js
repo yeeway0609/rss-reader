@@ -25,6 +25,8 @@ export function normalizeUrl(raw) {
   let url
   try { url = new URL(candidate) } catch { throw new ReadLaterError('網址格式不正確') }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new ReadLaterError('只支援 http／https 網址')
+  // 先複製成陣列再刪：邊走 searchParams 的 iterator 邊 delete，會跳過緊接在被刪參數後面的那一個
+  // oxlint-disable-next-line unicorn/no-useless-spread
   for (const key of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(key)) url.searchParams.delete(key)
   url.hash = ''
   return url.href
@@ -55,7 +57,7 @@ export function detectLang(text) {
 export function shouldAutoTranslate(lang) {
   const settings = getSettings()
   if (settings.readLaterAutoTranslate === false) return false
-  const cfg = { ...TRANSLATION_DEFAULTS, ...(settings.translation ?? {}) }
+  const cfg = { ...TRANSLATION_DEFAULTS, ...settings.translation }
   if (!cfg.baseUrl || !cfg.model || !lang) return false
   return lang !== cfg.targetLang.split('-')[0]
 }

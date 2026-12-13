@@ -122,7 +122,10 @@ function DroppableContainer({ id, children }: { id: string; children: ReactNode 
 function CustomizeToolbarContent() {
   const { t } = useTranslation('settings')
   const { settings, set, setMany } = useSettings()
-  const actionOrder = { main: settings.toolbarMain, more: settings.toolbarMore }
+  const actionOrder = useMemo(
+    () => ({ main: settings.toolbarMain, more: settings.toolbarMore }),
+    [settings.toolbarMain, settings.toolbarMore],
+  )
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -160,7 +163,7 @@ function CustomizeToolbarContent() {
     const newIndex = items.indexOf(overId)
     if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return
     set(list === 'main' ? 'toolbarMain' : 'toolbarMore', arrayMove(items, oldIndex, newIndex))
-  }, [actionOrder.main, actionOrder.more, set, setMany])
+  }, [actionOrder, set, setMany])
 
   const resetActionOrder = () => {
     setMany({ toolbarMain: defaultSettings.toolbarMain, toolbarMore: defaultSettings.toolbarMore })

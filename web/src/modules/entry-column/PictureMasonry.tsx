@@ -287,7 +287,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     if (prev === undefined || prev === selectedEntryId || selectedEntryId == null || !scrollElement) return
     const el = itemRefs.current.get(selectedEntryId)
     if (el) scrollElementIntoView(scrollElement, el, GUTTER / 2)
-  }, [selectedEntryId, scrollElement])
+  }, [selectedEntryId, scrollElement, GUTTER])
 
   return (
     <div ref={containerRef} className="mx-4 select-none pt-4">
