@@ -3,10 +3,10 @@ import sanitizeHtml from 'sanitize-html'
 import { parseHTML } from 'linkedom'
 import { allFeedRows, db, insertEntry, setFeedFetchResult } from './db.js'
 import { prefetchImages } from './img-cache.js'
+import { fetchText } from './fetch-text.js'
 
+// 只用 parseString：抓取與解碼由 parseFeedUrl 負責
 const parser = new Parser({
-  timeout: 20000,
-  headers: { 'User-Agent': 'folo-lite/1.0 (+self-hosted RSS reader)' },
   customFields: {
     item: [
       ['media:content', 'mediaContent', { keepArray: true }],
@@ -14,6 +14,18 @@ const parser = new Parser({
     ],
   },
 })
+
+/** 抓 feed 並依實際編碼解碼後再交給 rss-parser（parseURL 只認 UTF-8 等幾種，Big5 的 feed 會變亂碼） */
+async function parseFeedUrl(url) {
+  const { text } = await fetchText(url, {
+    timeout: 20000,
+    headers: {
+      'User-Agent': 'folo-lite/1.0 (+self-hosted RSS reader)',
+      Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8',
+    },
+  })
+  return parser.parseString(text)
+}
 
 const CONCURRENCY = 8
 
@@ -258,7 +270,7 @@ function toEntry(feed, item) {
 
 export async function fetchFeed(feed) {
   try {
-    const parsed = await parser.parseURL(resolveUrl(feed.url))
+    const parsed = await parseFeedUrl(resolveUrl(feed.url))
     let added = 0
     // 非首次抓取時，超過 7 天的舊文以「已讀」寫入：
     // 否則資料清理刪掉的舊文（feed 裡還列著）下次抓取會復活成未讀
@@ -302,7 +314,7 @@ export async function previewFeed(rawUrl) {
     ? 'https://rsshub.app/' + rawUrl.slice('rsshub://'.length)
     : rawUrl
   try {
-    const parsed = await parser.parseURL(resolveUrl(url))
+    const parsed = await parseFeedUrl(resolveUrl(url))
     return {
       feedUrl: url,
       title: parsed.title ?? url,
@@ -314,17 +326,20 @@ export async function previewFeed(rawUrl) {
     }
   } catch (err) {
     // 可能給的是網頁網址：抓 HTML 找 <link rel="alternate">
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(15000),
+    const notFeed = (cause) => new Error(`不是有效的 feed，頁面裡也找不到 feed 連結（${String(err.message ?? err).slice(0, 80)}）`, { cause })
+    const res = await fetchText(url, {
+      timeout: 15000,
       headers: { 'User-Agent': 'Mozilla/5.0 (folo-lite feed discovery)' },
-    })
-    const html = await res.text()
+      // 跟原本一樣不看狀態碼：有些站的錯誤頁、擋爬頁裡仍然有 feed 連結
+      anyStatus: true,
+    }).catch((e) => { throw notFeed(e) })
+    const html = res.text
     const match = /<link[^>]+rel=["']alternate["'][^>]+type=["']application\/(?:rss|atom)\+xml["'][^>]*>/i.exec(html)
       ?? /<link[^>]+type=["']application\/(?:rss|atom)\+xml["'][^>]+rel=["']alternate["'][^>]*>/i.exec(html)
     const href = match && /href=["']([^"']+)["']/i.exec(match[0])?.[1]
-    if (!href) throw new Error(`不是有效的 feed，頁面裡也找不到 feed 連結（${String(err.message ?? err).slice(0, 80)}）`, { cause: err })
+    if (!href) throw notFeed(err)
     const feedUrl = new URL(href, res.url ?? url).href
-    const parsed = await parser.parseURL(feedUrl)
+    const parsed = await parseFeedUrl(feedUrl)
     return {
       feedUrl,
       title: parsed.title ?? feedUrl,

@@ -3,26 +3,29 @@ import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
 import { getReadabilityContent, setReadabilityContent } from './db.js'
 import { sanitizeEntryHtml } from './fetcher.js'
+import { fetchText, HttpStatusError } from './fetch-text.js'
 
 export class PageError extends Error {
-  constructor(message, status) {
-    super(message)
+  constructor(message, status, options) {
+    super(message, options)
     this.status = status
   }
 }
 
 /** 用一般瀏覽器的 UA 抓網頁，回傳 HTML 與轉址後的最終網址 */
 export async function fetchPage(url) {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(20000),
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml',
-    },
-    redirect: 'follow',
-  })
-  if (!res.ok) throw new PageError(`原文回應 ${res.status}`, 502)
-  return { html: await res.text(), url: res.url || url }
+  try {
+    const { text, url: finalUrl } = await fetchText(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml',
+      },
+    })
+    return { html: text, url: finalUrl }
+  } catch (err) {
+    if (err instanceof HttpStatusError) throw new PageError(`原文回應 ${err.status}`, 502, { cause: err })
+    throw err
+  }
 }
 
 /**
