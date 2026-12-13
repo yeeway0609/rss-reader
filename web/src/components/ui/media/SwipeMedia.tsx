@@ -10,6 +10,7 @@ import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
 import type { MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
 import { Media } from './Media'
+import { clampToOneStep } from './swipe-step'
 
 /* 目前 slide 前後各掛載幾張。Folo 全部 5 張一起掛，但它的 <Media> 走 proxy
  * 取 600px 縮圖；lite 沒有 proxy，直連原圖時全開會把解碼後的點陣圖
@@ -22,6 +23,9 @@ const SLIDE_WINDOW_ACTIVE = 2
 const RELEASE_DECAY_EVENTS = 3
 const RELEASE_DECAY_MIN = 0.6
 const RELEASE_IDLE_MS = 60
+
+/* 放手前這段時間內有滾輪事件，就把這次手勢當成觸控板（一次只翻一張） */
+const WHEEL_GESTURE_MS = 200
 
 /* options 抽出來：embla-react 每次 render 會比對 options，物件固定就不用每次深比對 */
 const EMBLA_OPTIONS = { loop: true, skipSnaps: true } as const
@@ -96,21 +100,38 @@ export const SwipeMedia = memo(function SwipeMedia({
     }
   }, [emblaApi, onSlideChange])
 
-  /* 拖過一半就一定翻頁。embla 放開時以「最後 170ms 的速度」優先決定方向：
-   * 只要放開前手指／觸控板稍微往回帶（約 0.17px/ms 就算），即使已經拖過一半也會彈回原頁。
-   * 這裡在 pointerUp 後補判斷：彈回原頁、但實際拖動距離超過半張，就改成往拖的方向翻 */
+  /* pointerUp 後修正 embla 的翻頁決定：
+   * 1. 觸控板一次最多翻一張。skipSnaps 讓甩動可跳多張，觸控螢幕好用，但觸控板慣性很長，
+   *    輕輕一滑就跳過頭。拖動期間有滾輪事件就算觸控板手勢，跳超過一張時改成只翻一張。
+   * 2. 拖過一半就一定翻頁。embla 放開時以「最後 170ms 的速度」優先決定方向：
+   *    只要放開前手指／觸控板稍微往回帶（約 0.17px/ms 就算），即使已經拖過一半也會彈回原頁。
+   *    這裡補判斷：彈回原頁、但實際拖動距離超過半張，就改成往拖的方向翻 */
   useEffect(() => {
     if (!emblaApi) return
     const engine = emblaApi.internalEngine()
+    const root = emblaApi.rootNode()
     let startIndex = 0
     let startLocation = 0
+    /* 看「放手前不久有沒有滾輪事件」，不用旗標：放手後的慣性 wheel 會延續一陣子，
+     * 旗標會殘留到下一次手指拖動 */
+    let lastWheelAt = -Infinity
     const onDown = () => {
       startIndex = emblaApi.selectedScrollSnap()
       startLocation = engine.location.get()
     }
+    const onWheel = () => { lastWheelAt = performance.now() }
     const onUp = () => {
-      if (emblaApi.selectedScrollSnap() !== startIndex) return
+      const wheel = performance.now() - lastWheelAt < WHEEL_GESTURE_MS
       const dragged = engine.location.get() - startLocation
+      if (wheel && dragged !== 0) {
+        // 內容往左移（location 變小）＝往下一張
+        const target = clampToOneStep(startIndex, emblaApi.selectedScrollSnap(), emblaApi.scrollSnapList().length, dragged < 0)
+        if (target !== null) {
+          emblaApi.scrollTo(target)
+          return
+        }
+      }
+      if (emblaApi.selectedScrollSnap() !== startIndex) return
       if (Math.abs(dragged) < emblaApi.rootNode().clientWidth / 2) return
       // 內容往左移（location 變小）＝往下一張
       if (dragged < 0) emblaApi.scrollNext()
@@ -118,9 +139,11 @@ export const SwipeMedia = memo(function SwipeMedia({
     }
     emblaApi.on('pointerDown', onDown)
     emblaApi.on('pointerUp', onUp)
+    root.addEventListener('wheel', onWheel, { passive: true })
     return () => {
       emblaApi.off('pointerDown', onDown)
       emblaApi.off('pointerUp', onUp)
+      root.removeEventListener('wheel', onWheel)
     }
   }, [emblaApi])
 
@@ -185,7 +208,8 @@ export const SwipeMedia = memo(function SwipeMedia({
   return (
     <div className={cn('relative flex w-full items-center overflow-hidden', className)}>
       {uniqMedia.length ? (
-        <div ref={emblaRef} className="size-full touch-pan-y touch-pinch-zoom overflow-hidden">
+        /* 只有一張就不掛 embla：沒有拖動、滾輪也不會左右晃（emblaApi 不會建立，上面的 effect 都跳過） */
+        <div ref={slides.length > 1 ? emblaRef : undefined} className="size-full touch-pan-y touch-pinch-zoom overflow-hidden">
           <div className="flex size-full">
             {slides.map((med, i) => (
               <div className="mr-2 size-full flex-none" key={med.url}>
