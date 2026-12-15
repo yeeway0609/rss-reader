@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { parseHTML } from 'linkedom'
 import sanitizeHtml from 'sanitize-html'
 import {
-  getEntry, getReadabilityContent, getSettings, getTranslation, saveTranslation, translationPrefetchCandidates,
+  getEntry, getReadabilityContent, getSettings, getTranslation, pruneCaches, saveTranslation, translationPrefetchCandidates,
 } from './db.js'
 import { fetchReadability } from './readability.js'
 
@@ -769,6 +769,33 @@ function stopPrefetch(failure, translated) {
   }
   console.log(`[translate] prefetch stopped after ${translated} entries: ${failure.message}`)
   return { status: 'stopped', translated }
+}
+
+/* ---- 快取清理 ---- */
+
+/** 快取保留天數（見 db.js pruneCaches） */
+export const CACHE_RETENTION_DAYS = 30
+
+export function pruneTranslationCaches(now = Date.now()) {
+  const lang = { ...TRANSLATION_DEFAULTS, ...getSettings().translation }.targetLang
+  const result = pruneCaches({ days: CACHE_RETENTION_DAYS, lang, now })
+  if (result.translations || result.readability) {
+    console.log(`[cache] pruned ${result.translations} translations, ${result.readability} full texts`)
+  }
+  return result
+}
+
+/** 啟動時清一次，之後每天一次 */
+export function startCacheCleanup() {
+  const run = () => {
+    try {
+      pruneTranslationCaches()
+    } catch (err) {
+      console.error(`[cache] cleanup failed: ${err.message}`)
+    }
+  }
+  run()
+  setInterval(run, 24 * 3_600_000)
 }
 
 /** 設定頁的「測試連線」：翻一句話 */

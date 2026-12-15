@@ -3,6 +3,7 @@ import {
   db, queryEntries, markAllRead, markReadBatch, upsertFeed, getFeed, updateFeed, listFeeds,
   insertEntry, searchEntries, searchFeeds, cleanupOldEntries, getSettings, saveSettings,
   readLaterFeedId, insertReadLaterEntry, getEntry, setEntryState, allImageUrls,
+  saveTranslation, getTranslation, setReadabilityContent, getReadabilityContent, pruneCaches,
 } from '../src/db.js'
 import { addEntry, addFeed, resetDb } from './helpers/db.js'
 
@@ -234,6 +235,56 @@ describe('cleanupOldEntries', () => {
     expect(cleanupOldEntries(30)).toBe(1)
     expect(getEntry(oldRead)).toBeUndefined()
     for (const id of [oldUnread, oldStarred, recentRead, saved]) expect(getEntry(id)).toBeDefined()
+  })
+})
+
+describe('pruneCaches', () => {
+  const DAY = 86400000
+  const now = Date.now()
+  const saveAt = (id, createdAt, lang = 'zh-TW') => {
+    saveTranslation(id, 'content', lang, { hash: 'h', skeleton: '<p data-fl-seg="0">a</p>', segments: { 0: '譯' } })
+    db.prepare('UPDATE translations SET created_at = ? WHERE entry_id = ? AND lang = ?').run(createdAt, id, lang)
+  }
+
+  it('譯文：超過保留天數的清掉，加星標與稍後閱讀保留', () => {
+    const feed = addFeed()
+    const fresh = addEntry(feed)
+    const stale = addEntry(feed)
+    const starred = addEntry(feed)
+    setEntryState(starred, { starred: true })
+    const saved = insertReadLaterEntry({ url: 'https://blog.example/t', title: 't', siteName: 's' })
+    saveAt(fresh, now - 29 * DAY)
+    for (const id of [stale, starred, saved]) saveAt(id, now - 31 * DAY)
+
+    expect(pruneCaches({ days: 30, lang: 'zh-TW', now }).translations).toBe(1)
+    expect(getTranslation(stale, 'content', 'zh-TW')).toBeUndefined()
+    for (const id of [fresh, starred, saved]) expect(getTranslation(id, 'content', 'zh-TW')).toBeDefined()
+  })
+
+  it('譯文：不是目前目標語言的直接清掉', () => {
+    const id = addEntry(addFeed())
+    saveAt(id, now, 'ja')
+    saveAt(id, now, 'zh-TW')
+    expect(pruneCaches({ days: 30, lang: 'zh-TW', now }).translations).toBe(1)
+    expect(getTranslation(id, 'content', 'ja')).toBeUndefined()
+    expect(getTranslation(id, 'content', 'zh-TW')).toBeDefined()
+  })
+
+  it('全文：已讀且發布超過保留天數的清掉，未讀、新的、加星標的保留', () => {
+    const feed = addFeed()
+    const old = now - 31 * DAY
+    const oldRead = addEntry(feed, { publishedAt: old })
+    const oldUnread = addEntry(feed, { publishedAt: old })
+    const oldStarred = addEntry(feed, { publishedAt: old })
+    const recentRead = addEntry(feed, { publishedAt: now })
+    setEntryState(oldRead, { read: true })
+    setEntryState(oldStarred, { read: true, starred: true })
+    setEntryState(recentRead, { read: true })
+    for (const id of [oldRead, oldUnread, oldStarred, recentRead]) setReadabilityContent(id, '<p>full</p>')
+
+    expect(pruneCaches({ days: 30, lang: 'zh-TW', now }).readability).toBe(1)
+    expect(getReadabilityContent(oldRead).content).toBeNull()
+    for (const id of [oldUnread, oldStarred, recentRead]) expect(getReadabilityContent(id).content).toBe('<p>full</p>')
   })
 })
 

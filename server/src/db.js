@@ -427,6 +427,25 @@ export function clearTranslationCache() {
   return db.prepare('DELETE FROM translations').run().changes
 }
 
+/**
+ * 每日自動清理的快取（加星標與稍後閱讀的文章一律保留，可能還會再看）：
+ * - 譯文：存進來超過 days 天的；以及不是目前目標語言的
+ * - 全文：已讀、發布超過 days 天的（沒有抓取時間，用發布時間估）
+ * 不 VACUUM：空出來的頁面 SQLite 會自己重用
+ */
+export function pruneCaches({ days, lang, now = Date.now() }) {
+  const cutoff = now - days * 86400000
+  const keep = `SELECT e.id FROM entries e JOIN feeds f ON f.id = e.feed_id WHERE e.starred = 1 OR f.kind != 'rss'`
+  const translations = db.prepare(`
+    DELETE FROM translations WHERE (created_at < ? OR lang != ?) AND entry_id NOT IN (${keep})
+  `).run(cutoff, lang).changes
+  const readability = db.prepare(`
+    UPDATE entries SET readability_content = NULL
+    WHERE readability_content IS NOT NULL AND read = 1 AND published_at < ? AND id NOT IN (${keep})
+  `).run(cutoff).changes
+  return { translations, readability }
+}
+
 /** 背景預翻的候選：開了自動翻譯的 feed 裡，since 之後發布的未讀文章，新的在前 */
 export function translationPrefetchCandidates(since, limit) {
   return db.prepare(`
