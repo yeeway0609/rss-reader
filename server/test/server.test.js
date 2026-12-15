@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { serve } from '@hono/node-server'
 import { app } from '../src/app.js'
-import { saveSettings } from '../src/db.js'
+import { getTranslation, saveSettings } from '../src/db.js'
 import { addEntry, addFeed, resetDb } from './helpers/db.js'
 import { startServer, waitFor } from './helpers/http.js'
 
@@ -20,15 +20,16 @@ beforeAll(async () => {
 afterAll(() => new Promise((resolve) => server.close(resolve)))
 
 describe('翻譯串流', () => {
-  it('前端斷線時中斷還在跑的翻譯請求，不再消耗額度', async () => {
-    let llmClosed = false
-    // 慢速的翻譯 API：收到請求後一直不回，直到連線被對方關掉
-    const llm = await startServer((req) => new Promise((resolve) => {
-      req.socket.on('close', () => {
-        llmClosed = true
-        resolve()
-      })
-    }))
+  it('前端斷線時翻譯照樣跑完並存起來，下次打開不用再打 API', async () => {
+    let release
+    const gate = new Promise((r) => { release = r })
+    // 慢速的翻譯 API：等 gate 打開才回
+    const llm = await startServer(async (_req, res, { body }) => {
+      await gate
+      const { segments } = JSON.parse(JSON.parse(body).messages[1].content)
+      const content = JSON.stringify({ translations: segments.map((s) => `譯:${s}`) })
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content } }] }))
+    })
     try {
       saveSettings({ translation: { baseUrl: llm.url, model: 'm' } })
       const id = addEntry(addFeed(), { content: '<p>Hello</p>' })
@@ -43,7 +44,13 @@ describe('翻譯串流', () => {
       await waitFor(() => llm.requests.length > 0)
 
       client.abort()
-      await waitFor(() => llmClosed, { timeout: 3000 })
+      release()
+      await waitFor(() => getTranslation(id, 'content', 'zh-TW'))
+      const again = await fetch(`${base}/api/entries/${id}/translate`, {
+        method: 'POST', body: '{}', headers: { 'content-type': 'application/json' },
+      })
+      expect((await again.text()).trim().split('\n').map((l) => JSON.parse(l)).at(-1)).toEqual({ type: 'done', translated: 1 })
+      expect(llm.requests.length).toBe(1)
     } finally {
       await llm.close()
     }

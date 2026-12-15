@@ -2,10 +2,15 @@
 // 回應是串流：先送「骨架」（原文，每個要翻的段落標上 data-fl-seg="i"），
 // 再一段一段送譯文，前端收到就插到對應段落後面（雙語對照，見 web/src/lib/translation.ts）。
 // 模型那邊也用 stream: true，批次切法跟不串流時一樣，所以請求數與 token 用量不變。
-// 結果不存 DB，快取交給前端。
+// 翻好的結果存在 translations 表，下次打開直接重播，不再打 API。
+// 開了自動翻譯的 feed，app 開著時會在背景把未讀文章先翻好（prefetchTranslations）。
+import { createHash } from 'node:crypto'
 import { parseHTML } from 'linkedom'
 import sanitizeHtml from 'sanitize-html'
-import { getEntry, getReadabilityContent, getSettings } from './db.js'
+import {
+  getEntry, getReadabilityContent, getSettings, getTranslation, saveTranslation, translationPrefetchCandidates,
+} from './db.js'
+import { fetchReadability } from './readability.js'
 
 // 不綁定特定服務：任何 OpenAI 相容的 chat completions API 都能用（Gemini、OpenAI、DeepSeek、OpenRouter、Ollama…）
 export const TRANSLATION_DEFAULTS = {
@@ -428,7 +433,7 @@ function toBatches(texts) {
  * 翻譯每段文字，每段一有結果（或結果變了）就呼叫 onSegment(i, text|null)。
  * signal：前端斷線時中斷，不再消耗額度
  */
-async function translateTexts(cfg, texts, onSegment, signal) {
+async function translateTexts(cfg, texts, onSegment, signal, concurrency = CONCURRENCY) {
   const queue = toBatches(texts)
   const last = new Map()
   const emitFor = (batch) => (k, text) => {
@@ -448,20 +453,14 @@ async function translateTexts(cfg, texts, onSegment, signal) {
     }
   }
   try {
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker))
+    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker))
   } catch (err) {
     controller.abort()
     throw err
   }
 }
 
-/* ---- 對外 ---- */
-
-export function translationConfig() {
-  const cfg = { ...TRANSLATION_DEFAULTS, ...getSettings().translation }
-  if (!cfg.baseUrl || !cfg.model) throw new TranslateError('請先到設定填入翻譯服務的 API 位址與模型', 400)
-  return cfg
-}
+/* ---- 拆段落與原文 ---- */
 
 /** 拆段落：回傳骨架 HTML（要翻的段落標上 data-fl-seg="i"）與每段要送去翻的文字 */
 function prepareHtml(html) {
@@ -476,17 +475,8 @@ function prepareHtml(html) {
   return { skeleton: root.innerHTML, encoded }
 }
 
-/**
- * 準備好要翻的內容（找不到條目、沒設定等錯誤會在這裡直接丟，還來得及回一般的錯誤狀態碼）。
- * 回傳的 run(send, signal) 開始翻譯，透過 send 依序送出：
- *   { type: 'skeleton', html, total }
- *   { type: 'seg', i, html }      html 為 null 表示這段翻不出來，拿掉先前送過的譯文
- *   { type: 'error', message }    中途失敗（已送出的段落仍然有效）
- *   { type: 'done', translated }
- * source：'content' 翻 RSS 原本的內容；'readability' 翻全文模式抓回來的全文
- */
-export function prepareEntryTranslation(entryId, source) {
-  const cfg = translationConfig()
+/** 要翻的原文。source：'content' 是 RSS 原本的內容；'readability' 是全文模式抓回來的全文 */
+function sourceHtml(entryId, source) {
   let html
   if (source === 'readability') {
     const row = getReadabilityContent(entryId)
@@ -499,33 +489,286 @@ export function prepareEntryTranslation(entryId, source) {
     html = entry.content
   }
   if (!html) throw new TranslateError('這個條目沒有內容可以翻譯', 422)
-  const { skeleton, encoded } = prepareHtml(html)
+  return html
+}
 
-  return async (send, signal) => {
-    send({ type: 'skeleton', html: skeleton, total: encoded.length })
-    const done = new Set()
-    const started = Date.now()
-    console.log(`[translate] entry ${entryId} (${source}): ${encoded.length} segments, ${toBatches(encoded.map((e) => e.text)).length} batches`)
-    try {
-      await translateTexts(cfg, encoded.map((e) => e.text), (i, text) => {
-        const fragment = text == null ? '' : decodeBlock(text, encoded[i].map)
-        if (fragment) done.add(i)
-        else if (!done.delete(i)) return
-        send({ type: 'seg', i, html: fragment || null })
-      }, signal)
-    } catch (err) {
-      if (signal?.aborted) {
-        console.log(`[translate] entry ${entryId}: client disconnected, aborted`)
-        return
-      }
-      const message = err instanceof TranslateError ? err.message : `翻譯失敗：${String(err.message ?? err).slice(0, 200)}`
-      send({ type: 'error', message })
-      return
-    }
-    console.log(`[translate] entry ${entryId}: ${done.size}/${encoded.length} segments translated (${Date.now() - started}ms)`)
-    if (!done.size) send({ type: 'error', message: '翻譯服務沒有回傳可用的結果，請稍後再試' })
-    else send({ type: 'done', translated: done.size })
+const hashHtml = (html) => createHash('sha1').update(html).digest('hex')
+
+/* ---- 翻譯工作 ----
+ * 一篇（entry + source + 語言）同時只會有一個工作在跑：使用者打開的、背景預翻的共用同一份，
+ * 不會為同一篇重複打 API。工作把送出過的事件全記下來，中途才接上的請求先重播再接著收。
+ * 前端斷線不中斷工作：翻完會存進快取，下次打開就不用再翻 */
+
+class TranslationJob {
+  events = []
+  listeners = new Set()
+  finished = false
+
+  emit(event) {
+    this.events.push(event)
+    for (const fn of this.listeners) fn(event)
   }
+
+  finish() {
+    this.finished = true
+    for (const fn of this.listeners) fn(null)
+    this.listeners.clear()
+  }
+
+  /** 重播已送出的事件，再接著收新的，直到工作結束或 signal 中斷 */
+  pipe(send, signal) {
+    for (const e of this.events) send(e)
+    if (this.finished || signal?.aborted) return Promise.resolve()
+    return new Promise((resolve) => {
+      const listener = (event) => {
+        if (event) return send(event)
+        resolve()
+      }
+      this.listeners.add(listener)
+      signal?.addEventListener('abort', () => {
+        this.listeners.delete(listener)
+        resolve()
+      }, { once: true })
+    })
+  }
+}
+
+const jobs = new Map()
+const jobKey = (entryId, source, lang) => `${entryId}:${source}:${lang}`
+/** 使用者自己打開而在跑的工作數：大於 0 時背景預翻先讓路，別跟它搶每分鐘的額度 */
+let userJobs = 0
+
+/** 快取的譯文照串流的格式重播一次 */
+function replayCached(cached, send) {
+  const total = cached.skeleton.match(/data-fl-seg="/g)?.length ?? 0
+  send({ type: 'skeleton', html: cached.skeleton, total })
+  let translated = 0
+  for (const [i, html] of Object.entries(cached.segments)) {
+    if (!html) continue
+    translated++
+    send({ type: 'seg', i: Number(i), html })
+  }
+  send({ type: 'done', translated })
+}
+
+/**
+ * 把幾篇文章的段落合在一起翻（背景預翻把短文章、社群貼文併成一批，少打幾次 API），
+ * 每篇翻完就存快取並結束它的工作。回傳 API 層級的錯誤（例如撞到上限），沒有就回 null
+ * items：[{ entryId, source, lang, hash, skeleton, encoded, job }]
+ */
+async function translateItems(cfg, items, concurrency) {
+  const texts = []
+  const owners = []
+  for (const item of items) {
+    item.done = new Set()
+    item.segments = {}
+    item.job.emit({ type: 'skeleton', html: item.skeleton, total: item.encoded.length })
+    item.encoded.forEach((e, i) => {
+      texts.push(e.text)
+      owners.push([item, i])
+    })
+  }
+  const started = Date.now()
+  const label = items.map((it) => `${it.entryId}(${it.source})`).join(', ')
+  console.log(`[translate] entries ${label}: ${texts.length} segments, ${toBatches(texts).length} batches`)
+  let failure = null
+  try {
+    await translateTexts(cfg, texts, (g, text) => {
+      const [item, i] = owners[g]
+      const fragment = text == null ? '' : decodeBlock(text, item.encoded[i].map)
+      if (fragment) item.done.add(i)
+      else if (!item.done.delete(i)) return
+      item.segments[i] = fragment || null
+      item.job.emit({ type: 'seg', i, html: fragment || null })
+    }, undefined, concurrency)
+  } catch (err) {
+    failure = err
+  }
+  for (const item of items) {
+    if (failure) {
+      const message = failure instanceof TranslateError ? failure.message : `翻譯失敗：${String(failure.message ?? failure).slice(0, 200)}`
+      item.job.emit({ type: 'error', message })
+    } else if (!item.done.size) {
+      item.job.emit({ type: 'error', message: '翻譯服務沒有回傳可用的結果，請稍後再試' })
+    } else {
+      try {
+        saveTranslation(item.entryId, item.source, item.lang, { hash: item.hash, skeleton: item.skeleton, segments: item.segments })
+      } catch (err) {
+        // 例如翻譯期間文章被清理掉了：譯文照樣送給正在看的人，只是不留快取
+        console.log(`[translate] entry ${item.entryId}: cache not saved (${err.message})`)
+      }
+      item.job.emit({ type: 'done', translated: item.done.size })
+    }
+    jobs.delete(jobKey(item.entryId, item.source, item.lang))
+    item.job.finish()
+  }
+  console.log(`[translate] entries ${label}: ${failure ? `failed (${failure.message})` : 'done'} (${Date.now() - started}ms)`)
+  return failure
+}
+
+/* ---- 對外 ---- */
+
+export function translationConfig() {
+  const cfg = { ...TRANSLATION_DEFAULTS, ...getSettings().translation }
+  if (!cfg.baseUrl || !cfg.model) throw new TranslateError('請先到設定填入翻譯服務的 API 位址與模型', 400)
+  return cfg
+}
+
+/**
+ * 準備好要翻的內容（找不到條目、沒設定等錯誤會在這裡直接丟，還來得及回一般的錯誤狀態碼）。
+ * 有快取就重播快取；同一篇已經在翻（例如背景預翻剛好翻到）就接上那個工作；都沒有才開始翻。
+ * 回傳的 run(send, signal) 透過 send 依序送出：
+ *   { type: 'skeleton', html, total }
+ *   { type: 'seg', i, html }      html 為 null 表示這段翻不出來，拿掉先前送過的譯文
+ *   { type: 'error', message }    中途失敗（已送出的段落仍然有效）
+ *   { type: 'done', translated }
+ * signal 只停止送出，不中斷翻譯
+ */
+export function prepareEntryTranslation(entryId, source) {
+  const cfg = translationConfig()
+  const html = sourceHtml(entryId, source)
+  const hash = hashHtml(html)
+  const lang = cfg.targetLang
+  const cached = getTranslation(entryId, source, lang)
+  if (cached?.hash === hash) {
+    console.log(`[translate] entry ${entryId} (${source}): cache hit`)
+    return async (send) => replayCached(cached, send)
+  }
+  const key = jobKey(entryId, source, lang)
+  let job = jobs.get(key)
+  if (!job) {
+    const { skeleton, encoded } = prepareHtml(html)
+    job = new TranslationJob()
+    jobs.set(key, job)
+    userJobs++
+    translateItems(cfg, [{ entryId, source, lang, hash, skeleton, encoded, job }], CONCURRENCY)
+      .catch((err) => console.error('[translate]', err))
+      .finally(() => { userJobs-- })
+  }
+  return (send, signal) => job.pipe(send, signal)
+}
+
+/* ---- 背景預翻 ----
+ * 前端在 app 開著時定期呼叫：把開了自動翻譯的 feed 裡最近的未讀文章先翻好存起來，
+ * 之後打開就直接讀快取，連續讀好幾篇也不會在當下擠爆每分鐘的請求上限。
+ * 跟使用者的請求錯開：一次只送一個請求、每批之間空一段時間、使用者正在翻時先等；
+ * 撞到上限就整個停下並冷卻一陣子 */
+
+export const PREFETCH = {
+  /** 只翻這段時間內發布的文章 */
+  maxAgeMs: 3 * 86_400_000,
+  /** 每輪最多翻幾篇 */
+  maxEntries: 30,
+  /** 每批之間至少間隔 */
+  gapMs: 5000,
+  /** 撞到每分鐘／每日上限後多久內不再預翻 */
+  cooldownMs: 10 * 60_000,
+  dailyCooldownMs: 6 * 3_600_000,
+}
+
+let prefetchRunning = false
+let prefetchCooldownUntil = 0
+
+/** 測試用：清掉冷卻狀態 */
+export function resetTranslationPrefetch() {
+  prefetchCooldownUntil = 0
+}
+
+const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** 預翻的來源：跟前端打開文章時的判斷相同（沒內文、或 feed 設了自動全文 → 全文） */
+async function prefetchItem(cfg, row) {
+  const source = !row.hasContent || (row.autoReadability && row.url) ? 'readability' : 'content'
+  if (source === 'readability') {
+    if (!row.url) return null
+    const result = await fetchReadability(row.id).catch(() => null)
+    if (!result?.content) return null
+  }
+  const lang = cfg.targetLang
+  if (jobs.has(jobKey(row.id, source, lang))) return null
+  let html
+  try {
+    html = sourceHtml(row.id, source)
+  } catch {
+    return null
+  }
+  const hash = hashHtml(html)
+  if (getTranslation(row.id, source, lang)?.hash === hash) return null
+  try {
+    return { entryId: row.id, source, lang, hash, ...prepareHtml(html) }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 跑一輪背景預翻，回傳 { status, translated }。
+ * status：'done'、'running'（上一輪還沒跑完）、'cooldown'、'not-configured'、'stopped'（中途撞到上限或設定錯誤）
+ */
+export async function prefetchTranslations() {
+  if (prefetchRunning) return { status: 'running', translated: 0 }
+  if (Date.now() < prefetchCooldownUntil) return { status: 'cooldown', translated: 0 }
+  let cfg
+  try {
+    cfg = translationConfig()
+  } catch {
+    return { status: 'not-configured', translated: 0 }
+  }
+  prefetchRunning = true
+  let translated = 0
+  try {
+    const rows = translationPrefetchCandidates(Date.now() - PREFETCH.maxAgeMs, PREFETCH.maxEntries * 3)
+    let group = []
+    let groupChars = 0
+    let picked = 0
+    let first = true
+    const flush = async () => {
+      if (!group.length) return null
+      const items = group
+      group = []
+      groupChars = 0
+      if (!first) await sleepMs(PREFETCH.gapMs)
+      first = false
+      while (userJobs > 0) await sleepMs(500)
+      // 等的期間使用者可能已經打開其中幾篇：那幾篇交給使用者的工作
+      const ready = items.filter((it) => !jobs.has(jobKey(it.entryId, it.source, it.lang)))
+      if (!ready.length) return null
+      for (const it of ready) {
+        it.job = new TranslationJob()
+        jobs.set(jobKey(it.entryId, it.source, it.lang), it.job)
+      }
+      const failure = await translateItems(cfg, ready, 1)
+      if (!failure) translated += ready.length
+      return failure
+    }
+    for (const row of rows) {
+      if (picked >= PREFETCH.maxEntries) break
+      const item = await prefetchItem(cfg, row)
+      if (!item) continue
+      picked++
+      const chars = item.encoded.reduce((n, e) => n + e.text.length, 0)
+      if (group.length && groupChars + chars > BATCH_CHARS) {
+        const failure = await flush()
+        if (failure) return stopPrefetch(failure, translated)
+      }
+      group.push(item)
+      groupChars += chars
+    }
+    const failure = await flush()
+    if (failure) return stopPrefetch(failure, translated)
+    if (translated) console.log(`[translate] prefetch: ${translated} entries translated`)
+    return { status: 'done', translated }
+  } finally {
+    prefetchRunning = false
+  }
+}
+
+function stopPrefetch(failure, translated) {
+  if (failure instanceof TranslateError && failure.status === 429) {
+    prefetchCooldownUntil = Date.now() + (failure.daily ? PREFETCH.dailyCooldownMs : PREFETCH.cooldownMs)
+  }
+  console.log(`[translate] prefetch stopped after ${translated} entries: ${failure.message}`)
+  return { status: 'stopped', translated }
 }
 
 /** 設定頁的「測試連線」：翻一句話 */

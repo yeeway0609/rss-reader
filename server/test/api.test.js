@@ -253,6 +253,30 @@ describe('HTTP 細節', () => {
     }
   })
 
+  it('翻好的存起來：資料統計算得到，清除後就沒了', async () => {
+    const llm = await startServer((req, res, { body }) => {
+      const { segments } = JSON.parse(JSON.parse(body).messages[1].content)
+      const content = JSON.stringify({ translations: segments.map((s) => `譯:${s}`) })
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content } }] }))
+    })
+    try {
+      saveSettings({ translation: { baseUrl: llm.url, model: 'm' } })
+      const id = addEntry(addFeed(), { content: '<p>Hello</p>' })
+      await send('POST', `/api/entries/${id}/translate`, {})
+      expect((await get('/api/data/stats')).json().translationsCached).toBe(1)
+      expect((await send('POST', '/api/data/clear-translations', {})).json()).toEqual({ ok: true, cleared: 1 })
+      expect((await get('/api/data/stats')).json().translationsCached).toBe(0)
+    } finally {
+      await llm.close()
+    }
+  })
+
+  it('POST /api/translate/prefetch 馬上回應（沒設定翻譯服務也不報錯）', async () => {
+    const res = await send('POST', '/api/translate/prefetch')
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ ok: true })
+  })
+
   it('翻譯在開始串流前的錯誤回一般的錯誤狀態碼', async () => {
     const id = addEntry(addFeed())
     const res = await send('POST', `/api/entries/${id}/translate`, {})

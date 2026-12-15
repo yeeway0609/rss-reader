@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { saveSettings, setReadabilityContent } from '../src/db.js'
-import { prepareEntryTranslation, testTranslation, TranslateError } from '../src/translate.js'
+import { db, getDataStats, getTranslation, saveSettings, setEntryState, setReadabilityContent, updateFeed } from '../src/db.js'
+import {
+  prefetchTranslations, prepareEntryTranslation, PREFETCH, resetTranslationPrefetch, testTranslation, TranslateError,
+} from '../src/translate.js'
 import { addEntry, addFeed, resetDb } from './helpers/db.js'
-import { startServer } from './helpers/http.js'
+import { startServer, waitFor } from './helpers/http.js'
 
 /* 假的 OpenAI 相容 API：預設把每段加上「譯:」前綴；個別測試可以換掉 respond */
 let server
@@ -23,10 +25,10 @@ function sendCompletion(res, content, stream) {
 }
 
 beforeAll(async () => {
-  server = await startServer((req, res, { body }) => {
+  server = await startServer(async (req, res, { body }) => {
     const payload = JSON.parse(body)
     const { segments } = JSON.parse(payload.messages[1].content)
-    const out = respond(segments, req)
+    const out = await respond(segments, req)
     if (out?.status) return res.writeHead(out.status, out.headers ?? {}).end(out.body ?? '')
     const content = typeof out === 'string' ? out : JSON.stringify(out)
     sendCompletion(res, content, payload.stream)
@@ -35,6 +37,8 @@ beforeAll(async () => {
 afterAll(() => server.close())
 beforeEach(() => {
   resetDb()
+  resetTranslationPrefetch()
+  PREFETCH.gapMs = 0
   respond = defaultRespond
   saveSettings({ translation: { baseUrl: `${server.url}/v1`, apiKey: 'sk-test', model: 'test-model', targetLang: 'zh-TW' } })
 })
@@ -180,6 +184,164 @@ describe('prepareEntryTranslation', () => {
     try { prepareEntryTranslation(id, source) } catch (err) { error = err }
     expect(error).toBeInstanceOf(TranslateError)
     expect(error.status).toBe(status)
+  })
+})
+
+describe('譯文快取', () => {
+  const modelCalls = () => server.requests.length
+
+  it('翻好的存起來，再打開直接重播、不再打 API', async () => {
+    const id = entryWith('<h2>Title</h2><p>Hello</p>')
+    const first = await translate(id)
+    const before = modelCalls()
+    const second = await translate(id)
+    expect(modelCalls()).toBe(before)
+    expect(second).toEqual([
+      first[0],
+      { type: 'seg', i: 0, html: '譯:Title' },
+      { type: 'seg', i: 1, html: '譯:Hello' },
+      { type: 'done', translated: 2 },
+    ])
+  })
+
+  it('原文變了（例如全文重抓）就重翻', async () => {
+    const id = entryWith('<p>summary</p>')
+    setReadabilityContent(id, '<p>old</p>')
+    await translate(id, 'readability')
+    setReadabilityContent(id, '<p>new</p>')
+    const before = modelCalls()
+    const events = await translate(id, 'readability')
+    expect(modelCalls()).toBe(before + 1)
+    expect(events.find((e) => e.type === 'seg').html).toBe('譯:new')
+  })
+
+  it('失敗的不存，下次可以重試', async () => {
+    const id = entryWith('<p>a</p>')
+    respond = () => ({ status: 401, body: '{}' })
+    await translate(id)
+    expect(getTranslation(id, 'content', 'zh-TW')).toBeUndefined()
+  })
+
+  it('同一篇同時有兩個請求只翻一次，後來的會先收到已經送出的段落', async () => {
+    const id = entryWith('<p>a</p><p>b</p>')
+    let release
+    const gate = new Promise((r) => { release = r })
+    let calls = 0
+    respond = async (segments) => {
+      calls++
+      await gate
+      return defaultRespond(segments)
+    }
+    const a = []
+    const b = []
+    const runA = prepareEntryTranslation(id, 'content')(a.push.bind(a))
+    const runB = prepareEntryTranslation(id, 'content')(b.push.bind(b))
+    release()
+    await Promise.all([runA, runB])
+    expect(calls).toBe(1)
+    expect(b).toEqual(a)
+    expect(a.at(-1)).toEqual({ type: 'done', translated: 2 })
+  })
+
+  it('前端斷線只停止送出，翻譯照樣跑完並存起來', async () => {
+    const id = entryWith('<p>a</p>')
+    const controller = new AbortController()
+    const run = prepareEntryTranslation(id, 'content')
+    const events = []
+    const piped = run((e) => {
+      events.push(e)
+      if (e.type === 'skeleton') controller.abort()
+    }, controller.signal)
+    await piped
+    expect(events.map((e) => e.type)).toEqual(['skeleton'])
+    await waitFor(() => getTranslation(id, 'content', 'zh-TW'))
+  })
+
+  it('資料統計算得到譯文數', async () => {
+    await translate(entryWith('<p>a</p>'))
+    expect(getDataStats().translationsCached).toBe(1)
+  })
+})
+
+describe('prefetchTranslations', () => {
+  const autoFeed = (opts = {}) => {
+    const id = addFeed()
+    updateFeed(id, { autoTranslate: true, ...opts })
+    return id
+  }
+  // 照建立順序越來越新（候選是新的在前）
+  let seq = 0
+  const recent = (feedId, content) => addEntry(feedId, { content, publishedAt: Date.now() + ++seq })
+  const cachedIds = () => db.prepare('SELECT entry_id AS id FROM translations ORDER BY entry_id').all().map((r) => r.id)
+
+  it('只翻開了自動翻譯的 feed 裡最近的未讀文章', async () => {
+    const auto = autoFeed()
+    const plain = addFeed()
+    const unread = recent(auto, '<p>unread</p>')
+    const read = recent(auto, '<p>read</p>')
+    setEntryState(read, { read: true })
+    addEntry(auto, { content: '<p>old</p>', publishedAt: Date.now() - PREFETCH.maxAgeMs - 60_000 })
+    recent(plain, '<p>not auto</p>')
+    expect(await prefetchTranslations()).toEqual({ status: 'done', translated: 1 })
+    expect(cachedIds()).toEqual([unread])
+    // 之後打開直接讀快取
+    const before = server.requests.length
+    expect((await translate(unread)).at(-1)).toEqual({ type: 'done', translated: 1 })
+    expect(server.requests.length).toBe(before)
+  })
+
+  it('短文章併成一次請求，已經翻過的不重翻', async () => {
+    const auto = autoFeed()
+    const ids = [recent(auto, '<p>one</p>'), recent(auto, '<p>two</p><p>three</p>'), recent(auto, '<p>four</p>')]
+    await translate(ids[0])
+    const sent = []
+    respond = (segments) => {
+      sent.push(segments)
+      return defaultRespond(segments)
+    }
+    expect(await prefetchTranslations()).toEqual({ status: 'done', translated: 2 })
+    expect(sent).toEqual([['four', 'two', 'three']])
+    expect(cachedIds()).toEqual(ids)
+    expect(getTranslation(ids[1], 'content', 'zh-TW').segments).toEqual({ 0: '譯:two', 1: '譯:three' })
+  })
+
+  it('feed 設了自動全文：先抓全文再翻全文', async () => {
+    const page = await startServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' })
+      res.end(`<html><body><article><p>${'Full article text. '.repeat(20)}</p></article></body></html>`)
+    })
+    try {
+      const id = addEntry(autoFeed({ autoReadability: true }), { content: '<p>summary</p>', url: `${page.url}/post`, publishedAt: Date.now() })
+      await prefetchTranslations()
+      expect(getTranslation(id, 'content', 'zh-TW')).toBeUndefined()
+      expect(getTranslation(id, 'readability', 'zh-TW').segments[0]).toMatch(/^譯:Full article text/)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('撞到上限就停下並冷卻，冷卻中不再送請求', async () => {
+    const auto = autoFeed()
+    recent(auto, `<p>${'x'.repeat(3000)}</p>`)
+    recent(auto, `<p>${'y'.repeat(3000)}</p>`)
+    respond = () => ({ status: 429, body: '{"error":{"details":[{"quotaId":"GenerateRequestsPerDay"}]}}' })
+    const before = server.requests.length
+    expect(await prefetchTranslations()).toEqual({ status: 'stopped', translated: 0 })
+    expect(server.requests.length - before).toBe(1)
+    expect(await prefetchTranslations()).toEqual({ status: 'cooldown', translated: 0 })
+    expect(server.requests.length - before).toBe(1)
+  })
+
+  it('沒設定翻譯服務時什麼都不做', async () => {
+    saveSettings({})
+    recent(autoFeed(), '<p>a</p>')
+    expect(await prefetchTranslations()).toEqual({ status: 'not-configured', translated: 0 })
+  })
+
+  it('同時只跑一輪', async () => {
+    recent(autoFeed(), '<p>a</p>')
+    const [a, b] = await Promise.all([prefetchTranslations(), prefetchTranslations()])
+    expect([a.status, b.status].sort()).toEqual(['done', 'running'])
   })
 })
 

@@ -293,6 +293,10 @@ export const api = {
     if (buf.trim()) onEvent(JSON.parse(buf) as TranslationEvent)
   },
 
+  /** 請後端在背景預翻自動翻譯 feed 的未讀文章（馬上回應） */
+  translatePrefetch: () =>
+    apiFetch('/api/translate/prefetch', { method: 'POST' }).then((r) => json<{ ok: boolean }>(r)),
+
   translateTest: () =>
     apiFetch('/api/translate/test', { method: 'POST' }).then((r) => json<{ sample: string; model: string }>(r)),
 
@@ -337,7 +341,7 @@ export const api = {
 
   dataStats: () =>
     apiFetch('/api/data/stats').then((r) =>
-      json<{ feeds: number; entries: number; unread: number; starred: number; readabilityCached: number; dbSizeBytes: number }>(r)),
+      json<{ feeds: number; entries: number; unread: number; starred: number; readabilityCached: number; translationsCached: number; dbSizeBytes: number }>(r)),
 
   dataCleanup: (days: number) =>
     apiFetch('/api/data/cleanup', {
@@ -348,6 +352,10 @@ export const api = {
 
   dataClearReadability: () =>
     apiFetch('/api/data/clear-readability', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r) => json<{ ok: boolean; cleared: number }>(r)),
+
+  dataClearTranslations: () =>
+    apiFetch('/api/data/clear-translations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => json<{ ok: boolean; cleared: number }>(r)),
 
   backupTest: () =>

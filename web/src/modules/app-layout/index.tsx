@@ -22,6 +22,7 @@ import { useStableValue } from '@/hooks/useStableValue'
 import { useEventCallback } from '@/hooks/useEventCallback'
 import { MobileLayout } from './mobile'
 import { useGlobalShortcuts } from './useGlobalShortcuts'
+import { useTranslationPrefetch } from './useTranslationPrefetch'
 import type { EntrySummary, Feed, SearchEntry } from '@/api'
 
 /* Folo defaults.ts：entryColWidth 450；sidebar 固定寬度，不提供拖曳 */
@@ -136,6 +137,8 @@ export default function App() {
   nav.selectedId = selectedEntryId
   nav.selectEntry = selectEntry
   nav.setView = useCallback((v: ViewName) => changeSelection({ view: v }), [changeSelection])
+
+  useTranslationPrefetch(Boolean(settings.translation.baseUrl && settings.translation.model))
 
   useGlobalShortcuts({
     queryClient,

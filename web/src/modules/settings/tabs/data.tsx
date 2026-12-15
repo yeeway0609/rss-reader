@@ -40,6 +40,16 @@ export function DataTab() {
     },
   })
 
+  const clearTranslations = useMutation({
+    mutationFn: api.dataClearTranslations,
+    onSuccess: (r) => {
+      queryClient.invalidateQueries({ queryKey: ['data-stats'] })
+      // 前端也有一份記憶體快取，一起清掉才會真的重翻
+      queryClient.removeQueries({ queryKey: ['translation'] })
+      toast.success(t('lite.data.clear_translations.done', { count: r.cleared }))
+    },
+  })
+
   return (
     <div>
       <SectionTitle>{t('lite.data.stats.title')}</SectionTitle>
@@ -50,6 +60,7 @@ export function DataTab() {
           [t('lite.data.stats.unread'), stats?.unread],
           [t('lite.data.stats.starred'), stats?.starred],
           [t('lite.data.stats.readability_cached'), stats?.readabilityCached],
+          [t('lite.data.stats.translations_cached'), stats?.translationsCached],
           [t('lite.data.stats.db_size'), stats ? fmtBytes(stats.dbSizeBytes) : undefined],
         ].map(([label, value]) => (
           <div key={label as string} className="rounded-lg border border-border p-3">
@@ -95,6 +106,11 @@ export function DataTab() {
       </SettingRow>
       <SettingRow label={t('lite.data.clear_readability.label')} description={t('lite.data.clear_readability.description')}>
         <Button variant="outline" isLoading={clearReadability.isPending} onClick={() => clearReadability.mutate()}>
+          {t('feeds.tableSelected.clear')}
+        </Button>
+      </SettingRow>
+      <SettingRow label={t('lite.data.clear_translations.label')} description={t('lite.data.clear_translations.description')}>
+        <Button variant="outline" isLoading={clearTranslations.isPending} onClick={() => clearTranslations.mutate()}>
           {t('feeds.tableSelected.clear')}
         </Button>
       </SettingRow>

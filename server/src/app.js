@@ -10,13 +10,13 @@ import { fileURLToPath } from 'node:url'
 import {
   listFeeds, queryEntries, getEntry, setEntryState, markAllRead,
   getSettings, saveSettings, getFeed, getFeedByUrl, upsertFeed, updateFeed, deleteFeed, markReadBatch,
-  getDataStats, cleanupOldEntries, clearReadabilityCache, backupDatabase,
+  getDataStats, cleanupOldEntries, clearReadabilityCache, clearTranslationCache, backupDatabase,
   searchEntries, searchFeeds, deleteReadLaterEntry,
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
 import { fetchReadability } from './readability.js'
 import { saveReadLater, ReadLaterError } from './read-later.js'
-import { prepareEntryTranslation, testTranslation, TranslateError } from './translate.js'
+import { prefetchTranslations, prepareEntryTranslation, testTranslation, TranslateError } from './translate.js'
 import { importOpml, buildOpml, OpmlError } from './opml.js'
 import { runBackup, s3Config } from './backup.js'
 import { testConnection, listObjects } from './s3.js'
@@ -156,6 +156,7 @@ app.post('/api/data/cleanup', async (c) => {
 })
 
 app.post('/api/data/clear-readability', (c) => c.json({ ok: true, cleared: clearReadabilityCache() }))
+app.post('/api/data/clear-translations', (c) => c.json({ ok: true, cleared: clearTranslationCache() }))
 
 app.get('/api/data/backup', (c) => {
   const dest = join(tmpdir(), `folo-lite-backup-${Date.now()}.db`)
@@ -283,7 +284,7 @@ app.get('/api/entries/:id/readability', async (c) => {
   }
 })
 
-/* ---- 翻譯（結果不存 DB，前端自己快取） ---- */
+/* ---- 翻譯（譯文存在 translations 表，見 translate.js） ---- */
 app.post('/api/entries/:id/translate', async (c) => {
   const source = (await jsonBody(c)).source === 'readability' ? 'readability' : 'content'
   let run
@@ -298,7 +299,7 @@ app.post('/api/entries/:id/translate', async (c) => {
   c.header('Cache-Control', 'no-cache')
   c.header('X-Accel-Buffering', 'no')
   return stream(c, async (out) => {
-    // 前端斷線（關掉分頁、重新整理）就中斷還在跑的翻譯，不再消耗額度
+    // 前端斷線（關掉分頁、重新整理）只停止送出；翻譯本身會跑完並存進快取
     const controller = new AbortController()
     out.onAbort(() => controller.abort())
     c.req.raw.signal?.addEventListener('abort', () => controller.abort(), { once: true })
@@ -309,6 +310,12 @@ app.post('/api/entries/:id/translate', async (c) => {
       send({ type: 'error', message: errorText(err) })
     }
   })
+})
+
+// 背景預翻：app 開著時前端定期呼叫，馬上回應，翻譯在背景跑（見 prefetchTranslations）
+app.post('/api/translate/prefetch', (c) => {
+  prefetchTranslations().catch((err) => console.error('[translate] prefetch', err))
+  return c.json({ ok: true })
 })
 
 app.post('/api/translate/test', async (c) => {

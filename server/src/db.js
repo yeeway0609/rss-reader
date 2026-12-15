@@ -65,6 +65,20 @@ if (!feedCols.includes('kind')) db.exec("ALTER TABLE feeds ADD COLUMN kind TEXT 
 if (!entryCols.includes('site_name')) db.exec('ALTER TABLE entries ADD COLUMN site_name TEXT')
 if (!entryCols.includes('original_published_at')) db.exec('ALTER TABLE entries ADD COLUMN original_published_at INTEGER')
 
+// translations：條目譯文快取。hash 是原文 HTML 的雜湊，原文變了（例如全文重抓）就當作沒快取
+db.exec(`
+  CREATE TABLE IF NOT EXISTS translations (
+    entry_id INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    skeleton TEXT NOT NULL,
+    segments TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (entry_id, source, lang)
+  )
+`)
+
 export const READ_LATER_URL = 'local://read-later'
 
 /** 稍後閱讀的內建 feed，第一次用到時建立，回傳它的 id */
@@ -359,6 +373,7 @@ export function getDataStats() {
     unread: one('SELECT COUNT(*) AS n FROM entries WHERE read = 0').n,
     starred: one('SELECT COUNT(*) AS n FROM entries WHERE starred = 1').n,
     readabilityCached: one('SELECT COUNT(*) AS n FROM entries WHERE readability_content IS NOT NULL').n,
+    translationsCached: one('SELECT COUNT(*) AS n FROM translations').n,
     dbSizeBytes: one('SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()').n,
   }
 }
@@ -392,6 +407,34 @@ export function clearReadabilityCache() {
     'UPDATE entries SET readability_content = NULL WHERE readability_content IS NOT NULL',
   ).run()
   return result.changes
+}
+
+/* ---- 譯文快取 ---- */
+export function getTranslation(entryId, source, lang) {
+  const row = db.prepare('SELECT hash, skeleton, segments FROM translations WHERE entry_id = ? AND source = ? AND lang = ?')
+    .get(entryId, source, lang)
+  return row && { hash: row.hash, skeleton: row.skeleton, segments: JSON.parse(row.segments) }
+}
+
+export function saveTranslation(entryId, source, lang, { hash, skeleton, segments }) {
+  db.prepare(`
+    INSERT OR REPLACE INTO translations (entry_id, source, lang, hash, skeleton, segments, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(entryId, source, lang, hash, skeleton, JSON.stringify(segments), Date.now())
+}
+
+export function clearTranslationCache() {
+  return db.prepare('DELETE FROM translations').run().changes
+}
+
+/** 背景預翻的候選：開了自動翻譯的 feed 裡，since 之後發布的未讀文章，新的在前 */
+export function translationPrefetchCandidates(since, limit) {
+  return db.prepare(`
+    SELECT e.id, e.url, (e.content IS NOT NULL AND e.content != '') AS hasContent, f.auto_readability AS autoReadability
+    FROM entries e JOIN feeds f ON f.id = e.feed_id
+    WHERE f.auto_translate = 1 AND f.kind = 'rss' AND e.read = 0 AND e.published_at >= ?
+    ORDER BY e.published_at DESC LIMIT ?
+  `).all(since, limit)
 }
 
 /** 備份：VACUUM INTO 產生一致的資料庫快照 */

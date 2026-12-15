@@ -22,7 +22,7 @@ export interface TranslationResult {
 /** 串流中多段一起到時，最多每隔這麼久更新一次畫面 */
 const FLUSH_MS = 120
 
-/** 翻譯結果只放 TanStack Query 快取，不存 DB；重新整理頁面就會清掉 */
+/** 譯文後端會存起來（有快取就直接重播）；這裡再放一份在 TanStack Query，同一個分頁裡切回來不用再打 API */
 export const translationQueryOptions = (
   queryClient: QueryClient,
   entryId: number,
