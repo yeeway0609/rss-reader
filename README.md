@@ -1,6 +1,6 @@
 # RSS Reader
 
-取代 [Feedly](https://feedly.com) 的自架 RSS 閱讀器，因為很喜歡 [Folo](https://github.com/RSSNext/Folo) 的 UI/UX，所以直接拿它來魔改
+取代 [Feedly](https://feedly.com) 或 [Folo](https://folo.is) 的自架 RSS 閱讀器，以 [Folo 的開放原始碼](https://github.com/RSSNext/Folo)為基礎進行改寫
 
 ## Tech Stack
 
