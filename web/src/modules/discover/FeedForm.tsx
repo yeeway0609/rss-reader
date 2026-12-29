@@ -17,7 +17,7 @@ import { LoadingCircle } from '@/components/ui/loading'
 import { RelativeTime } from '@/components/ui/datetime'
 import { Autocomplete } from '@/components/ui/auto-completion'
 import { FeedIcon } from '@/modules/feed/feed-icon'
-import { invalidateFeedData } from '@/lib/entry-state'
+import { addFeed, updateFeeds } from '@/lib/feed-mutations'
 
 type PreviewData = Awaited<ReturnType<typeof api.previewFeed>>
 
@@ -134,11 +134,10 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
       const title = values.title.trim() || feed.title
       const folder = values.category.trim() || null
       return isSubscribed
-        ? api.updateFeed(existing!.id, { title, folder, group: values.view })
-        : api.addFeed({ url: feed.feedUrl, title, htmlUrl: feed.siteUrl, group: values.view, folder })
+        ? updateFeeds(queryClient, [existing!.id], { title, folder, group: values.view })
+        : addFeed(queryClient, { url: feed.feedUrl, title, htmlUrl: feed.siteUrl, group: values.view, folder })
     },
     onSuccess: () => {
-      invalidateFeedData(queryClient)
       toast.success(isSubscribed ? t('feed_form.updated') : t('feed_form.followed'), { duration: 1500 })
       onClose()
     },

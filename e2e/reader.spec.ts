@@ -59,6 +59,34 @@ test('⌘K 搜尋並跳到文章', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Understanding SQLite WAL' })).toBeVisible()
 })
 
+test('只顯示未讀時從搜尋打開文章，那篇仍留在列表上', async ({ page, request }) => {
+  const feeds = await (await request.get('/api/feeds')).json() as { id: number; url: string }[]
+  const feedId = feeds.find((f) => f.url.endsWith('/articles.xml'))!.id
+  const all = await (await request.get(`/api/entries?feedId=${feedId}`)).json() as { id: number; title: string }[]
+  const entryId = all.find((e) => e.title === 'CSS anchor positioning')!.id
+  const settings = await (await request.get('/api/settings')).json() as object
+  await request.post(`/api/entries/${entryId}/state`, { data: { read: false } })
+  await request.put('/api/settings', { data: { ...settings, unreadOnly: true } })
+  try {
+    await page.goto(`/timeline/articles/${feedId}`)
+    const row = page.locator('[data-entry-id]', { hasText: 'CSS anchor positioning' })
+    await expect(row).toBeVisible()
+
+    await page.keyboard.press('ControlOrMeta+k')
+    const dialog = page.getByRole('dialog', { name: '搜尋' })
+    await dialog.getByRole('combobox', { name: '搜尋' }).fill('anchor')
+    const marked = page.waitForResponse((r) => r.url().endsWith(`/api/entries/${entryId}/state`))
+    await dialog.getByRole('option', { name: /CSS anchor positioning/ }).click()
+    await marked
+    // 標成已讀後列表若重抓，這列會不見；等背景請求都結束再看
+    await page.waitForLoadState('networkidle')
+    await expect(row).toBeVisible()
+  } finally {
+    await request.put('/api/settings', { data: settings })
+    await request.post(`/api/entries/${entryId}/state`, { data: { read: false } })
+  }
+})
+
 test('切換視圖：社群媒體與圖片', async ({ page }) => {
   await viewTab(page, '社群媒體').click()
   await expect(page).toHaveURL(/\/timeline\/social-media\//)

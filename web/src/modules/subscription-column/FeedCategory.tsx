@@ -1,8 +1,10 @@
 import { useCallback, useContext, useEffect, useRef } from 'react'
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type Feed, type Selection } from '@/api'
+import { type Feed, type Selection } from '@/api'
+import { updateFeeds } from '@/lib/feed-mutations'
 import { RightIcon } from '@/components/icons'
 import { ContextMenu, type MenuItem } from '@/components/ui/context-menu'
 import { useFolderOpen } from './folder-open'
@@ -22,6 +24,7 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
   buildFolderMenu: (folderName: string, folderFeeds: Feed[]) => MenuItem[]
 }) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const dnd = useContext(SidebarDndContext)
   // 側欄每個視圖的列表同時掛著，視圖要看資料夾自己的 feed，不能用目前選中的視圖
   const [open, setOpen] = useFolderOpen(feeds[0]?.group ?? selection.view, folderName)
@@ -123,7 +126,7 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
           {isRenaming ? (
             <InlineRenameForm
               initialValue={folderName}
-              save={(name) => Promise.all(feeds.map((f) => api.updateFeed(f.id, { folder: name })))}
+              save={(name) => updateFeeds(queryClient, feeds.map((f) => f.id), { folder: name })}
               successMessage={t('lite.sidebar.folder_renamed')}
               onFinished={() => dnd.setRenamingFolder(null)}
             />

@@ -8,7 +8,7 @@ import type { MenuItem } from '@/components/ui/context-menu'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 import { useEntryActions } from '@/modules/command/entry-actions'
 import { invalidateFeedData } from '@/lib/entry-state'
-import { setFeedFlag, updateFeeds } from '@/lib/feed-mutations'
+import { deleteFeeds, setFeedFlag, updateFeeds } from '@/lib/feed-mutations'
 
 /* 側欄 feed／資料夾的右鍵選單，以及拖放與選單共用的批次搬移 */
 export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamingFolder }: {
@@ -25,7 +25,7 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
     toast.success(t('entry_actions.copied_notify', { which: what }))
   }
 
-  /* 批次搬移（拖放共用）：逐一呼叫既有的 updateFeed，完成後 invalidate＋toast */
+  /* 批次搬移（拖放共用） */
   const moveFeedsBatch = useCallback(async (ids: number[], data: { folder?: string | null; group?: ViewName }, done: string) => {
     try {
       await updateFeeds(queryClient, ids, data)
@@ -56,10 +56,9 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
             confirmText: t('sidebar.feed_actions.unfollow'),
             danger: true,
           })) {
-            api.deleteFeed(feed.id).then(() => {
-              invalidateFeedData(queryClient)
-              toast.success(t('lite.sidebar.unfollowed', { title: feed.title }))
-            })
+            deleteFeeds(queryClient, [feed.id])
+              .then(() => toast.success(t('lite.sidebar.unfollowed', { title: feed.title })))
+              .catch((err: Error) => toast.error(t('lite.sidebar.update_failed', { error: err.message })))
           }
         },
       },
@@ -95,16 +94,6 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
   /* 資料夾選單（照 Folo FeedCategory 的 context menu：標已讀/改名/更改視圖/取消分組/全部退訂） */
   const buildFolderMenu = (folderName: string, folderFeeds: Feed[]): MenuItem[] => {
     const isAutoGroup = !folderFeeds.some((f) => f.folder === folderName)
-    const batch = async (fn: (f: Feed) => Promise<unknown>, done: string) => {
-      try {
-        await Promise.all(folderFeeds.map(fn))
-        toast.success(done)
-      } catch (err) {
-        toast.error(t('lite.sidebar.batch_partial_failed', { error: String((err as Error).message ?? err) }))
-      } finally {
-        invalidateFeedData(queryClient) // 部分成功也要刷新，讓 UI 反映實際狀態
-      }
-    }
     return [
       {
         label: t('sidebar.feed_actions.mark_all_as_read'),
@@ -154,7 +143,9 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
             cancelText: t('sidebar.category_unsubscribe_dialog.cancel'),
             danger: true,
           })) {
-            batch((f) => api.deleteFeed(f.id), t('lite.sidebar.unfollowed_count', { count: folderFeeds.length }))
+            deleteFeeds(queryClient, folderFeeds.map((f) => f.id))
+              .then(() => toast.success(t('lite.sidebar.unfollowed_count', { count: folderFeeds.length })))
+              .catch((err: Error) => toast.error(t('lite.sidebar.batch_partial_failed', { error: err.message })))
           }
         },
       },

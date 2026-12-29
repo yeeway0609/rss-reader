@@ -1,7 +1,9 @@
 import { useContext, useEffect, useRef } from 'react'
 import clsx from 'clsx'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type Feed, type Selection } from '@/api'
+import { type Feed, type Selection } from '@/api'
+import { updateFeeds } from '@/lib/feed-mutations'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { WarningIcon } from '@/components/icons'
 import { ContextMenu, type MenuItems } from '@/components/ui/context-menu'
@@ -19,6 +21,7 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
   indentClass: string
 }) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const dnd = useContext(SidebarDndContext)
   const isSelected = dnd.selectedFeedIds.includes(feed.id)
   const isRenaming = dnd.renamingFeedId === feed.id
@@ -71,7 +74,7 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
             </button>
             <InlineRenameForm
               initialValue={feed.title}
-              save={(title) => api.updateFeed(feed.id, { title })}
+              save={(title) => updateFeeds(queryClient, [feed.id], { title })}
               successMessage={t('lite.sidebar.title_updated')}
               onFinished={() => dnd.setRenamingFeedId(null)}
             />

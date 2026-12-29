@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/modal'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { invalidateFeedData } from '@/lib/entry-state'
+import { updateFeeds } from '@/lib/feed-mutations'
 
 /* 移動到資料夾的小輸入 modal（可輸入新資料夾名稱） */
 export function MoveFeedModal({ feed, feeds, onClose }: {
@@ -31,9 +31,8 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
   )
 
   const save = useMutation({
-    mutationFn: (value: string) => api.updateFeed(feed.id, { folder: value.trim() || null }),
+    mutationFn: (value: string) => updateFeeds(queryClient, [feed.id], { folder: value.trim() || null }),
     onSuccess: () => {
-      invalidateFeedData(queryClient)
       toast.success(t('lite.sidebar.moved'))
       onClose()
     },

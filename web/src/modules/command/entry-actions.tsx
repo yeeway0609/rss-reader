@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, type EntrySummary, type Feed } from '@/api'
 import { nav } from '@/lib/nav'
-import { markEntriesRead, setEntryState, invalidateFeedData } from '@/lib/entry-state'
+import { markEntriesRead, setEntryState } from '@/lib/entry-state'
+import { updateFeeds } from '@/lib/feed-mutations'
 import { MenuItem } from '@/components/ui/context-menu'
 import { isEntryTranslationOn, toggleEntryTranslation } from '@/lib/translation'
 import { confirmDialog } from '@/components/ui/modal/confirm'
@@ -40,8 +41,6 @@ export function useEntryActions() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const ctx = useContext(EntryActionsContext)
-
-  const invalidate = useCallback(() => invalidateFeedData(queryClient), [queryClient])
 
   const markBatch = useCallback((ids: number[]) => {
     if (!ids.length) {
@@ -165,10 +164,9 @@ export function useEntryActions() {
   const buildMoveToCategorySubmenu = useCallback((feed: Feed): MenuItem => {
     const categories = [...new Set(ctx.feeds.filter((f) => f.group === feed.group && f.folder).map((f) => f.folder!))]
     const setCategory = (folder: string | null, msg: string) =>
-      api.updateFeed(feed.id, { folder }).then(() => {
-        invalidate()
-        toast.success(msg)
-      })
+      updateFeeds(queryClient, [feed.id], { folder })
+        .then(() => toast.success(msg))
+        .catch((err: Error) => toast.error(t('lite.sidebar.update_failed', { error: err.message })))
     return {
       label: t('sidebar.feed_column.context_menu.add_feeds_to_category', { defaultValue: '移動到資料夾' }),
       icon: 'icon-[mingcute--folder-line]',
@@ -189,7 +187,7 @@ export function useEntryActions() {
         },
       ],
     }
-  }, [ctx, invalidate, t])
+  }, [ctx, queryClient, t])
 
   /** 右鍵／長按／⋯ 更多選單的項目組合。feed 層級操作（改名、移動、取消跟隨）只放 sidebar。
    * 分四組，組間加分隔線：看內容（翻譯、影像圖庫）→ 這篇的狀態（收藏、已讀）→ 連結 → 批次標已讀。

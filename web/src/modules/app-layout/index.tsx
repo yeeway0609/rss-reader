@@ -88,10 +88,7 @@ export default function App() {
   const openSearchEntry = useCallback((entry: SearchEntry) => {
     setShowSearch(false)
     navigate(selectionToPath({ view: entry.group, feedId: entry.feedId }, entry.id))
-    api.setState(entry.id, { read: true }).then(() => {
-      queryClient.invalidateQueries({ queryKey: ['entries'] })
-      queryClient.invalidateQueries({ queryKey: ['feeds'] })
-    })
+    setEntryState(queryClient, entry.id, { read: true })
   }, [navigate, queryClient])
 
   const openSearchFeed = useCallback((feed: Feed) => {

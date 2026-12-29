@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { invalidateFeedData } from '@/lib/entry-state'
 
 /* 資料夾／feed 列內就地改名（對應 Folo FeedCategory.tsx 的 RenameCategoryForm）：
  * 掛上後自動 focus 並全選、Enter 送出、Esc 取消；空白或未變更直接結束 */
 export function InlineRenameForm({ initialValue, save: saveFn, successMessage, onFinished }: {
   initialValue: string
+  /** 寫入並重抓訂閱源（見 lib/feed-mutations） */
   save: (name: string) => Promise<unknown>
   successMessage: string
   onFinished: () => void
 }) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const [value, setValue] = useState(initialValue)
   const inputRef = useRef<HTMLInputElement>(null)
   // 不用 autoFocus：從右鍵選單觸發時，Radix 選單關閉的那次 commit 裡 focus trap 還在，
@@ -28,7 +27,6 @@ export function InlineRenameForm({ initialValue, save: saveFn, successMessage, o
   const save = useMutation({
     mutationFn: saveFn,
     onSuccess: () => {
-      invalidateFeedData(queryClient)
       toast.success(successMessage)
       onFinished()
     },
