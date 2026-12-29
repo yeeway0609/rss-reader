@@ -33,7 +33,7 @@ const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem
 const NO_FEEDS: Feed[] = []
 
 export default function App() {
-  const params = useParams<{ timelineId?: string; feedId?: string; entryId?: string }>()
+  const { timelineId, feedId, entryId } = useParams<{ timelineId?: string; feedId?: string; entryId?: string }>()
   const location = useLocation()
   const navigate = useNavigate()
   const [showShortcuts, setShowShortcuts] = useState(false)
@@ -54,12 +54,11 @@ export default function App() {
   // 內容沒變就沿用同一個物件：feeds 每分鐘重抓、讀一篇未讀數就變，selection 若跟著換新，
   // 列表的 query key 與新文章輪詢的 interval 會一直被重設（每 2 分鐘內讀一篇，輪詢就永遠跑不到）
   const selection = useStableValue(useMemo(
-    () => paramsToSelection(params, feedsQuery.data ?? []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [params.timelineId, params.feedId, feedsQuery.data],
+    () => paramsToSelection({ timelineId, feedId }, feedsQuery.data ?? []),
+    [timelineId, feedId, feedsQuery.data],
   ))
   // 僅接受純數字段，避免 /timeline/.../abc 產生 NaN 去打 /api/entries/NaN
-  const selectedEntryId = params.entryId && /^\d+$/.test(params.entryId) ? Number.parseInt(params.entryId, 10) : null
+  const selectedEntryId = entryId && /^\d+$/.test(entryId) ? Number.parseInt(entryId, 10) : null
 
   const view = getView(selection.view)
   const wideMode = !!view.wideMode || !!view.gridMode
@@ -68,7 +67,7 @@ export default function App() {
    * 閱讀頁裡切上下篇用 replace，不然一路累積的歷史紀錄要按好幾次返回才回得了列表 */
   const entryPushedRef = useRef(false)
   const selectEntry = useCallback((id: number) => {
-    const path = selectionToPath(paramsToSelection(params, feedsQuery.data ?? []), id)
+    const path = selectionToPath(selection, id)
     if (isMobile && selectedEntryId != null) navigate(path, { replace: true })
     else {
       if (isMobile) entryPushedRef.current = true
@@ -76,8 +75,7 @@ export default function App() {
     }
     // 就地更新列表快取的已讀狀態（不重抓、不跳動），側欄計數重新抓
     setEntryState(queryClient, id, { read: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryClient, navigate, params.timelineId, params.feedId, feedsQuery.data, isMobile, selectedEntryId])
+  }, [queryClient, navigate, selection, isMobile, selectedEntryId])
 
   const changeSelection = useEventCallback((sel: Selection) => {
     navigate(selectionToPath(sel))

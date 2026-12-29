@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
+import { useEventCallback } from '@/hooks/useEventCallback'
 import { api, type EntrySummary } from '@/api'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
@@ -150,12 +151,14 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
     }
   }, [feedAutoTranslate, translateOn, entry.id])
   // 失敗就關掉並清掉快取，否則留著的錯誤會讓下次一按又立刻被關掉
-  useEffect(() => {
-    if (!translateOn || !translationQuery.error) return
-    toast.error(t('lite.reader.translate_failed', { message: (translationQuery.error as Error).message }))
+  const onTranslateError = useEventCallback((err: Error) => {
+    toast.error(t('lite.reader.translate_failed', { message: err.message }))
     toggleEntryTranslation(entry.id)
     queryClient.removeQueries({ queryKey: translationOptions.queryKey, exact: true })
-  }, [translateOn, translationQuery.error, entry.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  })
+  useEffect(() => {
+    if (translateOn && translationQuery.error) onTranslateError(translationQuery.error)
+  }, [translateOn, translationQuery.error, onTranslateError])
   // 貼文很短，串流中每收到一段就整段重組重畫即可
   const translation = translateOn ? translationQuery.data : undefined
   const translatedContent = useMemo(() => (translation ? buildTranslatedHtml(translation) : undefined), [translation])

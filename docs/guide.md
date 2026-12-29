@@ -45,17 +45,12 @@ pnpm dev         # 前端 http://localhost:5173、後端 http://localhost:3456
 `pnpm dev` 前端走 Vite HMR、後端走 `node --watch`，改檔即時生效。
 
 > [!WARNING]
-> **開發前務必先停掉 `web` 容器**，否則會弄壞資料庫：
+> 開發前先停掉 `web` 容器：`docker compose stop web`（保留 rsshub + redis 繼續供稿）。
+> `pnpm dev`、`pnpm start`、`pnpm import` 發現 3456 有 server 在跑會拒絕啟動，
+> 但**反過來沒有東西擋**：`pnpm dev` 還開著時不要啟動容器。
 >
-> ```bash
-> docker compose stop web   # 保留 rsshub + redis 繼續供稿
-> ```
->
-> 別指望 port 衝突會擋下你——**它不會**。容器綁的是 `127.0.0.1:3456`、`pnpm dev` 綁的是
-> `*:3456`，bind address 不同，作業系統不判定衝突，兩個 server 會同時跑起來，
-> 各自以為獨佔 `data/folo.db`。
->
-> 而 SQLite 的 WAL 模式靠 POSIX advisory lock 和 `-shm` 共享記憶體協調寫入，
+> 兩個 server 會同時跑起來（bind address 不同，不算 port 衝突），各自以為獨佔 `data/folo.db`。
+> SQLite 的 WAL 模式靠 POSIX advisory lock 和 `-shm` 共享記憶體協調寫入，
 > 容器那一側是穿過 Docker 的檔案分享層看到同一個檔，**兩邊的鎖完全不互通**。
 > 結果就是兩個 writer 同時改 B-tree，資料庫會損毀（rowid 亂序、索引筆數對不上、
 > `NOT NULL` 欄位跑出 NULL），而且是慢慢壞、不會立刻報錯。
@@ -72,8 +67,10 @@ pnpm dev         # 前端 http://localhost:5173、後端 http://localhost:3456
 ```bash
 pnpm install                     # 首次
 pnpm exec playwright install chromium   # 首次，e2e 用的瀏覽器
-pnpm check                       # 全部：lint → 型別 → 單元測試 → e2e
+pnpm check                       # 全部同時跑：lint、型別、單元測試、e2e
 ```
+
+`pnpm install` 會把 git hook 指到 `.githooks/`，之後每次 commit 都會先跑 `pnpm check`。
 
 | 指令 | 內容 |
 |---|---|

@@ -98,7 +98,7 @@ export async function runBackup(now = new Date()) {
     try {
       for (const name of [file, opml]) copyFileSync(join(dir, name), join(BACKUP_DIR, name))
     } catch (copyErr) {
-      throw new Error(`${err.message}（本機也沒有留成：${copyErr.message}）`, { cause: err })
+      throw new Error(`${err.message}（本機也沒有留成：${copyErr.message}）`, { cause: copyErr })
     }
     for (const name of [file, opml]) unlinkSync(join(dir, name))
     // 每小時都會重試上傳：當天先前留下的由這份取代，才不會把前幾天的備份擠出保留份數

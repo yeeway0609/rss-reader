@@ -160,9 +160,10 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   onScrolledPastRef.current = onScrolledPast
   const renderedIds = useRef(new Set<number>())
 
+  const hasViewport = viewportHeight > 0
   const intersectionObserver = useMemo(() => {
     const root = scrollElement
-    if (!root) return null
+    if (!root || !hasViewport) return null
     return new IntersectionObserver(
       (obsEntries) => {
         const ids: number[] = []
@@ -180,44 +181,43 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       },
       { root, threshold: 0 },
     )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollElement, viewportHeight > 0])
+  }, [scrollElement, hasViewport])
   useEffect(() => () => intersectionObserver?.disconnect(), [intersectionObserver])
 
   const itemRefs = useRef(new Map<number, HTMLElement>())
   /* 每個 entry 的 ref callback 快取起來：每次 render 都給新函式的話，React 會先用 null 再用元素
    * 各呼叫一次，等於每張卡、每個捲動 frame 都對 IntersectionObserver unobserve＋observe 一輪
    * （observe 還會補發一次回呼）。IO 換掉時快取一起重建 */
-  // intersectionObserver 不在 factory 裡用到，但快取的 callback 抓的是它，換掉時要整個作廢
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const refCallbacks = useMemo(() => new Map<number, (el: HTMLElement | null) => void>(), [intersectionObserver])
-  const registerRef = useCallback((entryId: number) => {
-    const cached = refCallbacks.get(entryId)
-    if (cached) return cached
-    const callback = makeRegisterRef(entryId)
-    refCallbacks.set(entryId, callback)
-    return callback
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refCallbacks])
-  const makeRegisterRef = (entryId: number) => (el: HTMLElement | null) => {
-    if (el) {
-      itemRefs.current.set(entryId, el)
-      intersectionObserver?.observe(el)
-      // 渲染即標已讀：項目實際掛載（虛擬化下＝進入視野附近）才標
-      if (onRenderedRef.current && !renderedIds.current.has(entryId)) {
-        const entry = entriesRef.current.find((e) => e.id === entryId)
-        if (entry && !entry.read) {
-          renderedIds.current.add(entryId)
-          onRenderedRef.current([entryId])
+  const registerRef = useMemo(() => {
+    const register = (entryId: number, el: HTMLElement | null) => {
+      if (el) {
+        itemRefs.current.set(entryId, el)
+        intersectionObserver?.observe(el)
+        // 渲染即標已讀：項目實際掛載（虛擬化下＝進入視野附近）才標
+        if (onRenderedRef.current && !renderedIds.current.has(entryId)) {
+          const entry = entriesRef.current.find((e) => e.id === entryId)
+          if (entry && !entry.read) {
+            renderedIds.current.add(entryId)
+            onRenderedRef.current([entryId])
+          }
         }
+      } else {
+        // 卸載時解除觀察，否則 IO 會抓著已脫離的節點（記憶體洩漏）
+        const prev = itemRefs.current.get(entryId)
+        if (prev) intersectionObserver?.unobserve(prev)
+        itemRefs.current.delete(entryId)
       }
-    } else {
-      // 卸載時解除觀察，否則 IO 會抓著已脫離的節點（記憶體洩漏）
-      const prev = itemRefs.current.get(entryId)
-      if (prev) intersectionObserver?.unobserve(prev)
-      itemRefs.current.delete(entryId)
     }
-  }
+    const callbacks = new Map<number, (el: HTMLElement | null) => void>()
+    return (entryId: number) => {
+      let callback = callbacks.get(entryId)
+      if (!callback) {
+        callback = (el) => register(entryId, el)
+        callbacks.set(entryId, callback)
+      }
+      return callback
+    }
+  }, [intersectionObserver])
 
   const openLightbox = useCallback((entry: EntrySummary, index = 0) => {
     const el = itemRefs.current.get(entry.id)

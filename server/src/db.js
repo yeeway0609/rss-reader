@@ -1,11 +1,15 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
+const defaultDataDir = join(__dirname, '..', '..', 'data')
 // DATA_DIR：測試用暫存目錄，正式環境不設，沿用專案的 data/
-export const dataDir = process.env.DATA_DIR || join(__dirname, '..', '..', 'data')
+export const dataDir = resolve(process.env.DATA_DIR || defaultDataDir)
+if (process.env.VITEST && dataDir === defaultDataDir) {
+  throw new Error('測試不能開正式資料庫：先把 DATA_DIR 設成暫存目錄（見 server/test/setup.js）')
+}
 mkdirSync(dataDir, { recursive: true })
 
 export const db = new DatabaseSync(join(dataDir, 'folo.db'))

@@ -724,6 +724,7 @@ export async function prefetchTranslations() {
       groupChars = 0
       if (!first) await sleepMs(PREFETCH.gapMs)
       first = false
+      // oxlint-disable-next-line eslint/no-unmodified-loop-condition -- 其他請求會在 await 期間改它
       while (userJobs > 0) await sleepMs(500)
       // 等的期間使用者可能已經打開其中幾篇：那幾篇交給使用者的工作
       const ready = items.filter((it) => !jobs.has(jobKey(it.entryId, it.source, it.lang)))

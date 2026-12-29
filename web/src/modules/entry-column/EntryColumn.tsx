@@ -71,7 +71,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     if (entriesQuery.isLoading) return
     const el = scrollRef.current
     if (el) el.scrollTop = scrollMemory.get(scrollKey) ?? 0
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollKey, entriesQuery.isLoading, scrollEl])
   useEffect(() => {
     const el = scrollRef.current

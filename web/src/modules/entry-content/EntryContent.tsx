@@ -24,6 +24,7 @@ import { Spring } from '@/constants/spring'
 import { ContainerToc, EdgeToc, useTocLayout } from './ContainerToc'
 import { applyTranslations, translationQueryOptions, type TranslationSource } from '@/lib/translation'
 import { useMobile } from '@/hooks/useMobile'
+import { useEventCallback } from '@/hooks/useEventCallback'
 import { useCodeHighlight } from './useCodeHighlight'
 import { EntryHeader } from './entry-header'
 import { MobileEntryHeader, useEntrySwipe } from './mobile-reader'
@@ -81,12 +82,14 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   const translation = translateOn ? translationQuery.data : undefined
   const translatedContent = translation?.skeleton
   // 失敗就關掉翻譯，並清掉這筆快取：留著錯誤狀態的話，下次再按會立刻又被這裡關掉，沒機會重試
-  useEffect(() => {
-    if (!translateOn || !translationQuery.error) return
-    toast.error(t('lite.reader.translate_failed', { message: (translationQuery.error as Error).message }))
+  const onTranslateError = useEventCallback((err: Error) => {
+    toast.error(t('lite.reader.translate_failed', { message: err.message }))
     setTranslateOn(false)
     queryClient.removeQueries({ queryKey: translationOptions.queryKey, exact: true })
-  }, [translateOn, translationQuery.error]) // eslint-disable-line react-hooks/exhaustive-deps
+  })
+  useEffect(() => {
+    if (translateOn && translationQuery.error) onTranslateError(translationQuery.error)
+  }, [translateOn, translationQuery.error, onTranslateError])
 
   const [isAtTop, setIsAtTop] = useState(true)
   /* 手機版：往下捲時把 header 收起來、往上捲再叫回來（對應 Folo App EntryNavigationHeader） */
@@ -101,12 +104,13 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     nav.readerEl = scrollElRef.current
     return () => { nav.readerEl = null }
   })
-  // 換條目時重設全文模式與翻譯。故意只依賴 entryId：改設定時不要把正在看的這篇關掉
-  useEffect(() => {
+  // 換條目時重設全文模式與翻譯；改設定時不要把正在看的這篇關掉
+  const resetReader = useEventCallback(() => {
     setReadabilityOn(false)
     setTranslateOn(false)
     setTranslationOnly(defaultTranslationOnly)
-  }, [entryId]) // eslint-disable-line react-hooks/exhaustive-deps
+  })
+  useEffect(() => { resetReader() }, [entryId, resetReader])
   // 對應 Folo modules/entry-content/EntryContent.tsx:117-129：切文章時閱讀區捲回頂端
   useEffect(() => {
     const el = scrollElRef.current

@@ -1,6 +1,6 @@
 // 照抄 Folo ui/kbd/Kbd.tsx（移除 react-hotkeys-hook 按壓狀態、icon 換開源 MingCute）
 import { cn } from '@/lib/cn'
-import { getOS } from '@/lib/utils'
+import { getOS, type OS } from '@/lib/utils'
 import type { FC } from "react"
 import * as React from "react"
 import { memo } from "react"
@@ -46,10 +46,12 @@ const SpecialKeys = {
     escape: "Escape",
   },
 }
-// @ts-ignore
-SpecialKeys.iOS = SpecialKeys.macOS
-// @ts-ignore
-SpecialKeys.Android = SpecialKeys.Linux
+const keysByOS: Record<OS, Record<string, string>> = {
+  ...SpecialKeys,
+  iOS: SpecialKeys.macOS,
+  Android: SpecialKeys.Linux,
+  "": {},
+}
 
 // Key: `[` `1` `Meta+B`
 function simulateKeyPress(key: string) {
@@ -281,8 +283,7 @@ export const Kbd: FC<{
   wrapButton?: boolean
   abbr?: string
 }> = memo(({ children, className, wrapButton = true, abbr }) => {
-  let specialKeys = (SpecialKeys as any)[os] as Record<string, string>
-  specialKeys = { ...SharedKeys, ...specialKeys }
+  const specialKeys: Record<string, string> = { ...SharedKeys, ...keysByOS[os] }
 
   const [isKeyPressed, setIsKeyPressed] = React.useState(false)
   React.useEffect(() => {
