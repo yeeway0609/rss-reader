@@ -1,13 +1,13 @@
 /*
-稍後閱讀（repo: rss-reader）
-在任何 App 的分享選單按一下，就把網址存進 rss-reader 文章視圖的「稍後閱讀」。
+稍後閱讀：一鍵儲存網頁
+在任何 App 的分享選單按一下，就把網址存到自己的閱讀器，之後再看。
 
 流程：
 1. 從分享選單（或剪貼簿）取得網址
 2. POST {API_BASE}/api/service/read-later，server 立刻回應，全文在背景抓
 3. 跳通知告訴你存好了
 
-rss-reader 前面有 Cloudflare Access，捷徑用 service token 通過驗證。
+閱讀器前面有 Cloudflare Access，捷徑用 service token 通過驗證。
 API_BASE 與 token 由 scripts/build-shortcut.sh 從 .env 注入，原始碼裡只有佔位字串。
 */
 
@@ -34,7 +34,7 @@ if !urls {
 }
 const link = getFirstItem(urls)
 
-// 2. 存進 rss-reader
+// 2. 存到閱讀器
 const resp = jsonRequest("{API_BASE}/api/service/read-later", "POST", {"url": "{link}"}, {"CF-Access-Client-Id": "{CF_ID}", "CF-Access-Client-Secret": "{CF_SECRET}"})
 const result = getDictionary(resp)
 const message = getValue(result, "message")
