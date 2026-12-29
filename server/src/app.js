@@ -176,16 +176,7 @@ app.get('/api/export-opml', (c) => c.body(buildOpml(), 200, {
   'Content-Disposition': 'attachment; filename="rss-reader.opml"',
 }))
 
-app.post('/api/refresh', async (c) => {
-  const { feedId } = await jsonBody(c)
-  if (feedId) {
-    // 單一 feed 直接抓，不走全域 refresh（否則背景排程執行中會被 running 旗標默默丟棄）
-    const feed = getFeed(Number(feedId))
-    if (!feed) return notFound(c)
-    if (feed.kind !== 'rss') return c.json({ ok: true })
-    fetchFeed(feed).catch((err) => console.error(err))
-    return c.json({ ok: true })
-  }
+app.post('/api/refresh', (c) => {
   // 背景執行，前端輪詢 /api/refresh/status 看進度
   refreshFeeds({}).catch((err) => console.error(err))
   return c.json({ ok: true })

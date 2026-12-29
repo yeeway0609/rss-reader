@@ -251,7 +251,7 @@ export const api = {
     }).then((r) => json<unknown>(r)),
 
   refresh: () =>
-    apiFetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    apiFetch('/api/refresh', { method: 'POST' })
       .then((r) => json<{ ok: boolean }>(r)),
 
   refreshStatus: () =>

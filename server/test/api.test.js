@@ -94,12 +94,11 @@ describe('訂閱源', () => {
     expect((await send('PATCH', '/api/feeds/999999', { title: 'x' })).statusCode).toBe(404)
   })
 
-  it('稍後閱讀不能搬移、不能刪除、不會被抓取', async () => {
+  it('稍後閱讀不能搬移、不能刪除', async () => {
     const id = readLaterFeedId()
     expect((await send('PATCH', `/api/feeds/${id}`, { group: 'Pictures' })).statusCode).toBe(400)
     expect((await send('PATCH', `/api/feeds/${id}`, { title: '我的清單' })).statusCode).toBe(200)
     expect((await send('DELETE', `/api/feeds/${id}`)).statusCode).toBe(400)
-    expect((await send('POST', '/api/refresh', { feedId: id })).json()).toEqual({ ok: true })
   })
 
   it('DELETE 刪除訂閱源與其文章', async () => {

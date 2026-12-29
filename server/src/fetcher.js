@@ -328,7 +328,6 @@ export async function previewFeed(rawUrl) {
       itemCount: parsed.items?.length ?? 0,
       latest: parsed.items?.[0]?.title ?? null,
       items: previewItems(parsed.items),
-      discovered: true,
     }
   }
 }
@@ -350,11 +349,10 @@ export async function rsshubNamespace(ns) {
 
 export const refreshStatus = { running: false, total: 0, done: 0, startedAt: null }
 
-export async function refreshFeeds({ feedId, staleMinutes } = {}) {
+export async function refreshFeeds({ staleMinutes } = {}) {
   if (refreshStatus.running) return refreshStatus
   let feeds = allFeedRows()
-  if (feedId) feeds = feeds.filter((f) => f.id === feedId)
-  else if (staleMinutes) {
+  if (staleMinutes) {
     const cutoff = Date.now() - staleMinutes * 60 * 1000
     feeds = feeds.filter((f) => !f.lastFetchedAt || f.lastFetchedAt < cutoff)
   }

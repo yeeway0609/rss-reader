@@ -13,9 +13,6 @@ describe('parseView', () => {
     [undefined, 'Articles'],
     ['social-media', 'SocialMedia'],
     ['PICTURES', 'Pictures'],
-    ['view-1', 'SocialMedia'],
-    ['2', 'Pictures'],
-    ['view-9', 'Articles'],
     ['nonsense', 'Articles'],
   ])('%s → %s', (input, view) => {
     expect(parseView(input)).toBe(view)

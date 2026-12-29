@@ -1,9 +1,9 @@
 // 路由規劃照 Folo：/timeline/:timelineId/:feedId?/:entryId? 與 /discover
-// timelineId 用 slug（articles / social-media / pictures），相容 view-N 與數字
+// timelineId 用 slug（articles / social-media / pictures），認不得的一律當 articles
 // feedId 段：all｜collections（收藏）｜folder-<名稱>｜<feed id>
 // （對應 Folo hooks/biz/useRouteParams.ts 的 parseView 與路由常數）
 import type { Feed, Selection } from '@/api'
-import { views, type ViewName } from '@/constants/views'
+import type { ViewName } from '@/constants/views'
 
 export const ROUTE_FEED_IN_FOLDER = 'folder-'
 export const FEED_COLLECTION_LIST = 'collections'
@@ -20,11 +20,6 @@ export function parseView(input: string | undefined): ViewName {
   for (const [view, slug] of Object.entries(VIEW_SLUGS)) {
     if (normalized === slug) return view as ViewName
   }
-  // 相容 Folo 的 view-N 與純數字（Articles=0, SocialMedia=1, Pictures=2）
-  const n = normalized.startsWith('view-')
-    ? Number.parseInt(normalized.slice(5), 10)
-    : Number.parseInt(normalized, 10)
-  if (Number.isInteger(n) && views[n]) return views[n].view
   return 'Articles'
 }
 

@@ -202,7 +202,6 @@ describe('previewFeed', () => {
     routes.set('/feed.xml', rss([item({ guid: 'a' })]))
     routes.set('/blog', '<!doctype html><html><head><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head></html>')
     const preview = await previewFeed(`${server.url}/blog`)
-    expect(preview.discovered).toBe(true)
     expect(preview.feedUrl).toBe(`${server.url}/feed.xml`)
   })
 

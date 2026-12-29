@@ -1,5 +1,5 @@
 // 照抄 Folo ui/switch/index.tsx（HeadlessUI + motion，thumb 按壓時加寬）
-// 調整：m → motion、cn/Spring 路徑、cursor-switch → cursor-pointer、泛型簡化
+// 調整：m → motion、cn/Spring 路徑、cursor-switch → cursor-pointer、泛型簡化、只留受控用法
 import { Switch as SwitchPrimitive } from '@headlessui/react'
 import { motion } from 'motion/react'
 import * as React from 'react'
@@ -8,15 +8,10 @@ import { cn } from '@/lib/cn'
 import { Spring } from '@/constants/spring'
 
 type SwitchProps = {
-  checked?: boolean
-  defaultChecked?: boolean
+  checked: boolean
+  onChange: (checked: boolean) => void
   disabled?: boolean
   className?: string
-  leftIcon?: React.ReactNode
-  rightIcon?: React.ReactNode
-  thumbIcon?: React.ReactNode
-  onCheckedChange?: (checked: boolean) => void
-  onChange?: (checked: boolean) => void
   size?: 'sm' | 'md'
   /** id/name/aria-* 等原生屬性透傳（label htmlFor 連動、無障礙標籤，同 Folo） */
   id?: string
@@ -32,41 +27,23 @@ const THUMB_SIZE_SM = 14
 const SWITCH_WIDTH_SM = 32
 
 function Switch({
-  className,
-  leftIcon,
-  rightIcon,
-  thumbIcon,
+  checked,
   onChange,
-  onCheckedChange,
+  className,
   size = 'md',
   ...props
 }: SwitchProps) {
-  const [isChecked, setIsChecked] = React.useState(props.checked ?? props.defaultChecked ?? false)
   const [isTapped, setIsTapped] = React.useState(false)
-
-  React.useEffect(() => {
-    setIsChecked(props.checked ?? props.defaultChecked ?? false)
-  }, [props.checked, props.defaultChecked])
-
-  const handleChange = React.useCallback(
-    (checked: boolean) => {
-      setIsChecked(checked)
-      onCheckedChange?.(checked)
-      onChange?.(checked)
-    },
-    [onCheckedChange, onChange],
-  )
 
   const thumbPadding = size === 'sm' ? THUMB_PADDING_SM : THUMB_PADDING
   const thumbSize = size === 'sm' ? THUMB_SIZE_SM : THUMB_SIZE
   const switchWidth = size === 'sm' ? SWITCH_WIDTH_SM : SWITCH_WIDTH
 
-  // 依內部 isChecked 而非 props.checked：非受控用法（defaultChecked）拇指才會動
   const currentAnimation = useMemo(() => {
-    return !isChecked
+    return !checked
       ? { left: thumbPadding }
       : { left: switchWidth - thumbPadding - thumbSize }
-  }, [isChecked, thumbPadding, thumbSize, switchWidth])
+  }, [checked, thumbPadding, thumbSize, switchWidth])
 
   return (
     <SwitchPrimitive
@@ -74,8 +51,8 @@ function Switch({
       id={props.id}
       name={props.name}
       aria-label={props['aria-label']}
-      checked={isChecked}
-      onChange={handleChange}
+      checked={checked}
+      onChange={onChange}
       disabled={props.disabled}
       style={{ width: switchWidth, padding: thumbPadding }}
       className={cn(
@@ -90,42 +67,10 @@ function Switch({
       onTapCancel={() => setIsTapped(false)}
       onTap={() => setIsTapped(false)}
     >
-      {leftIcon && (
-        <motion.div
-          data-slot="switch-left-icon"
-          animate={isChecked ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }}
-          transition={{ type: 'spring', bounce: 0 }}
-          className={cn(
-            'absolute left-1 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500',
-            size === 'sm' ? '[&_svg]:size-2.5' : '[&_svg]:size-3',
-          )}
-        >
-          {typeof leftIcon !== 'string' ? leftIcon : null}
-        </motion.div>
-      )}
-
-      {rightIcon && (
-        <motion.div
-          data-slot="switch-right-icon"
-          animate={isChecked ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', bounce: 0 }}
-          className={cn(
-            'absolute right-1 top-1/2 -translate-y-1/2 text-neutral-500 dark:text-neutral-400',
-            size === 'sm' ? '[&_svg]:size-2.5' : '[&_svg]:size-3',
-          )}
-        >
-          {typeof rightIcon !== 'string' ? rightIcon : null}
-        </motion.div>
-      )}
-
       <motion.span
         data-slot="switch-thumb"
         whileTap="tap"
-        className={cn(
-          'z-[1] flex items-center justify-center rounded-full bg-background text-neutral-500 shadow-lg ring-0 dark:text-neutral-400',
-          size === 'sm' ? '[&_svg]:size-2.5' : '[&_svg]:size-3',
-          'absolute',
-        )}
+        className="absolute z-[1] rounded-full bg-background shadow-lg ring-0"
         transition={Spring.presets.smooth}
         style={{ width: thumbSize, height: thumbSize }}
         initial={currentAnimation}
@@ -135,9 +80,7 @@ function Switch({
             : { width: thumbSize },
           currentAnimation,
         )}
-      >
-        {thumbIcon && typeof thumbIcon !== 'string' ? thumbIcon : null}
-      </motion.span>
+      />
     </SwitchPrimitive>
   )
 }
