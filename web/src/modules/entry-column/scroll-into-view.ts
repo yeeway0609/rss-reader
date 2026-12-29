@@ -1,6 +1,4 @@
 /* 用鍵盤（←/→、j/k）切換文章時，把選中的項目帶進視野。
- * 對應 Folo list.tsx 在 navigateEntry 後呼叫 virtualizer.scrollToIndex 的行為。
- *
  * 只在項目「沒完整露出」時才捲：滑鼠點選的項目本來就看得見，所以不會造成畫面跳動。 */
 
 /** start/end 是項目上下緣在捲動容器內容座標中的位置 */

@@ -16,7 +16,6 @@ import { isRSSHubFeed, type SortDirection, type SortField } from './useFeedsTabl
 const GRID_COLS_CLASSNAME = 'grid-cols-[30px_minmax(0,1fr)_90px_72px_50px_80px_80px] max-md:grid-cols-[30px_minmax(0,1fr)_44px]'
 const DESKTOP_ONLY = 'max-md:hidden'
 
-/* 右上角的篩選選單與已套用的篩選條件 */
 export function FeedsFilterBar({ activeFilters, filterMenuItems }: {
   activeFilters: { key: string; label: string; clear: () => void }[]
   filterMenuItems: MenuItem[]
@@ -24,7 +23,6 @@ export function FeedsFilterBar({ activeFilters, filterMenuItems }: {
   const { t } = useTranslation('settings')
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      {/* 已套用的篩選條件，× 個別移除 */}
       {activeFilters.map((chip) => (
         <span key={chip.key} className="flex h-6 items-center gap-1 rounded-full bg-accent/10 pl-2.5 pr-1 text-xs text-accent">
           {chip.label}
@@ -55,7 +53,6 @@ export function FeedsFilterBar({ activeFilters, filterMenuItems }: {
   )
 }
 
-/* 表頭：全選與可排序的欄位 */
 export function FeedsTableHeader({ isAllSelected, onToggleAll, sortField, sortDirection, onSort }: {
   isAllSelected: boolean
   onToggleAll: (checked: boolean) => void
@@ -84,7 +81,6 @@ export function FeedsTableHeader({ isAllSelected, onToggleAll, sortField, sortDi
   )
 }
 
-/* 訂閱源清單（虛擬化） */
 export function FeedsTableBody({ feeds, selectedFeeds, onSelect, onToggleFlag }: {
   feeds: Feed[]
   selectedFeeds: Set<number>
@@ -93,7 +89,6 @@ export function FeedsTableBody({ feeds, selectedFeeds, onSelect, onToggleFlag }:
 }) {
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
 
-  // 清單虛擬化（照 Folo feeds.tsx 的 useVirtualizer：estimateSize 38、overscan 5）
   const rowVirtualizer = useVirtualizer({
     count: feeds.length,
     getScrollElement: () => scrollEl,
@@ -105,7 +100,6 @@ export function FeedsTableBody({ feeds, selectedFeeds, onSelect, onToggleFlag }:
     <ScrollArea className="min-h-0 flex-1" viewportClassName="px-8 pb-8 max-md:px-4" viewportRef={setScrollEl}>
       {feeds.length > 0 && (
         <div className="mt-0.5">
-          {/* Feed List（虛擬化，照 Folo feeds.tsx 的絕對定位 + translateY 版型） */}
           <div className="relative w-full" style={{ height: `${rowVirtualizer.getTotalSize()}px` }}>
             {rowVirtualizer.getVirtualItems().map((virtualRow) => {
               const feed = feeds[virtualRow.index]
@@ -171,7 +165,6 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability, onToggleAu
   const { t } = useTranslation()
   const viewDef = views.find((v) => v.view === feed.group)
   return (
-    // 整列可點選切換勾選（照 Folo FeedListItem 的 role="button" onClick）
     <div
       role="button"
       tabIndex={-1}
@@ -188,7 +181,6 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability, onToggleAu
       </div>
       <div className="flex min-w-0 items-center">
         <FeedIcon title={feed.title} siteUrl={feed.htmlUrl ?? feed.url} image={feed.image} size={16} />
-        {/* 錯誤 feed 整行標題轉紅並以 tooltip 顯示錯誤訊息（照 Folo FeedListItem 的 errorAt 分支） */}
         {feed.lastError ? (
           <Tooltip label={feed.lastError}>
             <span className="truncate text-red-500">{feed.title}</span>
@@ -201,7 +193,6 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability, onToggleAu
             <span><WarningIcon className="ml-1 size-3.5 shrink-0 text-red-500" /></span>
           </Tooltip>
         )}
-        {/* RSSHub 橘色小徽章（照 Folo 的 isRSSHub badge） */}
         {isRSSHubFeed(feed) && (
           <span className="ml-1.5 shrink-0 rounded bg-orange-500/10 px-1.5 text-xs font-medium text-orange-500">
             RSSHub
@@ -223,7 +214,6 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability, onToggleAu
   )
 }
 
-/* 輕量 checkbox（Folo 用 Radix Checkbox + SVG 描邊動畫；此為簡化版） */
 function CheckboxLite({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button

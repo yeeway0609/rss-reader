@@ -1,5 +1,3 @@
-// 照抄 Folo packages/internal/utils/src/scroller.ts 的 springScrollTo
-// （去掉 springScrollToElement；scroller 必填，不 fallback document）
 import type { Transition } from 'motion/react'
 import { animateValue } from 'motion/react'
 

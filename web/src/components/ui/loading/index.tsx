@@ -1,4 +1,3 @@
-// 照抄 Folo ui/loading 的 LoadingCircle（i-mgc-loading-3-cute-re → MingCute 開源版）
 import { cn } from '@/lib/cn'
 
 const sizeMap = { small: 16, medium: 24, large: 32 } as const

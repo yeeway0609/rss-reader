@@ -1,4 +1,3 @@
-// 照抄 Folo ui/input/Input.tsx（bg-theme-background → bg-background，其餘同款）
 import type { DetailedHTMLProps, InputHTMLAttributes } from 'react'
 import * as React from 'react'
 import { cn } from '@/lib/cn'

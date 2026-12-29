@@ -1,4 +1,3 @@
-// 對應 Folo modules/subscription-column/*：sidebar 本體
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import Selecto from 'react-selecto'
@@ -29,7 +28,6 @@ interface Props {
   /** 就地改名中的 feed（狀態放 app-layout，E 快捷鍵也會觸發） */
   renamingFeedId: number | null
   onRenamingFeedIdChange: React.Dispatch<React.SetStateAction<number | null>>
-  /** 訂閱源還沒抓到第一筆資料 */
   isFeedsLoading: boolean
   /** 訂閱源抓取失敗且手上沒有舊資料：這時列表是「未知」而不是「空的」 */
   feedsLoadError?: FeedsLoadError
@@ -83,8 +81,8 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
     onRenamingFeedIdChange,
   })
 
-  /* 橫向滾輪／觸控板橫掃切換視圖（對應 Folo index.tsx:86-105 的 useWheel + Lethargy 意圖，
-   * lite 用自寫的累積閾值＋冷卻時間；只攔截「橫向意圖」的事件，不干擾垂直捲動） */
+  /* 橫向滾輪／觸控板橫掃切換視圖：累積閾值＋冷卻時間；
+   * 只攔截「橫向意圖」的事件，不干擾垂直捲動 */
   const viewRef = useRef(selection.view)
   viewRef.current = selection.view
   const onSelectRef = useRef(onSelect)
@@ -121,7 +119,6 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
       style={{ width }}
       className="relative flex h-full shrink-0 flex-col border-r border-border bg-sidebar pt-2.5"
     >
-      {/* SubscriptionColumnHeader */}
       <div className="ml-4 mr-3 flex items-center justify-between">
         <div className="relative flex items-center">
           <Logo className="size-5" />
@@ -146,7 +143,6 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
         dropToView={dropToView}
       />
 
-      {/* ListHeader */}
       <div className="mx-3 flex items-center justify-between p-1">
         <div className="text-base font-bold">
           {t(getView(selection.view).i18nKey, { ns: 'common', defaultValue: getView(selection.view).label })}
@@ -156,7 +152,6 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
         </div>
       </div>
 
-      {/* SubscriptionList：每個 view 一個 section，SwipeWrapper 依方向滑動切換（照 Folo index.tsx） */}
       <div ref={listAreaRef} id="subscription-list-area" className="relative mt-1 flex min-h-0 flex-1 overflow-hidden">
         <SwipeWrapper active={selection.view} width={width}>
           {views.map((v) => (
@@ -201,7 +196,7 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
         </SwipeWrapper>
       </div>
 
-      {/* 框選多選（對應 Folo SubscriptionList.tsx:151-235 的 Selecto；⌘/Ctrl 加選、Shift 連續選） */}
+      {/* 框選多選（⌘/Ctrl 加選、Shift 連續選） */}
       <Selecto
         className="!border-accent !bg-accent/10"
         rootContainer={document.body}

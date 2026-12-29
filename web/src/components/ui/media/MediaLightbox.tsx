@@ -1,9 +1,4 @@
-// 媒體燈箱（對應 Folo PreviewMediaContent）：
-// 圖片/影片預覽、←/→ 切換、底部縮圖列、Esc 關閉、下載
-// 縮放引擎用 react-zoom-pan-pinch（對應 Folo DOMImageViewer 的 TransformWrapper）：
-// 鼠標為中心縮放、雙擊定點縮放、邊界回彈。
-// 左右切換交給 embla-carousel（同 SwipeMedia）：跟手拖曳、甩動慣性、放開吸附都由它處理，
-// 拖曳期間不經過 React render；上下拖曳＝拖曳關閉（motion，距離連動縮放、透明度與背景）。
+// 媒體燈箱。縮放用 react-zoom-pan-pinch，左右切換用 embla-carousel（拖曳期間不經過 React render），上下拖曳關閉用 motion。
 // 目前第幾張由燈箱自己管，不回報給上層：上層（整個 App 版面、瀑布牆）每換一張就重 render 會讓動畫卡頓
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -24,8 +19,7 @@ export interface LightboxOrigin {
   height: number
 }
 
-/** 上下拖曳關閉：拖曳距離換算縮放（1.0→0.7）、透明度（1.0→0.5）。
- *  對應 Folo PreviewMediaContent.tsx:27-39 的 calculateDragTransforms，改成只看垂直距離 */
+/** 上下拖曳關閉：拖曳距離換算縮放（1.0→0.7）、透明度（1.0→0.5），只看垂直距離 */
 const DISMISS_DISTANCE = 300
 const SPRING_BACK = { type: 'spring', stiffness: 380, damping: 40, mass: 0.9 } as const
 
@@ -42,15 +36,12 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
   const { t } = useTranslation('common')
   const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), Math.max(0, media.length - 1)))
   const current = media[index] ?? media[0]
-  /* 縮放百分比改讀 react-zoom-pan-pinch 的 scale（onTransform 回報） */
   const [scale, setScale] = useState(1)
-  // 疊層管理：燈箱與其他彈窗共存時，後開的在上
   const lightboxZIndex = useOverlayZIndex()
   const zoomPct = Math.round(scale * 100)
   const isZoomed = zoomPct !== 100
   const zoomedRef = useRef(false)
   zoomedRef.current = isZoomed
-  /* 拖曳關閉：外層容器由 motion controls 驅動（FLIP 進場後接手） */
   const controls = useAnimationControls()
   const lastDragEndAt = useRef(0)
   const dragAxis = useRef<'x' | 'y' | null>(null)
@@ -59,7 +50,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
   const dismissScale = useTransform(dismissProgress, (p) => 1 - p * 0.3)
   const dismissOpacity = useTransform(dismissProgress, (p) => 1 - p * 0.5)
   const backdrop = useTransform(dismissProgress, (p) => `rgba(0,0,0,${0.85 - p * 0.55})`)
-  /* 拖曳關閉時整個燈箱（含背景、標題列、縮圖列）一起淡出 */
   const rootOpacity = useMotionValue(0)
   useEffect(() => {
     const a = animate(rootOpacity, 1, { duration: 0.15 })
@@ -102,7 +92,7 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
   const mounted = useRef(new Set<number>())
   for (let i = index - 1; i <= index + 1; i++) mounted.current.add(i)
 
-  // overlayCount 只在掛載期間 ++ 一次（原本跟著 index 反覆 ++/-- 會讓疊層計數抖動）
+  // overlayCount 只在掛載期間 ++ 一次，不跟著 index 變，疊層計數才不會抖動
   useEffect(() => {
     nav.overlayCount++
     return () => { nav.overlayCount-- }
@@ -120,7 +110,7 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
     }
   }, [emblaApi, onClose])
 
-  /* FLIP 進場（保留 lite 的來源放大過渡）：initial 從來源卡片位置起跳，由 controls 放大到定位；
+  /* FLIP 進場：initial 從來源卡片位置起跳，由 controls 放大到定位；
    * 拖曳關閉時也用 controls 把整個內容淡出 */
   useEffect(() => {
     controls.start(
@@ -137,7 +127,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
   const onDismissEnd = async (_: unknown, info: PanInfo) => {
     lastDragEndAt.current = performance.now()
     if (dragAxis.current !== 'y') return
-    /* 閾值照 Folo PreviewMediaContent.tsx:122-123 */
     if (Math.abs(info.offset.y) > 100 || Math.abs(info.velocity.y) > 300) {
       /* 用固定時長的 tween 甩出去，不用彈簧：彈簧要等到「完全靜止」才結束，
        * 尾巴拖了快一秒，那段時間半透明的圖停在畫面上、整個燈箱還擋著，看起來就是卡住 */
@@ -153,7 +142,7 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
     }
   }
 
-  /* 下載當前媒體（fetch blob；CORS 擋下時退回開新分頁） */
+  /* fetch blob 下載；CORS 擋下時退回開新分頁 */
   const onDownload = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
@@ -178,7 +167,7 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
       style={{ zIndex: lightboxZIndex, backgroundColor: backdrop, opacity: rootOpacity }}
       className="fixed inset-0 flex flex-col"
       onClick={() => {
-        // 拖曳放開瞬間瀏覽器仍會補發 click，避免誤關（對應 Folo 的 lastDragEndAt 檢查）
+        // 拖曳放開瞬間瀏覽器仍會補發 click，避免誤關
         if (performance.now() - lastDragEndAt.current < 200) return
         onClose()
       }}
@@ -215,7 +204,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
         </div>
       </div>
 
-      {/* group：左右箭頭 hover 才浮現（對應 Folo 的 group-hover:opacity-100） */}
       <div className="group relative min-h-0 flex-1 overflow-hidden">
         {/* 每層各管一件事：最外層 FLIP 進場、中間層上下拖曳關閉、embla 左右切換、每張裡的 TransformWrapper 縮放 */}
         <motion.div
@@ -261,7 +249,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
                           <img src={m.previewImageUrl ?? m.url} alt="" draggable={false} decoding="async" className="max-h-full max-w-full select-none rounded object-contain" />
                         )
                       ) : (
-                        /* 對應 Folo DOMImageViewer 的 TransformWrapper 配置 */
                         <TransformWrapper
                           ref={(r) => {
                             if (r) zoomRefs.current.set(i, r)
@@ -321,7 +308,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
         )}
       </div>
 
-      {/* 底部縮圖列（對應 PreviewMediaContent 的 thumbnail strip） */}
       {media.length > 1 && (
         <div className="box-content flex h-16 shrink-0 items-center justify-center gap-2 overflow-x-auto px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {media.map((m, i) => (
@@ -350,7 +336,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
   )
 }
 
-/* 左右箭頭：hover 才浮現（對應 Folo GlassButton 的 opacity-0 group-hover:opacity-100） */
 function NavArrow({ side, label, onClick, children }: {
   side: 'left' | 'right'
   /** 箭頭只有圖示，螢幕閱讀器靠這個念出用途 */

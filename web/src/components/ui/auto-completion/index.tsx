@@ -1,5 +1,4 @@
-// 對應 Folo components/ui/auto-completion/AutoCompletion.tsx：
-// headlessui Combobox 的輸入框＋下拉建議（immediate：聚焦即展開），可自由輸入也可選建議
+// 輸入框＋下拉建議（immediate：聚焦即展開），可自由輸入也可選建議
 import { Fragment, useMemo } from 'react'
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from '@headlessui/react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -28,7 +27,6 @@ export function Autocomplete({
   id?: string
   placeholder?: string
 }) {
-  // Folo 用 Fuse 模糊搜尋；lite 的資料夾數量少，用 includes 過濾即可
   const filtered = useMemo(() => {
     const trimmed = value.trim().toLowerCase()
     if (!trimmed) return suggestions

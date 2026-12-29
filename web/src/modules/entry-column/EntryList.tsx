@@ -32,7 +32,6 @@ function dateLabel(ts: number): string {
   return d.toLocaleDateString(i18next.language, { month: 'long', day: 'numeric' })
 }
 
-/* 對應 list.tsx：@tanstack/react-virtual 動態高度虛擬列表 */
 export function EntryList({
   entries, view, scrollElement, selectedEntryId, onSelectEntry,
   hasNextPage, fetchNextPage, isFetchingNextPage, onScrolledPast, groupByDate, hoverMarkUnread,
@@ -64,7 +63,7 @@ export function EntryList({
     return out
   }, [entries, groupByDate])
 
-  /* sticky 日期標題（對應 Folo list.tsx 的 rangeExtractor 技巧） */
+  /* sticky 日期標題：目前這組的標題要一直留在渲染範圍裡 */
   const stickyIndexes = useMemo(
     () => rows.map((r, i) => (r.type === 'date' ? i : -1)).filter((i) => i >= 0),
     [rows],
@@ -112,7 +111,6 @@ export function EntryList({
     scrollRangeIntoView(scrollElement, m.start, m.end, groupByDate ? 44 : 8)
   }, [selectedEntryId, rows, virtualizer, scrollElement, groupByDate])
 
-  /* 滾動即標已讀：捲出視野頂端的未讀項目 */
   useEffect(() => {
     if (!onScrolledPast) return
     const el = scrollElement
@@ -210,7 +208,7 @@ const EntryRow = memo(function EntryRow({
   const isMobile = useMobile()
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }, [])
-  // 照 Folo EntryItemWrapper 的 showAction：hover 到哪列才「掛載」那列的工具列
+  // hover 到哪列才「掛載」那列的工具列
   // （不能常駐渲染再用 CSS 藏：幾十列隱形 backdrop-blur/Radix 元件會拖垮 GPU）
   const [hovered, setHovered] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -221,7 +219,6 @@ const EntryRow = memo(function EntryRow({
         data-entry-id={entry.id}
         data-active={isActive}
         onClick={() => onSelect(entry.id)}
-        // 對應 Folo layouts/EntryItemWrapper.tsx:114-125：雙擊列項直接開原文
         onDoubleClick={(e) => {
           if (isMobile) return
           e.preventDefault()
@@ -252,8 +249,6 @@ const EntryRow = memo(function EntryRow({
         {view === 'SocialMedia'
           ? <SocialMediaItem entry={entry} />
           : <ListItem entry={entry} />}
-        {/* hover 動作列（對應 EntryItemWrapper 的浮動工具列，hover 才掛載）；
-            AnimatePresence 讓進出有 opacity＋位移動畫 */}
         <AnimatePresence>
           {!isMobile && (hovered || menuOpen) && (
             <EntryHoverActions

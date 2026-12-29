@@ -78,7 +78,6 @@ app.get('/api/entries', (c) => {
   }))
 })
 
-/* Cmd+K 搜尋：一次回文章與訂閱源兩組結果 */
 app.get('/api/search', (c) => {
   const keyword = String(c.req.query('q') ?? '').trim()
   if (!keyword) return c.json({ entries: [], feeds: [] })
@@ -130,8 +129,7 @@ app.post('/api/mark-all-read', async (c) => {
   return c.json({ ok: true, changed: result.changes })
 })
 
-/* ---- 圖片代理 ----
- * IG/FB CDN（Threads 頭貼與貼圖）回應帶 Cross-Origin-Resource-Policy: same-origin，
+/* 圖片代理：IG/FB CDN（Threads 頭貼與貼圖）回應帶 Cross-Origin-Resource-Policy: same-origin，
  * 瀏覽器拒絕跨站嵌入，必須由後端轉一手變成同源。先讀快取（網址過期後只剩快取可用） */
 app.get('/api/img', async (c) => {
   const url = String(c.req.query('url') ?? '')
@@ -145,7 +143,6 @@ app.get('/api/img', async (c) => {
   }
 })
 
-/* ---- 資料管理 ---- */
 app.get('/api/data/stats', (c) => c.json(getDataStats()))
 
 app.post('/api/data/cleanup', async (c) => {
@@ -171,7 +168,6 @@ app.get('/api/data/backup', (c) => {
   })
 })
 
-/* ---- OPML 匯出 ---- */
 app.get('/api/export-opml', (c) => c.body(buildOpml(), 200, {
   'Content-Type': 'text/x-opml; charset=utf-8',
   'Content-Disposition': 'attachment; filename="rss-reader.opml"',
@@ -185,7 +181,6 @@ app.post('/api/refresh', (c) => {
 
 app.get('/api/refresh/status', (c) => c.json(refreshStatus))
 
-/* ---- 設定（單列 JSON） ---- */
 // S3 secret 與翻譯 API key 不回傳給前端，只告訴它「有沒有設過」。前端顯示成佔位符，
 // 存檔時原樣送回空字串，這裡再把舊值接上——避免金鑰在每次讀設定時往外送。
 const maskSettings = (s) => {
@@ -224,7 +219,6 @@ app.put('/api/settings', async (c) => {
   return c.json({ ok: true })
 })
 
-/* ---- 備份（物件儲存） ---- */
 app.post('/api/backup/test', async (c) => {
   const cfg = s3Config()
   if (!cfg) return c.json({ error: '物件儲存設定不完整' }, 400)
@@ -258,14 +252,12 @@ app.get('/api/backup/list', async (c) => {
   }
 })
 
-/* ---- 批次標已讀（滾動即標已讀用） ---- */
 app.post('/api/entries/read-batch', async (c) => {
   const { ids } = await jsonBody(c)
   const result = markReadBatch((Array.isArray(ids) ? ids : []).map(Number).filter(Number.isFinite))
   return c.json({ ok: true, changed: result.changes })
 })
 
-/* ---- Readability 全文 ---- */
 app.get('/api/entries/:id/readability', async (c) => {
   try {
     const result = await fetchReadability(Number(c.req.param('id')))
@@ -276,7 +268,6 @@ app.get('/api/entries/:id/readability', async (c) => {
   }
 })
 
-/* ---- 翻譯（譯文存在 translations 表，見 translate.js） ---- */
 app.post('/api/entries/:id/translate', async (c) => {
   const source = (await jsonBody(c)).source === 'readability' ? 'readability' : 'content'
   let run
@@ -319,7 +310,6 @@ app.post('/api/translate/test', async (c) => {
   }
 })
 
-/* ---- RSSHub 路由目錄（Discover 分類頁用） ---- */
 app.get('/api/rsshub/namespace/:ns', async (c) => {
   try {
     return c.json(await rsshubNamespace(c.req.param('ns')))
@@ -328,7 +318,6 @@ app.get('/api/rsshub/namespace/:ns', async (c) => {
   }
 })
 
-/* ---- 訂閱管理 ---- */
 app.post('/api/feeds/preview', async (c) => {
   const { url } = await jsonBody(c)
   if (!url) return c.json({ error: 'url 必填' }, 400)
@@ -362,7 +351,6 @@ app.patch('/api/feeds/:id', async (c) => {
   return c.json({ ok: true })
 })
 
-/* ---- OPML 匯入（body 直接是 OPML/XML 內容） ---- */
 app.post('/api/import-opml', async (c) => {
   const type = c.req.header('content-type') ?? ''
   // 沒帶 Content-Type 的空 body 交給 importOpml 回報「沒有內容」；其他型別才是送錯 Content-Type

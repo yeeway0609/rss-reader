@@ -1,8 +1,6 @@
 // 目錄用的 hooks：標題掃描、捲動追蹤、閱讀進度與目錄擺法
-// 照抄 Folo ui/markdown/components/hooks（ContainerToc.tsx 的顯示元件共用）
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-/* ---- 小工具 ---- */
 function throttle<T extends (...args: never[]) => void>(fn: T, wait: number) {
   let last = 0
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -36,7 +34,6 @@ export interface ITocItem {
   $heading: HTMLHeadingElement
 }
 
-/* ---- useTocItems（Folo hooks.tsx） ---- */
 /** 被 CSS 藏起來的元素（display: none）沒有 client rect，位置算不出來、也捲不過去 */
 const isRendered = (el: Element | null) => !!el && el.getClientRects().length > 0
 
@@ -93,7 +90,6 @@ export function useTocItems(markdownElement: HTMLElement | null) {
   return { toc, rootDepth }
 }
 
-/* ---- useScrollTracking（Folo hooks.tsx，追蹤目前標題與該段進度） ---- */
 export function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | null, contentEl: HTMLElement | null) {
   const [currentScrollRange, setCurrentScrollRange] = useState<[number, number]>([-1, 0])
   const headingTopsRef = useRef<number[]>([])
@@ -161,7 +157,6 @@ export function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | 
   return { currentScrollRange, handleScrollTo }
 }
 
-/* ---- useReadPercent：閱讀進度百分比（BackTopIndicator 用） ---- */
 export function useReadPercent(scrollEl: HTMLElement | null) {
   const [scrollTop, setScrollTop] = useState(0)
 
@@ -181,10 +176,10 @@ export function useReadPercent(scrollEl: HTMLElement | null) {
   }, [scrollEl, scrollTop])
 }
 
-/* ---- 目錄擺法：依內文右側剩餘空間決定 ----
- * wide：>250px，直接列完整標題（Folo TocContainer）
- * line：放得下 100px 寬的橫條目錄（Folo 預設）
- * edge：放不下，改成滑鼠靠近 panel 右緣才浮出（Folo 沒有，Folo 是直接藏起來） */
+/* 目錄擺法：依內文右側剩餘空間決定
+ * wide：>250px，直接列完整標題
+ * line：放得下 100px 寬的橫條目錄
+ * edge：放不下，改成滑鼠靠近 panel 右緣才浮出 */
 export type TocLayout = 'edge' | 'line' | 'wide'
 
 export function useTocLayout(scrollEl: HTMLElement | null, contentEl: HTMLElement | null): TocLayout {

@@ -1,4 +1,3 @@
-// Readability 全文抓取（對應 Folo 的 readability / source_content 機制）
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
 import { getReadabilityContent, setReadabilityContent } from './db.js'

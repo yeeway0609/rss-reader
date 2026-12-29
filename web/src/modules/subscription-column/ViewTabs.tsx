@@ -5,7 +5,7 @@ import type { Selection } from '@/api'
 import { views, type ViewName } from '@/constants/views'
 import { useSettings } from '@/atoms/settings'
 
-/* TabsRow：視圖切換器（也是拖放目標：把 feed 拖到 tab 上＝改視圖） */
+/* 視圖切換器，也是拖放目標：把 feed 拖到 tab 上＝改視圖 */
 export function ViewTabs({ activeView, unreadByView, onSelect, dropTarget, setDropTarget, isDraggingFeeds, dropToView }: {
   activeView: ViewName
   unreadByView: Map<ViewName, number>

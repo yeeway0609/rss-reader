@@ -1,5 +1,4 @@
-// 對應 Folo MainDestopLayout + AIEnhancedTimelineLayout 的三欄組合
-// 路由照 Folo：/timeline/:timelineId/:feedId?/:entryId? 與 /discover（見 hooks/biz/useRouteParams.ts）
+// 路由：/timeline/:timelineId/:feedId?/:entryId? 與 /discover（見 hooks/biz/useRouteParams.ts）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -25,7 +24,6 @@ import { useGlobalShortcuts } from './useGlobalShortcuts'
 import { useTranslationPrefetch } from './useTranslationPrefetch'
 import type { EntrySummary, Feed, SearchEntry } from '@/api'
 
-/* Folo defaults.ts：entryColWidth 450；sidebar 固定寬度，不提供拖曳 */
 const FEED_COL_WIDTH = 200
 const ENTRY_COL_DEFAULT = 450
 const loadWidth = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback
@@ -49,7 +47,6 @@ export default function App() {
 
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds, refetchInterval: 60_000 })
 
-  /* URL → 狀態（對應 Folo useRouteParams） */
   const showDiscover = location.pathname === '/discover'
   // 內容沒變就沿用同一個物件：feeds 每分鐘重抓、讀一篇未讀數就變，selection 若跟著換新，
   // 列表的 query key 與新文章輪詢的 interval 會一直被重設（每 2 分鐘內讀一篇，輪詢就永遠跑不到）
@@ -128,7 +125,6 @@ export default function App() {
     else navigate('/timeline/articles/all')
   }, [navigate, location.key])
 
-  /* 鍵盤導航註冊 */
   nav.selectedId = selectedEntryId
   nav.selectEntry = selectEntry
   nav.setView = useCallback((v: ViewName) => changeSelection({ view: v }), [changeSelection])
@@ -217,7 +213,6 @@ export default function App() {
             />
           </div>
 
-          {/* 第三欄：entry content（非寬模式常駐；未選文章顯示 placeholder，同 Folo） */}
           {showRightColumn && (
             <>
               <Splitter
@@ -242,7 +237,6 @@ export default function App() {
         )}
       </main>
 
-      {/* 寬模式：覆蓋層閱讀器 */}
       {wideMode && selectedEntryId != null && (
         <EntryModal entryId={selectedEntryId} onClose={closeEntry} />
       )}
@@ -280,13 +274,10 @@ export default function App() {
   )
 }
 
-/* 對應 Folo PanelSplitter：w-0 + 絕對定位 2px 把手
- * hover 顯示 Tooltip、雙擊還原預設寬、拖曳期間全域強制 ew-resize 游標 */
 function Splitter({ onDrag, getStart, onEnd, onReset }: {
   onDrag: (dx: number, startWidth: number) => void
   getStart: () => number
   onEnd: () => void
-  /** 雙擊還原預設寬度（對應 Folo PanelSplitter 的 onDoubleClick 用法） */
   onReset: () => void
 }) {
   const { t } = useTranslation()
@@ -297,8 +288,7 @@ function Splitter({ onDrag, getStart, onEnd, onReset }: {
   const onEndRef = useRef(onEnd)
   onEndRef.current = onEnd
 
-  // 拖曳期間對 document 注入全域 cursor style（照 Folo PanelSplitter），
-  // 避免游標掃過其他元素時樣式亂跳
+  // 拖曳期間對 document 注入全域 cursor style，避免游標掃過其他元素時樣式亂跳
   useEffect(() => {
     if (!dragging) return
     const $css = document.createElement('style')

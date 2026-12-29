@@ -1,7 +1,6 @@
 import { createContext } from 'react'
 
-/* 側欄多選／拖放／右鍵高亮／資料夾與 feed 就地改名的共享狀態
- * （對應 Folo atoms/selected-feed + DraggableItemWrapper + FeedCategory isCategoryEditing 的精簡版） */
+/* 側欄多選／拖放／右鍵高亮／資料夾與 feed 就地改名的共享狀態 */
 export interface SidebarDndValue {
   selectedFeedIds: number[]
   clearSelection: () => void

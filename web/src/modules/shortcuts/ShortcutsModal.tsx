@@ -1,4 +1,3 @@
-// 快捷鍵總覽（? 呼出），版型照 Folo modules/modal/ShortcutModalContent.tsx＋SettingShortcuts.tsx。
 // 清單要跟 modules/app-layout/useGlobalShortcuts.ts 的實際行為一致
 import { useTranslation } from 'react-i18next'
 import { DialogShell } from '@/components/ui/modal'
@@ -43,7 +42,6 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       contentClassName="flex max-h-[80vh] w-[60ch] max-w-[90vw] flex-col rounded-lg border border-border bg-background shadow-2xl"
     >
-      {/* header 照 lite Modal 的版型（title + size-7 關閉鈕） */}
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
         <span className="text-sm font-bold">{t('lite.shortcuts.title')}</span>
         <button
@@ -58,7 +56,6 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
         {GROUPS.map((group) => (
           <section key={group.titleKey}>
             <div className="mb-2 pl-3 text-sm font-medium text-text-secondary">{t(group.titleKey)}</div>
-            {/* 每分類一張卡片：h-9 列 + 奇數列斑馬紋（照 SettingShortcuts 的 odd:bg-fill-quinary） */}
             <div className="rounded-md border border-border text-[13px] text-text">
               {group.items.map((item) => (
                 <div key={item.labelKey} className="flex h-9 items-center justify-between px-3 py-1.5 odd:bg-fill/30">

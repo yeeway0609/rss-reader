@@ -14,7 +14,6 @@ import { FeedItem } from './FeedItem'
 import { InlineRenameForm } from './InlineRenameForm'
 import { UnreadNumber } from './sidebar-items'
 
-/* 對應 FeedCategory.tsx */
 export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeedMenu, buildFolderMenu }: {
   folderName: string
   feeds: Feed[]
@@ -38,7 +37,7 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
     if (containsRenamingFeed) setOpen(true)
   }, [containsRenamingFeed, setOpen])
 
-  /* 從 ⌘K、文章欄或深層連結開到這個資料夾裡的 feed：展開資料夾並把該列捲進可視範圍（對應 Folo 2a20f99e3）。
+  /* 從 ⌘K、文章欄或深層連結開到這個資料夾裡的 feed：展開資料夾並把該列捲進可視範圍。
    * 只在選中的 feed「換了」才做，使用者之後自己收合就不再硬撐開 */
   const itemsRef = useRef<HTMLDivElement>(null)
   const lastFeedIdRef = useRef<number | undefined>(undefined)
@@ -67,7 +66,7 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
         className={clsx(
           'my-px px-2.5',
           itemStyle,
-          // 拖放目標高亮（對應 Folo 的 isOver && "border-folo bg-folo/60"；用 ring 避免 1px 位移）
+          // 用 ring 不用 border，避免 1px 位移
           isDropOver && 'bg-accent/10 ring-1 ring-inset ring-accent',
         )}
         onContextMenu={() => dnd.setCtxMenuKey(`folder-${folderName}`)}
@@ -96,7 +95,6 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
       >
         <div className="flex w-full min-w-0 items-center" onDoubleClick={() => { if (!isRenaming) setOpen((v) => !v) }}>
           {isRenaming ? (
-            /* 改名中：折疊箭頭位置換成紅色取消鈕（照 Folo FeedCategory.tsx:330-345） */
             <button
               type="button"
               tabIndex={-1}

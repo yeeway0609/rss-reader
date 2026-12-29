@@ -52,7 +52,7 @@ db.exec(`
     starred INTEGER NOT NULL DEFAULT 0,
     -- JSON 陣列 [{url, type}]，供 Pictures 瀑布牆與 SocialMedia 圖片網格使用
     media TEXT,
-    -- Readability 抓取的原文全文快取（對應 Folo entries.source_content）
+    -- Readability 抓取的原文全文快取
     readability_content TEXT,
     -- 稍後閱讀的文章來自各個網站，列表的來源名稱用網站名稱而不是 feed 標題
     site_name TEXT,
@@ -183,8 +183,6 @@ export function insertEntry(e) {
     ON CONFLICT(feed_id, guid) DO NOTHING
   `).run(e.feedId, e.guid, e.title, e.url, e.author, e.content, e.snippet, e.image, e.publishedAt,
     media, e.read ? 1 : 0)
-  // 已存在的文章：IG/FB CDN 媒體網址帶簽章（oe= 到期時間），約 1～6 天失效回 403，
-  // 重抓時把 feed 給的新網址寫回去（內文 <img> 也是同一批網址）
   if (result.changes === 0) {
     db.prepare(`
       UPDATE entries SET content = ?, image = ?, media = ?
@@ -235,10 +233,9 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
   return db.prepare(sql).all(...params)
 }
 
-/* ---- 全文搜尋（對應 Folo 的 createLocalDbSearch）----
- * 用 LIKE 而不是 FTS5：FTS5 的 unicode61 分詞器會把整串中文當成單一 token，
- * 「供應鏈」查不到「npm 供應鏈攻擊從頭談起」。8k 筆規模下 LIKE 掃描僅數毫秒。
- * 比對範圍是標題／摘要／作者／網址，不含 content（HTML 原始碼會誤命中標籤與屬性）。 */
+/* 全文搜尋用 LIKE 而不是 FTS5：FTS5 的 unicode61 分詞器會把整串中文當成單一 token，
+ * 「供應鏈」查不到「npm 供應鏈攻擊從頭談起」。
+ * 比對範圍是標題／摘要／作者／網址，不含 content（HTML 原始碼會誤命中標籤與屬性） */
 function likePattern(keyword) {
   // LIKE 的萬用字元要跳脫，否則使用者打 % 或 _ 會變成比對全部
   return `%${keyword.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`
@@ -336,7 +333,6 @@ export function allFeedRows() {
   return db.prepare("SELECT id, url, title, last_fetched_at AS lastFetchedAt FROM feeds WHERE kind = 'rss'").all()
 }
 
-/* ---- 稍後閱讀 ---- */
 export function findReadLaterEntry(url) {
   return db.prepare('SELECT id, content FROM entries WHERE feed_id = ? AND guid = ?').get(readLaterFeedId(), url)
 }
@@ -365,7 +361,6 @@ export function updateReadLaterEntry(id, a) {
   `).run(a.title, a.author, a.content, a.snippet, a.image, a.siteName, a.publishedAt, id)
 }
 
-/* ---- 資料管理 ---- */
 export function getDataStats() {
   const one = (sql) => db.prepare(sql).get()
   return {
@@ -410,7 +405,6 @@ export function clearReadabilityCache() {
   return result.changes
 }
 
-/* ---- 譯文快取 ---- */
 export function getTranslation(entryId, source, lang) {
   const row = db.prepare('SELECT hash, skeleton, segments FROM translations WHERE entry_id = ? AND source = ? AND lang = ?')
     .get(entryId, source, lang)

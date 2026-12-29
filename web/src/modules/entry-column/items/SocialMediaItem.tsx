@@ -1,4 +1,3 @@
-// 對應 Folo Items/social-media-item.tsx + media-gallery.tsx
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -27,7 +26,7 @@ interface SocialMeta {
   profileUrl: string
   avatarUrl: string
 }
-/* x.com 第一層路徑裡是站內功能、不是帳號的保留字（照 Folo lib/parsers.ts） */
+/* x.com 第一層路徑裡是站內功能、不是帳號的保留字 */
 const X_RESERVED_PATHS = new Set([
   'explore', 'hashtag', 'home', 'i', 'intent', 'messages', 'notifications', 'search', 'settings', 'share',
 ])
@@ -221,7 +220,7 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
               <CollapsedContent entryId={entry.id}>
                 <div
                   className={cn('prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0 prose-p:my-[0.6em]', translationClass)}
-                  // 摺疊分支也要套字級（先前只有自動展開分支有套，字級縮放鈕在摺疊模式下沒反應）
+                  // 摺疊與展開兩個分支都要套字級
                   style={{ fontSize: settings.socialMediaFontSize }}
                   dangerouslySetInnerHTML={{ __html: textContent }}
                 />
@@ -263,8 +262,7 @@ function SocialAvatar({ entry, social }: { entry: EntrySummary; social: SocialMe
   return <FeedIcon title={entry.author ?? entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} size={32} className="mt-1" />
 }
 
-/* 對應 Folo social-media-item.tsx 的 collapsedItemCache：LRUCache(100) 以 entryId 記住
- * 「顯示更多」展開狀態，虛擬列表回收重掛後仍保持展開（自寫 Map 版簡易 LRU，不裝套件） */
+/* 記住「顯示更多」展開狀態，虛擬列表回收重掛後仍保持展開 */
 class SimpleLRU<K, V> {
   private map = new Map<K, V>()
   constructor(private capacity: number) {}
@@ -284,7 +282,7 @@ class SimpleLRU<K, V> {
 }
 const collapsedItemCache = new SimpleLRU<number, boolean>(100)
 
-/* 對應 CollapsedSocialMediaItem：超過 300px 摺疊 + 底部漸淡 + 展開更多 */
+/* 超過 300px 摺疊 */
 function CollapsedContent({ entryId, children }: { entryId: number; children: React.ReactNode }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)

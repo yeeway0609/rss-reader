@@ -1,6 +1,3 @@
-// 照抄 Folo entry-content/accessories/ContainerToc + ui/markdown/components/{Toc,TocItem,hooks}
-// + packages/components icons/Progress（CircleProgress）
-// 差異：無 AI 區塊；scroll 容器與內文元素由 props 傳入（不走 provider）
 import * as HoverCard from '@radix-ui/react-hover-card'
 import { AnimatePresence, motion } from 'motion/react'
 import { memo, useEffect, useState } from 'react'
@@ -12,7 +9,6 @@ import { useReadPercent, useScrollTracking, useTocItems, type ITocItem, type Toc
 
 export { useTocLayout, type ITocItem, type TocLayout } from './toc-hooks'
 
-/* ---- CircleProgress（Folo packages/internal/components/src/icons/Progress.tsx） ---- */
 function CircleProgress({ percent, size = 14, strokeWidth = 2 }: {
   percent: number
   size?: number
@@ -39,7 +35,6 @@ function CircleProgress({ percent, size = 14, strokeWidth = 2 }: {
   )
 }
 
-/* ---- TocItem（line 變體：右側橫條；title-line 變體：完整標題文字，照 Folo TocItem.tsx） ---- */
 const widthMap: Record<number, number> = { 1: 66, 2: 54, 3: 42, 4: 30, 5: 18, 6: 6 }
 
 const TocItem = memo(({ heading, onClick, isScrollOut, range, variant = 'line', rootDepth = 1 }: {
@@ -96,7 +91,6 @@ const TocItem = memo(({ heading, onClick, isScrollOut, range, variant = 'line', 
   )
 })
 
-/* ---- 完整標題清單（Folo TocHoverCard 內的 ul 內容；側邊浮出卡片共用） ---- */
 function TocTitleList({ toc, rootDepth, activeIndex, onClick }: {
   toc: ITocItem[]
   rootDepth: number
@@ -126,11 +120,10 @@ function TocTitleList({ toc, rootDepth, activeIndex, onClick }: {
   ))
 }
 
-/* ---- Toc：窄空間用 hover 浮出卡片（Folo TocHoverCard）、寬空間直接列標題（Folo TocContainer） ---- */
 function Toc({ contentEl, scrollEl, wide, className }: {
   contentEl: HTMLElement | null
   scrollEl: HTMLElement | null
-  /** 右側空間夠寬時直接列出完整標題文字（照 Folo Toc.tsx 的 title-line variant） */
+  /** 右側空間夠寬時直接列出完整標題文字 */
   wide?: boolean
   className?: string
 }) {
@@ -140,7 +133,6 @@ function Toc({ contentEl, scrollEl, wide, className }: {
 
   if (toc.length === 0) return null
 
-  // 進場動畫（對應 Folo ContainerToc 的 animate-in fade-in-0 slide-in-from-bottom-12）
   const enterMotion = {
     initial: { opacity: 0, y: 48 },
     animate: { opacity: 1, y: 0 },
@@ -221,7 +213,6 @@ function Toc({ contentEl, scrollEl, wide, className }: {
   )
 }
 
-/* ---- 閱讀進度 + 回頂部（Folo BackTopIndicator，去掉 Ask AI） ---- */
 const BackTopIndicator = memo(({ scrollEl, className }: {
   scrollEl: HTMLElement | null
   className?: string
@@ -236,7 +227,6 @@ const BackTopIndicator = memo(({ scrollEl, className }: {
       </div>
       <button
         type="button"
-        // 對應 Folo BackTopIndicator：spring 動畫捲回頂端
         onClick={() => { if (scrollEl) springScrollTo(0, scrollEl) }}
         className={cn(
           'mt-1 flex flex-nowrap items-center gap-2 opacity-50 transition-opacity duration-500 hover:opacity-100',
@@ -250,7 +240,6 @@ const BackTopIndicator = memo(({ scrollEl, className }: {
   )
 })
 
-/* ---- ContainerToc：貼在內文容器右外側，sticky 跟隨捲動 ---- */
 export const ContainerToc = memo(({ contentEl, scrollEl, layout }: {
   contentEl: HTMLElement | null
   scrollEl: HTMLElement | null
@@ -266,7 +255,6 @@ export const ContainerToc = memo(({ contentEl, scrollEl, layout }: {
         wide ? 'right-[-230px] w-[200px]' : 'right-[-130px] w-[100px]',
       )}
     >
-      {/* 對應 Folo accessories/ContainerToc.tsx:115-128：TOC 在上、閱讀進度在下 */}
       <div className="sticky top-10">
         <Toc
           contentEl={contentEl}

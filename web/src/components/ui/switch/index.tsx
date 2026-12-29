@@ -1,5 +1,3 @@
-// 照抄 Folo ui/switch/index.tsx（HeadlessUI + motion，thumb 按壓時加寬）
-// 調整：m → motion、cn/Spring 路徑、cursor-switch → cursor-pointer、泛型簡化、只留受控用法
 import { Switch as SwitchPrimitive } from '@headlessui/react'
 import { motion } from 'motion/react'
 import * as React from 'react'
@@ -13,7 +11,6 @@ type SwitchProps = {
   disabled?: boolean
   className?: string
   size?: 'sm' | 'md'
-  /** id/name/aria-* 等原生屬性透傳（label htmlFor 連動、無障礙標籤，同 Folo） */
   id?: string
   name?: string
   'aria-label'?: string

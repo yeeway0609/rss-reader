@@ -83,7 +83,7 @@ export function MobileSubscriptionList({ feeds, view, selection, isLoading, onSe
   )
 }
 
-/* 資料夾：點名稱看整個資料夾的文章，點左邊箭頭展開／收合（對應 Folo App 的 CategoryGrouped） */
+/* 點名稱看整個資料夾的文章，點左邊箭頭展開／收合 */
 function Folder({ name, feeds, view, selection, onSelect }: {
   name: string
   feeds: Feed[]

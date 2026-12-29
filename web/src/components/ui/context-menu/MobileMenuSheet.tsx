@@ -1,5 +1,4 @@
-// 手機版的選單：右鍵選單與「⋯」下拉選單在手機上都改成底部 sheet
-// （對應 Folo App 長按出現的原生選單；子選單改成 sheet 內推入下一層，不再側邊展開）
+// 手機版的選單：右鍵選單與「⋯」下拉選單在手機上都改成底部 sheet，子選單在 sheet 內推入下一層
 import { useState, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
@@ -33,7 +32,6 @@ function SheetBody({ onOpenChange, items, title }: {
   const { t } = useTranslation('common')
   useOverlayFlag()
   const zIndex = useOverlayZIndex()
-  // 子選單堆疊：點有子項目的列就推入下一層，左上角返回
   const [stack, setStack] = useState<SubItem[]>([])
   const current = stack.at(-1)
   const list = current ? current.children : items

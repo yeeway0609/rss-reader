@@ -1,4 +1,4 @@
-// 對應 Folo ui/modal：Radix Dialog（進出場動畫見 index.css 的 dialog-* keyframes）
+// 進出場動畫見 index.css 的 dialog-* keyframes
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { cn } from '@/lib/cn'
@@ -14,8 +14,7 @@ export function useOverlayFlag() {
   }, [])
 }
 
-/** 對應 Folo modal stack 的疊層管理：依開啟當下的浮層數取 z-index，
- *  後開的彈窗（overlay＋content 整組）永遠墊在先開的之上，
+/** 依開啟當下的浮層數取 z-index：後開的彈窗（overlay＋content 整組）永遠墊在先開的之上，
  *  彼此交接或共存時不會出現「舊彈窗被新 overlay 陰影蓋住」 */
 export function useOverlayZIndex() {
   const [zIndex] = useState(() => 50 + nav.overlayCount * 2)
@@ -27,9 +26,9 @@ export function Modal({ title, onClose, children, wide, clickOutsideToDismiss = 
   onClose: () => void
   children: ReactNode
   wide?: boolean
-  /** 對應 Folo setClickOutSideToDismiss：表單 dirty 時設 false 防誤關（Esc 仍可關） */
+  /** 表單 dirty 時設 false 防誤關（Esc 仍可關） */
   clickOutsideToDismiss?: boolean
-  /** 對應 Folo setHasUnsavedChanges：點外面 / Esc / X 關閉前先問，回 false 就不關。
+  /** 點外面 / Esc / X 關閉前先問，回 false 就不關。
    *  只攔使用者的關閉動作，呼叫端自己呼叫 onClose（例如儲存成功）照常直接關 */
   onBeforeClose?: () => boolean | Promise<boolean>
 }) {
@@ -50,7 +49,7 @@ export function Modal({ title, onClose, children, wide, clickOutsideToDismiss = 
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) void requestClose() }}>
       <DialogPrimitive.Portal>
-        {/* overlay 照 Folo 加 pointer-events-none：陰影永不攔截點擊
+        {/* pointer-events-none：陰影永不攔截點擊
             （Radix modal 模式下 body 已是 pointer-events:none，點外關閉由 DismissableLayer 處理） */}
         <DialogPrimitive.Overlay style={{ zIndex }} className="dialog-overlay pointer-events-none fixed inset-0 bg-black/40" />
         <DialogPrimitive.Content
@@ -75,7 +74,6 @@ export function Modal({ title, onClose, children, wide, clickOutsideToDismiss = 
   )
 }
 
-/* 寬模式閱讀器等自訂尺寸的 Dialog 外殼 */
 export function DialogShell({ onClose, children, contentClassName }: {
   onClose: () => void
   children: ReactNode

@@ -1,5 +1,5 @@
-// 對應 Folo EntryItemWrapper 的浮動 ActionBar：hover 出現的迷你工具列。列表與圖片瀑布牆共用。
-// 按鈕組成依 settings.toolbarMain 排序渲染（對應 Folo 的自訂工具欄）；
+// hover 出現的迷你工具列。列表與圖片瀑布牆共用。
+// 按鈕組成依 settings.toolbarMain 排序渲染；
 // 進出動畫用 motion/react（宿主需以 AnimatePresence 包住條件渲染才有退場動畫）
 import { useTranslation } from 'react-i18next'
 import { motion } from 'motion/react'
@@ -18,7 +18,6 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
   toggleState: (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) => void
   /** 要顯示的按鈕；未提供則依 settings.toolbarMain */
   actionIds?: string[]
-  /** ⋯ 更多操作選單（buildEntryMenu 的結果）；未提供則不顯示 ⋯ 鈕 */
   moreItems?: MenuItem[]
   /** 第一列改成貼齊列的上緣，避免被捲動容器上緣裁掉 */
   isFirstItem?: boolean
@@ -141,7 +140,6 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
         )}
       >
         {buttons}
-        {/* 放不進 hover 列的動作固定收在「⋯」（保持既有行為） */}
         {moreItems && moreItems.length > 0 && (
           <DropdownMenu items={moreItems} onOpenChange={onMenuOpenChange}>
             <button

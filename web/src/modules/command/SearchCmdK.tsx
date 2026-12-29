@@ -1,7 +1,4 @@
-// 對應 Folo modules/panel/cmdk.tsx（含 cmdk.module.css 的 status-bar / content-visually）
-// 版面照 Folo：800×600 面板、無圖示的大字輸入列、掃描線、ScrollArea 包 Command.List、
-// 單行結果列（::before 做 hover/選取底色）、底部「搜尋類型 + 結果數」列。
-// 差異：Folo 用 Fuse.js 查瀏覽器端本地 DB，這裡打後端 /api/search。
+// 跟 Folo 用 Fuse.js 查瀏覽器端本地 DB 不同，這裡打後端 /api/search
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { Command } from 'cmdk'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +16,7 @@ const EMPTY: SearchResult = { entries: [], feeds: [] }
 const NO_ENTRIES: SearchResult['entries'] = []
 const NO_FEEDS: SearchResult['feeds'] = []
 
-/* Folo 的分頁渲染（pageSize 16）：後端已限量 50 筆，這裡沿用同樣的漸進渲染避免一次塞滿列表 */
+/* 後端已限量 50 筆，仍分頁漸進渲染，避免一次塞滿列表 */
 const PAGE_SIZE = 16
 
 type SearchType = 'all' | 'entry' | 'feed'
@@ -84,7 +81,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 
   const { onCompositionStart, onCompositionEnd, isCompositionRef } = useInputComposition<HTMLInputElement>({})
 
-  /* 照 Folo：方向鍵與 Enter 交給 cmdk，其餘按鍵一律把焦點搶回輸入框 */
+  /* 方向鍵與 Enter 交給 cmdk，其餘按鍵一律把焦點搶回輸入框 */
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Escape' && !isCompositionRef.current) {
       onClose()
@@ -94,7 +91,7 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
     if (!e.ctrlKey && !e.metaKey && !e.altKey) inputRef.current?.focus()
   }, [isCompositionRef, onClose])
 
-  /* Folo 的漸進渲染：先填滿文章，剩餘額度才給訂閱源 */
+  /* 先填滿文章，剩餘額度才給訂閱源 */
   // 篩掉的那組用固定的空陣列：每次 render 都 new 一個 [] 的話，下面的 useMemo 每次都會重算
   const entries = type === 'feed' ? NO_ENTRIES : result.entries
   const feeds = type === 'entry' ? NO_FEEDS : result.feeds
@@ -126,8 +123,6 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
       contentClassName={cn(
         'dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 outline-none',
         'h-[600px] max-h-[80vh] w-[800px] max-w-[calc(100vw-3rem)] md:max-h-[60vh] md:max-w-[80vw]',
-        // Folo 用 bg-material-ultra-thick + backdrop-blur-background（自家 utility）；
-        // 這裡用 background/80 + blur 取得同樣的毛玻璃感，但不犧牲淺色模式的對比
         'flex min-h-[50vh] flex-col overflow-hidden bg-background/80 shadow-2xl backdrop-blur-2xl',
         'rounded-xl border border-border',
       )}
@@ -141,7 +136,6 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
         placeholder={t('lite.search.placeholder')}
         className="w-full shrink-0 border-b border-border bg-transparent p-4 px-5 text-lg leading-4 outline-none placeholder:text-text-tertiary"
       />
-      {/* 對應 Folo 的 status-bar：查詢中時跑一條掃描線 */}
       <div className={cn('cmdk-status-bar', loading && 'loading')} />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -234,8 +228,7 @@ function GroupHeading({ icon, title }: { icon: React.ReactNode; title: string })
   )
 }
 
-/* 照 Folo 的 SearchItem：底色走 ::before 疊層（避免蓋掉 content-visibility 的 intrinsic size），
- * 色票換成 rss-reader 的 item-hover / item-active token */
+/* 底色走 ::before 疊層，避免蓋掉 content-visibility 的 intrinsic size */
 function SearchItem({ value, title, subtitle, iconTitle, siteUrl, image, onSelect }: {
   value: string
   title: string

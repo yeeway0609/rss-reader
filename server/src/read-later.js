@@ -33,7 +33,6 @@ export function normalizeUrl(raw) {
 
 const hostOf = (url) => new URL(url).hostname.replace(/^www\./, '')
 
-/* ---- 抽 metadata ---- */
 function meta(document, ...keys) {
   for (const key of keys) {
     const el = document.querySelector(`meta[property="${key}"], meta[name="${key}"]`)

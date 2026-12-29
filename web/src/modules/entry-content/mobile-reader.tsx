@@ -1,5 +1,5 @@
-// 手機版閱讀頁的零件（對應 Folo App 的 EntryNavigationHeader / EntryContentHeaderRightActions）。
-// 跟桌面 header 差很多（固定按鈕、捲動時收起、沒有自訂工具列與快捷鍵），另外寫；動作定義共用 reader-actions
+// 手機版閱讀頁的零件。跟桌面 header 差很多（固定按鈕、捲動時收起、沒有自訂工具列與快捷鍵），
+// 另外寫；動作定義共用 reader-actions
 import { useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSettings } from '@/atoms/settings'
@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
 import { useReaderActions, type ReaderControls } from './reader-actions'
 
-/** header 上直接顯示的按鈕（Folo App 右上角是收藏、全文、分享；lite 換成已讀切換、收藏、全文、翻譯），其餘收進 ⋯。
+/** header 上直接顯示的按鈕，其餘收進 ⋯。
  *  translationOnly（只顯示譯文／雙語對照）只在有譯文時出現，緊接在翻譯鈕右邊 */
 const MAIN_ACTIONS = ['markRead', 'star', 'readability', 'translate', 'translationOnly']
 /** markRead 已經是已讀／未讀切換鈕，markUnread 不用再出現在 ⋯ 裡 */

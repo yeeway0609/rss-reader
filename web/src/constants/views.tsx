@@ -1,4 +1,3 @@
-// 對應 Folo packages/internal/constants/src/tabs.tsx 的視圖定義（僅保留三種）
 import type { ReactNode } from 'react'
 import { PaperIcon, PicIcon, ThoughtIcon } from '@/components/icons'
 
@@ -7,10 +6,9 @@ export type ViewName = 'Articles' | 'SocialMedia' | 'Pictures'
 export interface ViewDef {
   view: ViewName
   label: string
-  /** Folo common ns 的 feed_view_type.* key */
+  /** common ns 的 feed_view_type.* key */
   i18nKey: string
   icon: ReactNode
-  /** 啟用時的文字顏色（Folo tabs.tsx 的 className） */
   className: string
   activeColor: string
   gridMode?: boolean
@@ -25,5 +23,4 @@ export const views: ViewDef[] = [
 
 export const getView = (view: ViewName): ViewDef => views.find((v) => v.view === view) ?? views[0]
 
-/* Folo readableContentMaxWidth（constants/ui.ts） */
 export const readableContentMaxWidth = 'max-w-[clamp(45ch,60vw,65ch)] mx-auto px-3'

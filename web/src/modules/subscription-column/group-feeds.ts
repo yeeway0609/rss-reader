@@ -2,7 +2,7 @@
 import { useMemo } from 'react'
 import type { Feed } from '@/api'
 import { useSettings } from '@/atoms/settings'
-// autoGroup：無資料夾的訂閱源依網域自動聚合（≥2 個同網域才成組），對應 Folo general.autoGroup。
+// autoGroup：無資料夾的訂閱源依網域自動聚合（≥2 個同網域才成組）。
 // 網域的算法跟路由（資料夾網址換算 feed 清單）必須一致，所以共用同一個函式
 import { domainOf } from '@/hooks/biz/useRouteParams'
 

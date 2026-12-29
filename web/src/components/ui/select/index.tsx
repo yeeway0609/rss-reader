@@ -1,4 +1,3 @@
-// 對應 Folo ui/select：Radix Select（chevron 旋轉、勾選指示、blur 背景）
 import * as SelectPrimitive from '@radix-ui/react-select'
 import { cn } from '@/lib/cn'
 import { CheckIcon } from '@/components/icons'
@@ -41,7 +40,6 @@ export function Select<T extends string>({ value, options, onChange }: {
                 value={o.value}
                 className={cn(
                   'relative flex h-7 w-full cursor-pointer select-none items-center rounded-[5px] px-2.5 py-1 pr-8 text-sm outline-none',
-                  // 淡色高亮照 Folo 的 selection-hover（與 context-menu 同款 color-mix）
                   'data-[highlighted]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent))]',
                 )}
               >

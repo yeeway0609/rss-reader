@@ -1,4 +1,3 @@
-// 照抄 Folo @follow/utils 的 getOS（去掉 electron platform 分支）
 export type OS = 'macOS' | 'iOS' | 'Windows' | 'Android' | 'Linux' | ''
 
 let cached: OS | null = null

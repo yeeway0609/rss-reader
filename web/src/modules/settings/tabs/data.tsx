@@ -11,7 +11,6 @@ import { useSettings, type S3Settings } from '@/atoms/settings'
 import { api } from '@/api'
 import { invalidateFeedData } from '@/lib/entry-state'
 
-/* 資料管理（對應 Folo data-control tab，依本專案 SQLite 調整） */
 export function DataTab() {
   const { t } = useTranslation('settings')
   const queryClient = useQueryClient()

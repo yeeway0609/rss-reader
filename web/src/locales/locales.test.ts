@@ -1,4 +1,4 @@
-// 翻譯檔的一致性（原版 Folo 用 ESLint 規則 check-i18n-json 做同樣的事）
+// 翻譯檔的一致性
 import { describe, expect, it } from 'vitest'
 
 const files = import.meta.glob<Record<string, string>>('./*/*.json', { eager: true, import: 'default' })

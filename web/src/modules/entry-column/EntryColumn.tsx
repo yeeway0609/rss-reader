@@ -1,4 +1,3 @@
-// 對應 Folo modules/entry-column/index.tsx + list.tsx + layouts/EntryListHeader.tsx
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import type { Feed, Selection } from '@/api'
@@ -58,14 +57,13 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
   const revealFromSkeletonRef = useRef(false)
   if (entriesQuery.isLoading) revealFromSkeletonRef.current = true
 
-  /* 鍵盤導航註冊 */
   nav.entries = entries
   useEffect(() => {
     nav.listEl = scrollRef.current
     return () => { nav.listEl = null }
   })
 
-  /* 捲動位置記憶：切換視圖/訂閱源後回來還原位置 */
+  /* 切換視圖/訂閱源後回來還原捲動位置 */
   const scrollKey = JSON.stringify([selection, unreadOnly, oldestFirst])
   useLayoutEffect(() => {
     if (entriesQuery.isLoading) return
@@ -101,7 +99,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
   /* 換訂閱源 / 換視圖就退出選取：留著的選取集合會指向已經不在畫面上的文章 */
   useEffect(() => { exitSelectMode() }, [scrollKey, exitSelectMode])
   useEffect(() => { setMarkAllArmed(false) }, [scrollKey, setMarkAllArmed])
-  /* Esc 結束選取 */
   useEffect(() => {
     if (!selectMode) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') exitSelectMode() }
@@ -118,7 +115,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
         })()
       : selection.folder ?? t(view.i18nKey, { ns: 'common', defaultValue: view.label })
 
-  /* 瀑布牆的無限捲動 */
   useEffect(() => {
     if (!view.gridMode) return
     const el = scrollRef.current
@@ -150,7 +146,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     return () => el.removeEventListener('scroll', onScroll)
   }, [scrollMarkRead, hasNextPage, entries, markScrolledPast, scrollEl])
 
-  /* 「N 篇新內容」提示（對應 Folo 的 new entries pill）：使用者捲在下方時有新文章抵達 */
+  /* 「N 篇新內容」提示：使用者捲在下方時有新文章抵達 */
   const [newCount, setNewCount] = useState(0)
   const newestIdRef = useRef<number | null>(null)
   useEffect(() => {
@@ -216,15 +212,13 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
           </motion.button>
         )}
       </AnimatePresence>
-      {/* 首次載入顯示 10 筆骨架屏（對應 Folo EntryItemSkeleton，依 view 有不同形狀）；
-          空狀態不進捲動區，直接在 flex-1 容器置中（空狀態 h-full 在捲動內容裡撐不起來） */}
+      {/* 空狀態不進捲動區，直接在 flex-1 容器置中（h-full 在捲動內容裡撐不起來） */}
       {entriesQuery.isLoading ? (
         <div className="flex-1 overflow-hidden">
           <EntryItemSkeleton view={selection.view} count={10} />
         </div>
       ) : entries.length === 0 ? (
-        /* 全部已讀（照 Folo list.tsx 的 zero unread 畫面：celebrate icon + entry_list.zero_unread）。
-         * 只看伺服器回傳是否為空：這次才讀完的項目還留在列表上，不能一讀完就整片換成空狀態 */
+        /* 只看伺服器回傳是否為空：這次才讀完的項目還留在列表上，不能一讀完就整片換成空狀態 */
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-text-tertiary">
           {/* 載入失敗 / 離線時 isLoading 已是 false、列表也是空的，不先攔下來會誤顯示成「全部已讀」。
               離線開頁時 TanStack 不知道離線，請求照發、失敗成 error，所以 error 也要看瀏覽器連線狀態 */}
@@ -289,7 +283,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
               selectedIds={selectedIds}
               onToggleSelect={toggleSelect}
             />
-            {/* 載入下一頁：清單尾補幾張骨架卡 */}
             {entriesQuery.isFetchingNextPage && <EntryItemSkeleton view={selection.view} count={4} />}
             {entries.length > 0 && <FooterMarkItem view={selection.view} entries={entries} />}
           </>
@@ -308,7 +301,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
               groupByDate={settings.groupByDate}
               hoverMarkUnread={settings.hoverMarkUnread[selection.view]}
             />
-            {/* 載入下一頁：清單尾顯示 4 筆骨架屏（對應 Folo isFetchingNextPage 的 EntryItemSkeleton） */}
             {entriesQuery.isFetchingNextPage && <EntryItemSkeleton view={selection.view} count={4} />}
             {entries.length > 0 && <FooterMarkItem view={selection.view} entries={entries} />}
           </>
@@ -333,7 +325,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
   )
 }
 
-/* 桌面版列表 header（對應 Folo layouts/EntryListHeader.tsx） */
 function EntryListHeader({ title, actions, view }: { title: string; actions: HeaderAction[]; view: string }) {
   return (
     <div className={clsx('flex w-full flex-col border-b border-border pr-2.5 pt-2', 'h-[calc(3.25rem+1px)]',

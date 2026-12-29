@@ -1,4 +1,3 @@
-// 照抄 Folo ui/marquee/index.tsx（hover 才捲動的標題跑馬燈）
 import type { PropsWithChildren } from 'react'
 import { useCallback, useRef, useState } from 'react'
 import type { MarqueeProps } from 'react-fast-marquee'
@@ -12,7 +11,7 @@ export const TitleMarquee = ({
   children,
   speed = 30,
   className,
-  // 解構掉 play 避免外部覆蓋 hover 行為（同 Folo）
+  // 解構掉 play，避免外部覆蓋 hover 行為
   play: _,
   ...rest
 }: PropsWithChildren &

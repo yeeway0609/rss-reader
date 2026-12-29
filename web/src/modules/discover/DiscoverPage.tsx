@@ -1,4 +1,3 @@
-// 對應 Folo pages/(main)/(layer)/(subview)/discover：hero 搜尋卡 + 分類面板（趨勢已按需求移除）
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +18,6 @@ import {
 } from './rsshub-data'
 import { invalidateFeedData } from '@/lib/entry-state'
 
-/* UnifiedDiscoverForm 的輸入類型自動偵測 */
 function detectInputType(value: string): 'rss' | 'rsshub' | 'search' {
   const trimmed = value.trim()
   if (trimmed.startsWith('rsshub://')) return 'rsshub'
@@ -59,7 +57,6 @@ export function DiscoverPage({ feeds, onClose }: Props) {
         <CloseIcon className="size-5" />
       </button>
 
-      {/* Hero（rounded-[28px] 卡片 + 標題 + 統一輸入框） */}
       <section className="mx-auto mb-8 w-full max-w-5xl">
         <div className="rounded-[28px] border border-border bg-material-medium px-6 py-8 shadow-sm">
           <div className="text-center">
@@ -136,7 +133,7 @@ export function DiscoverPage({ feeds, onClose }: Props) {
         </div>
       </section>
 
-      {/* 分類面板（趨勢已移除；只保留訂閱中有在用的平台） */}
+      {/* 只保留訂閱中有在用的平台 */}
       {!preview.data && (
         <section className="mx-auto w-full max-w-5xl">
           <div className="relative mx-auto w-full max-w-[880px] space-y-5">
@@ -193,7 +190,6 @@ function ToolLink({ icon, label, onClick }: { icon: string; label: string; onCli
 
 type PreviewData = Awaited<ReturnType<typeof api.previewFeed>>
 
-// getBackgroundGradient 的簡化版（同 feed-icon 的 hash 概念）：由標題雜湊出 145° 雙色漸層
 function thumbGradientFor(text: string): string {
   let hash = 0
   for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) | 0
@@ -201,13 +197,11 @@ function thumbGradientFor(text: string): string {
   return `linear-gradient(145deg, hsl(${hue} 33% 65%), hsl(${hue} 33% 85%))`
 }
 
-/* 對應 DiscoverFeedCard 的 FeedCardMediaThumbnail：有圖疊漸層、無圖用標題色塊 */
 function EntryThumbnail({ title, image }: { title: string | null | undefined; image: string | null | undefined }) {
   if (image) {
     return (
       <div className="relative size-full bg-fill">
         <img src={image} alt="" loading="lazy" className="size-full object-cover" />
-        {/* hover 時由下而上疊一層暗色漸層（照 Folo :220） */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
       </div>
     )
@@ -230,7 +224,6 @@ function EntryThumbnail({ title, image }: { title: string | null | undefined; im
   )
 }
 
-/* 對應 DiscoverFeedCard + FollowSummary + SearchResultContent */
 function FeedResultCard({ data, isSubscribed, onSubscribe }: {
   data: PreviewData
   isSubscribed: boolean
@@ -268,7 +261,6 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
                   <EntryThumbnail title={entry.title} image={entry.image} />
                 </div>
                 <div className="flex flex-1 flex-col justify-between p-3">
-                  {/* hover 標題變色（對應 Folo group-hover:text-black/white，這裡用 accent） */}
                   <div className="line-clamp-2 text-xs font-medium leading-4 transition-colors group-hover:text-accent">{entry.title ?? entry.url}</div>
                   {entry.publishedAt && (
                     <div className="mt-1 text-xs text-text-tertiary"><RelativeTime date={entry.publishedAt} /></div>
@@ -281,7 +273,7 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
         <div className="mt-4 flex items-center justify-between gap-4">
           <div className="text-sm text-text-secondary">{t('lite.discover.item_count', { count: data.itemCount })}</div>
           <div className="flex items-center gap-2">
-            {/* 對應 Folo FeedCardActions 的預覽鈕：lite 沒有 feed 內頁路由，改開新分頁 */}
+            {/* 沒有 feed 內頁路由，預覽改開新分頁 */}
             {!isSubscribed && (
               <Button
                 variant="ghost"
@@ -290,7 +282,7 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
                 {t('discover.preview')}
               </Button>
             )}
-            {/* 已跟隨也可再開表單更新（對應 Folo DiscoverFeedCard 的 Followed 按鈕） */}
+            {/* 已跟隨也可再開表單更新 */}
             <Button variant={isSubscribed ? 'outline' : 'primary'} onClick={onSubscribe}>
               {isSubscribed ? t('lite.discover.subscribed') : t('feed_form.follow')}
             </Button>
@@ -301,7 +293,7 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
   )
 }
 
-/* 對應 category/[category].tsx 的 RecommendationListItem：路由清單從 RSSHub API 動態取得 */
+/* 路由清單從 RSSHub API 動態取得 */
 function PlatformCard({ meta, onRouteClick }: {
   meta: (typeof NAMESPACES)[number]
   onRouteClick: (route: RSSHubRoute, nsName: string) => void
@@ -381,7 +373,7 @@ function PlatformCard({ meta, onRouteClick }: {
   )
 }
 
-/* 對應 DiscoverFeedForm：路由參數表單由 RSSHub metadata 自動生成 + 即時預覽 */
+/* 路由參數表單由 RSSHub metadata 自動生成 + 即時預覽 */
 function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
   namespace: string
   nsName: string
@@ -403,7 +395,6 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
   // 必填提示等使用者動過該欄位或按過預覽才出現，不在剛打開時就整排標紅
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [triedPreview, setTriedPreview] = useState(false)
-  // 對應 Folo 的 setClickOutSideToDismiss(!form.formState.isDirty)
   const isDirty = useMemo(
     () => params.some((p) => (values[p.key] ?? '') !== (defaults[p.key] ?? '')),
     [params, values, defaults],
@@ -425,7 +416,6 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
           else setTriedPreview(true)
         }}
       >
-        {/* 預覽 URL 置頂 + hover 複製鈕（對應 Folo DiscoverFeedForm 的 PreviewUrl） */}
         <div className="group relative">
           <pre className="w-full whitespace-pre-line break-words rounded bg-material-medium p-2 pr-8 text-xs text-text-secondary">
             {builtUrl}
@@ -454,7 +444,7 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
                 {!p.optional && <sup className="ml-1 align-sub text-red-500">*</sup>}
               </label>
               {p.options?.length ? (
-                /* 自家 Select 對齊 Folo DiscoverFeedForm（Radix 的 SelectItem 不接受空字串 value，用 sentinel 表示預設） */
+                /* Radix 的 SelectItem 不接受空字串 value，用 sentinel 表示預設 */
                 <Select
                   value={(values[p.key] ?? p.defaultValue) || '__default__'}
                   options={[
@@ -496,7 +486,6 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
   )
 }
 
-/* 對應 DiscoverImport（簡化：直接上傳 → 匯入） */
 function ImportOpmlModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()

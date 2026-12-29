@@ -1,4 +1,4 @@
-// 內文程式碼塊：shiki 上色＋右上角複製鈕（對應 Folo HTML renderer 的 code block 增強）。
+// 內文程式碼塊：shiki 上色＋右上角複製鈕。
 // 內文是 dangerouslySetInnerHTML 進來的，所以在掛載後直接改 DOM；
 // 上色完的區塊標 data-highlighted，重跑時跳過（換主題靠呼叫端換 key 重建 DOM）
 import { useEffect } from 'react'

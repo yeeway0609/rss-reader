@@ -1,11 +1,8 @@
-// 對應 Folo modules/entry-column/EntryItemSkeleton.tsx + Items/*-skeleton：
-// 依 view 給不同形狀的載入骨架（Articles 列表形、SocialMedia 貼文形、Pictures 瀑布卡）
 import { useMemo } from 'react'
 import { cn } from '@/lib/cn'
 import { Skeleton } from '@/components/ui/skeleton'
 import { readableContentMaxWidth, type ViewName } from '@/constants/views'
 
-/* 對應 Folo Items/article-item.tsx 的 ArticleItemSkeleton */
 const ArticleItemSkeleton = (
   <div className={cn('relative h-[120px] rounded-md', readableContentMaxWidth)}>
     <div className="group relative flex py-4">
@@ -30,7 +27,6 @@ const ArticleItemSkeleton = (
   </div>
 )
 
-/* 對應 Folo Items/social-media-item.tsx 的 SocialMediaItemSkeleton */
 const SocialMediaItemSkeleton = (
   <div className={cn('relative m-auto rounded-md', readableContentMaxWidth)}>
     <div className="group relative flex py-6">
@@ -56,7 +52,6 @@ const SocialMediaItemSkeleton = (
   </div>
 )
 
-/* 對應 Folo Items/picture-item-skeleton.tsx：圖卡 + 標題/來源兩行 */
 function PictureItemSkeleton({ height }: { height: number }) {
   return (
     <div className="relative mb-6 break-inside-avoid rounded-md">

@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import type { ViewName } from '@/constants/views'
 import { deleteFeeds, setFeedFlag, updateFeeds } from '@/lib/feed-mutations'
 
-/* 訂閱源一覽的批次移動、批次退訂與自動全文／翻譯開關 */
 export function useFeedMutations(selectedFeeds: Set<number>, setSelectedFeeds: Dispatch<SetStateAction<Set<number>>>) {
   const { t } = useTranslation('settings')
   const queryClient = useQueryClient()

@@ -12,7 +12,6 @@ type FeedFilter = 'all' | 'rsshub' | 'autoReadability' | 'autoTranslate'
 /** 後端存進資料庫前就把 rsshub:// 轉成 https://rsshub.app/... */
 export const isRSSHubFeed = (feed: Feed) => feed.url.includes('rsshub.app')
 
-/* 訂閱源一覽的資料、篩選、排序與勾選狀態 */
 export function useFeedsTable() {
   const { t } = useTranslation('settings')
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds })

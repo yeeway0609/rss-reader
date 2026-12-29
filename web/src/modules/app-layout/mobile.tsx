@@ -1,6 +1,4 @@
-// 手機版（< 768px）版面零件，參考 Folo 原生 App（apps/mobile）：
-// 底部列（main.tsx 的 BottomTabs）在 lite 改成三個視圖的切換，
-// 選中的套上視圖色（同 TimelineViewSelector.tsx），不顯示未讀標示
+// 手機版（< 768px）版面零件
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams, type To } from 'react-router-dom'
 import clsx from 'clsx'
@@ -44,7 +42,7 @@ export function MobileViewTabBar({ active, onChange }: {
   )
 }
 
-/* 手機版主版面（對應 Folo App）：跟桌面三欄差太多，整個另外寫。
+/* 手機版主版面：跟桌面三欄差太多，整個另外寫。
  * 文章列表＋底部三個視圖的切換列；點文章時閱讀頁整片蓋上來，列表留在底下不卸載
  * （保留捲動位置，上下篇也靠它的清單）；訂閱列表在左上角漢堡選單打開的側欄，設定在側欄底部 */
 export function MobileLayout({
@@ -143,7 +141,6 @@ export function MobileLayout({
   )
 }
 
-/* 從左邊滑出的側欄（對應桌面的訂閱欄），點旁邊的遮罩關閉，設定鈕在底部 */
 function MobileSidebar({ onClose, onOpenSettings, children }: {
   onClose: () => void
   onOpenSettings: () => void
@@ -167,7 +164,6 @@ function MobileSidebar({ onClose, onOpenSettings, children }: {
         drag="x"
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={{ left: 0.6, right: 0 }}
-        // 往左滑掉一段或甩一下就關
         onDragEnd={(_, info) => { if (info.offset.x < -80 || info.velocity.x < -400) onClose() }}
         className="absolute inset-y-0 left-0 flex w-[82%] max-w-80 flex-col bg-sidebar pt-(--mobile-top-inset) shadow-xl"
       >
@@ -187,7 +183,6 @@ function MobileSidebar({ onClose, onOpenSettings, children }: {
   )
 }
 
-/* 從右邊滑入、蓋滿整個畫面的頁面（閱讀頁、設定頁） */
 function SlideInPage({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <motion.div

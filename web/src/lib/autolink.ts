@@ -1,7 +1,6 @@
 /* 內文（RSS/社群貼文）常見只有純文字網址，沒有 <a>；這裡在渲染前把它們補成可點的連結。
  * 用 DOMParser 走文字節點，避免正則直接改 HTML 時誤傷標籤屬性裡的網址。 */
 
-// 允許 http(s):// 開頭，或以 www. 開頭的裸網址
 const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi
 // 同一個樣式的非 global 版本，只做「這段文字有沒有網址」的判斷（不動 lastIndex）
 const HAS_URL_RE = new RegExp(URL_RE.source, 'i')
@@ -54,7 +53,6 @@ function linkifyTextNode(node: Text, doc: Document) {
   node.parentNode?.replaceChild(frag, node)
 }
 
-/** 這個文字節點是否位在不該動的容器裡（已是連結、程式碼…） */
 function isSkipped(node: Text, root: Node): boolean {
   for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
     if (SKIP_TAGS.has(el.tagName)) return true
@@ -62,7 +60,6 @@ function isSkipped(node: Text, root: Node): boolean {
   return false
 }
 
-/** 把 HTML 內文裡的純文字網址轉成 <a>，已存在的連結與程式碼區塊不動 */
 export function autolink(html: string): string {
   if (!html || !HAS_URL_RE.test(html)) return html
   const doc = new DOMParser().parseFromString(html, 'text/html')

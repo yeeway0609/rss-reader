@@ -6,7 +6,6 @@
 @plugin "@tailwindcss/typography";
 @plugin "@iconify/tailwind4";
 
-/* Folo 的 design tokens（packages/internal/components/assets/colors.css / tailwind.css） */
 :root {
   --c-background: hsl(0 0% 100%);
   --c-border: hsl(20 5.9% 90%);
@@ -22,7 +21,7 @@
   color-scheme: light;
 }
 
-/* 主題由 JS 寫入 data-theme（system 模式跟隨 matchMedia），對應 Folo 的 color-mode atom */
+/* 主題由 JS 寫入 data-theme（system 模式跟隨 matchMedia） */
 :root[data-theme="dark"] {
     color-scheme: dark;
     --c-background: hsl(0 0% 7.1%);
@@ -81,14 +80,12 @@ body {
   scrollbar-color: rgba(128, 128, 128, 0.35) transparent;
 }
 
-/* Folo tailwind-extend.css 的 .center */
 @utility center {
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* Folo 底部漸淡遮罩（tailwindcss-multi 的 mask-b-2xl 對應物） */
 .mask-b {
   mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent 100%);
 }
@@ -104,7 +101,7 @@ body {
 @keyframes dialog-content-hide {
   to { opacity: 0; scale: 0.96 }
 }
-/* 照 Folo overlay 的 !pointer-events-none：陰影永不攔截點擊。
+/* 陰影永不攔截點擊。
  * Radix 會 inline pointerEvents:auto，需 !important 蓋回；
  * 點外關閉不受影響（modal 模式由 DismissableLayer 的 document 監聽處理） */
 .dialog-overlay { pointer-events: none !important }
@@ -113,7 +110,6 @@ body {
 .dialog-content[data-state="open"] { animation: dialog-content-show var(--duration-fast) var(--ease-smooth-out) }
 .dialog-content[data-state="closed"] { animation: dialog-content-hide var(--duration-quick) var(--ease-smooth-out) }
 
-/* 手機版底部 sheet（右鍵選單／⋯ 選單）從下方滑入 */
 @keyframes sheet-show { from { transform: translateY(100%) } }
 .sheet-content[data-state="open"] { animation: sheet-show var(--duration-fast) var(--ease-smooth-out) }
 
@@ -138,7 +134,7 @@ body {
   }
 }
 
-/* 照抄 Folo modules/panel/cmdk.module.css：搜尋面板的查詢進度掃描線與長列表最佳化 */
+/* 搜尋面板的查詢進度掃描線與長列表最佳化 */
 .cmdk-status-bar {
   position: relative;
   z-index: 10;
@@ -198,7 +194,6 @@ body {
 .tooltip-surface[data-state="instant-open"] { animation: tooltip-in var(--duration-quick) var(--ease-out) }
 .tooltip-surface[data-state="closed"] { animation: tooltip-out 50ms var(--ease-out) }
 
-/* Folo tooltip 的 accent 光暈容器（tooltipStyles.container） */
 .tooltip-surface {
   background: linear-gradient(
     to bottom right,
@@ -211,7 +206,6 @@ body {
     0 2px 8px color-mix(in srgb, var(--accent, #ff5c00) 6%, transparent),
     0 1px 4px rgb(0 0 0 / 0.1);
 }
-/* Folo tooltipStyles.innerGlow / arrow */
 .tooltip-glow {
   background: linear-gradient(
     to bottom right,
@@ -222,7 +216,6 @@ body {
 }
 .tooltip-arrow { fill: color-mix(in srgb, var(--accent, #ff5c00) 20%, transparent) }
 
-/* 隱藏捲軸（Folo 的 scrollbar-none，TOC 用） */
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {
@@ -230,7 +223,6 @@ body {
   }
 }
 
-/* Folo tailwind-extend.css 的 .kbd */
 @utility kbd {
   background: var(--c-background);
   display: inline-flex;
@@ -247,7 +239,6 @@ body {
     0 0 2px rgba(0, 0, 0, 0.02);
 }
 
-/* Folo context-menu 的 content 表面（styles.content：漸層底 + accent 陰影） */
 .menu-surface {
   background-image: linear-gradient(
     to bottom right,
@@ -263,19 +254,18 @@ body {
     0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
-/* 對應 Folo ScrollArea 的 animate-in/out fade：捲軸依 Radix data-state 淡入淡出
+/* 捲軸依 Radix data-state 淡入淡出
  * （Radix 會等 CSS 動畫跑完才卸載，hidden 動畫結束前保持可見） */
 @keyframes scrollbar-fade-in { from { opacity: 0 } }
 @keyframes scrollbar-fade-out { to { opacity: 0 } }
 .scrollbar-fade[data-state="visible"] { animation: scrollbar-fade-in 150ms ease }
 .scrollbar-fade[data-state="hidden"] { animation: scrollbar-fade-out 150ms ease; opacity: 0 }
 
-/* 對應 Folo 選單的 motion-scale-in lg:animate-none：桌機（lg 以上）關閉縮放進場動畫 */
+/* 桌機（lg 以上）關閉選單的縮放進場動畫 */
 @media (min-width: 1024px) {
   .menu-content[data-state="open"] { animation: none }
 }
 
-/* 減少動態：跟隨系統的「減少動態效果」 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -296,7 +286,6 @@ body {
   --icon-swap-ease: ease-in-out;
 }
 
-/* Icon swap：兩個圖示疊在同一格，data-state 決定顯示哪個（元件見 components/ui/icon-swap） */
 .t-icon-swap {
   position: relative;
   display: inline-grid;

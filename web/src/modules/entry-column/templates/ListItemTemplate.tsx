@@ -1,4 +1,3 @@
-// 對應 Folo templates/list-item-template.tsx
 import { cn } from '@/lib/cn'
 import type { EntrySummary } from '@/api'
 import { FeedIcon } from '@/modules/feed/feed-icon'
@@ -7,7 +6,7 @@ import { Media } from '@/components/ui/media/Media'
 import { StarIcon } from '@/components/icons'
 import { useSettings } from '@/atoms/settings'
 
-/* Folo 的 lineClamp 邏輯：Safari 無法跨元素 clamp，改為標題/摘要各自裁切；
+/* Safari 無法跨元素 clamp，改為標題/摘要各自裁切；
  * 其他瀏覽器用「標題+摘要合併 clamp 3 行」（長標題可佔兩行、摘要自動縮一行） */
 const envIsSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 

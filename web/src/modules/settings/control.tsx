@@ -1,4 +1,3 @@
-// 對應 Folo modules/settings/control.tsx：設定頁共用的列與區塊標題
 import type { ReactNode } from 'react'
 
 export function SettingRow({ label, description, children }: {

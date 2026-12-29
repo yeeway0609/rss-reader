@@ -1,4 +1,3 @@
-// 照抄 Folo packages/internal/types/react-global.d.ts（元件庫共用的環境型別）
 import type { FC, PropsWithChildren, ReactNode, Ref } from 'react'
 
 declare global {

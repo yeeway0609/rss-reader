@@ -12,9 +12,7 @@ export interface Feed {
   folder: string | null
   lastFetchedAt: number | null
   lastError: string | null
-  /** 打開這個 feed 的文章時自動用全文模式抓原文 */
   autoReadability: 0 | 1
-  /** 打開這個 feed 的文章時自動翻譯 */
   autoTranslate: 0 | 1
   /** rss：一般訂閱；read_later：內建的稍後閱讀（不在訂閱列表裡顯示，不能改名、搬移、刪除） */
   kind: 'rss' | 'read_later'
@@ -54,7 +52,6 @@ export interface EntrySummary {
 
 export interface EntryFull extends EntrySummary {
   content: string
-  /** 所屬 feed 是否設定自動抓取完整內容 */
   feedAutoReadability: 0 | 1
   /** 所屬 feed 是否設定自動翻譯 */
   feedAutoTranslate: 0 | 1
@@ -139,7 +136,6 @@ export function thumbnailImage(url: string | undefined): string | undefined {
   }
 }
 
-/** 內文 HTML 裡的 <img src> 也要換成代理網址（閱讀面板用） */
 export function proxyContentImages(html: string): string {
   return html.replace(/<img\b[^>]*>/gi, (tag) => {
     let out = tag.replace(/(\bsrc=")([^"]+)(")/i, (_m, pre, src, post) =>

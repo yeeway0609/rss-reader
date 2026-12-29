@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Spring } from '@/constants/spring'
 import { views, type ViewName } from '@/constants/views'
 
-/* 照抄 Folo subscription-column/index.tsx 的 SwipeWrapper */
 
 export const SwipeWrapper: FC<{ active: ViewName; width: number; children: React.JSX.Element[] }> = memo(
   ({ children, active, width }) => {

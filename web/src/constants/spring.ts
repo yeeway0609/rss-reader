@@ -1,4 +1,3 @@
-// 照抄 Folo packages/internal/components/src/constants/spring.ts
 import type { Transition } from 'motion/react'
 
 const smoothPreset: Transition = { type: 'spring', duration: 0.4, bounce: 0 }

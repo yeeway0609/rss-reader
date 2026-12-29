@@ -104,7 +104,6 @@ test('全部標記為已讀要按兩次確認', async ({ page }) => {
   await expect(viewTab(page, '圖片')).toHaveText('2')
   const main = page.getByRole('main')
   await main.getByRole('button', { name: '全部標記為已讀' }).click()
-  // 第一次只是變成確認狀態，還沒標
   await expect(main.getByRole('button', { name: '確認將全部標記為已讀？' })).toBeVisible()
   await expect(viewTab(page, '圖片')).toHaveText('2')
   await main.getByRole('button', { name: '確認將全部標記為已讀？' }).click()

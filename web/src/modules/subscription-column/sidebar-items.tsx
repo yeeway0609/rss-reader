@@ -68,7 +68,7 @@ export function ReadLaterItem({ unread, active, onClick, onAdd }: { unread: numb
   )
 }
 
-/* 對應 UnreadNumber.tsx：設定關閉數字時顯示小圓點 */
+/* 設定關閉數字時顯示小圓點 */
 export function UnreadNumber({ unread, className }: { unread?: number; className?: string }) {
   const { settings } = useSettings()
   if (!unread) return null

@@ -1,7 +1,5 @@
-// 對應 Folo Items/picture-masonry.tsx + picture-item.tsx
-// 佈局引擎用 Folo 同款 masonic（虛擬化，數千項不掉幀）；捲動容器綁自家的 div
-// （Folo 在 packages/internal/components 也是 vendor 了 masonic 來綁自訂 ScrollArea）
-// 媒體用 SwipeMedia（embla 滾輪切換、影片 hover 播放）；支援網格模式（pictureViewMasonry off）
+// 佈局引擎用 masonic（虛擬化，數千項不掉幀），捲動容器綁自家的 div；
+// pictureViewMasonry off 時走網格模式
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
@@ -26,7 +24,6 @@ import { EntryHoverActions } from './EntryHoverActions'
 import { scrollElementIntoView } from './scroll-into-view'
 import { useMobile } from '@/hooks/useMobile'
 
-/* packages/internal/components/src/ui/masonry/utils.ts 的欄數斷點 */
 const breakpoints: [number, number][] = [
   [2048, 9], [1792, 8], [1536, 7], [1280, 6], [1024, 5], [768, 4], [512, 3], [0, 2],
 ]
@@ -50,14 +47,12 @@ function MasonryCard({ data, width }: { index: number; data: EntrySummary; width
   return useContext(RenderCardContext)(data, width)
 }
 
-/* 對應 Folo picture-masonry.tsx 的 FirstScreenReadyCountDown：首屏 150ms 淡入 */
 const FIRST_SCREEN_READY_COUNTDOWN = 150
 
 interface Props {
   entries: EntrySummary[]
   onOpen: (id: number) => void
   scrollElement?: HTMLDivElement | null
-  /** 目前選取的文章 id：選中卡片加 ring 視覺（對應 Folo picture-item.tsx 的 isActive） */
   selectedEntryId?: number | null
   onScrolledPast?: (ids: number[]) => void
   onRendered?: (ids: number[]) => void
@@ -80,7 +75,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   const imageOnly = settings.pictureViewImageOnly
   const masonry = settings.pictureViewMasonry
 
-  /* 首屏淡入（對應 Folo picture-masonry.tsx:259-268）：掛載 150ms 後才把卡片轉為可見 */
+  /* 掛載 150ms 後才把卡片轉為可見 */
   const [firstScreenReady, setFirstScreenReady] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setFirstScreenReady(true), FIRST_SCREEN_READY_COUNTDOWN)
@@ -109,14 +104,13 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     })
   }, [])
 
-  // 手機預設 2 欄（同 Folo App 的 EntryListContentPicture），欄數另外存，設定頁的欄數只管桌面
+  // 手機的欄數另外存，設定頁的欄數只管桌面
   const columnCount = isMobile ? settings.pictureViewColumnsMobile : settings.pictureViewColumns !== 'auto'
     ? Number(settings.pictureViewColumns)
     : getCurrentColumn(width || window.innerWidth)
   pictureColumnsNow.current = columnCount
   const itemWidth = width ? Math.trunc(width - GUTTER * (columnCount - 1)) / columnCount : 0
 
-  /* 追蹤自家捲動容器的 scrollTop / 高度 / isScrolling，餵給 masonic */
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(0)
   const [isScrolling, setIsScrolling] = useState(false)
@@ -151,7 +145,6 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     }
   }, [scrollElement])
 
-  /* 渲染即標已讀 / 滾動即標已讀共用的批次器 refs（虛擬化下項目隨捲動掛載/卸載） */
   const entriesRef = useRef(entries)
   entriesRef.current = entries
   const onRenderedRef = useRef(onRendered)
@@ -276,11 +269,9 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     render: MasonryCard,
   })
 
-  /* 網格模式（pictureViewMasonry off）：固定方形卡片，照 Folo grid.tsx 的 VirtualGrid
-   * 做列虛擬化——原本是把整份 entries 一次渲染，無限捲動累積下來幾千個 <img> 全在
-   * DOM 裡，會把瀏覽器的圖片記憶體與影片解碼器吃光（後面的圖就再也解不出來）。
-   * 差異：Folo 連欄也開 horizontal virtualizer；lite 最多 9 欄且全在視野內，
-   * 橫向虛擬化沒有收益，欄位直接用 flex 排 */
+  /* 網格模式（pictureViewMasonry off）：固定方形卡片＋列虛擬化。整份 entries 一次渲染的話，
+   * 無限捲動累積下來幾千個 <img> 全在 DOM 裡，會把瀏覽器的圖片記憶體與影片解碼器吃光
+   * （後面的圖就再也解不出來）。欄數少且全在視野內，橫向不用虛擬化，直接用 flex 排 */
   const gridRows = useMemo(() => {
     if (masonry) return []
     const out: EntrySummary[][] = []
@@ -288,7 +279,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     return out
   }, [masonry, entries, columnCount])
 
-  // 照 Folo grid.tsx:153 的 estimatedRowHeight：方形圖 + footer 58px（imageOnly 時沒 footer）
+  // 方形圖 + footer 58px（imageOnly 時沒 footer）
   const gridRowHeight = (itemWidth || 1) + (imageOnly ? 0 : 58)
   const gridVirtualizer = useVirtualizer({
     count: gridRows.length,
@@ -366,7 +357,6 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   )
 }
 
-/* 對應 picture-item.tsx 的 PictureWaterFallItem：SwipeMedia + GridItemFooter */
 /* memo：masonic 每次捲動都會重新 render 可見的格子，props 沒變的卡片就跳過 */
 const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onOpenLightbox, imageOnly, isActive, selectMode, isSelected, onToggleSelect, className, registerRef }: {
   entry: EntrySummary
@@ -376,9 +366,7 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
   onReportRatio: (url: string, ratio: number) => void
   onOpenLightbox: (entry: EntrySummary, index: number) => void
   imageOnly: boolean
-  /** 目前選取（對應 Folo picture-item.tsx:73,111-113 的 isActive 視覺） */
   isActive?: boolean
-  /** 多選模式：角落常駐勾選鈕 */
   selectMode?: boolean
   isSelected?: boolean
   onToggleSelect?: (id: number) => void
@@ -392,10 +380,9 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
   const mediaLink = getMediaPermalink(entry.url, media[slide], slide)
   const mediaHeight = masonry
     ? (firstPhoto || media.length ? itemWidth / (ratio ?? 1) : undefined)
-    : itemWidth // 網格模式固定方形
+    : itemWidth
 
-  /* hover 工具列 / 右鍵選單（照 Folo EntryItemWrapper：showAction state，
-   * hover 才掛載 ActionBar——平時 DOM 完全沒有工具列，不是渲染後用 CSS 藏起來） */
+  /* hover 才掛載 ActionBar，理由見 EntryHoverActions */
   const queryClient = useQueryClient()
   const { buildEntryMenu } = useEntryActions()
   const toggleState = (e: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
@@ -411,14 +398,13 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
       data-entry-id={entry.id}
       className={cn(
         'group group/wrapper relative select-none rounded-md',
-        // 選取中的卡片加 ring（對應 Folo picture-item.tsx 的 isActive 視覺精神）；
-        // 多選勾起來的卡片共用同一套視覺
+        // 多選勾起來的卡片跟目前選取的共用同一套視覺
         (isActive || isSelected) && 'ring-2 ring-accent ring-offset-2 ring-offset-background',
         className,
       )}
       onMouseEnter={() => { if (!isMobile) setShowAction(true) }}
       onMouseLeave={(e) => {
-        // 滑進工具列（是自己的子節點）不算離開（Folo 同款 relatedTarget 判斷）
+        // 滑進工具列（是自己的子節點）不算離開
         const { relatedTarget, currentTarget } = e
         if (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)) return
         setShowAction(false)
@@ -472,7 +458,6 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
           {t('lite.entry.no_media')}
         </div>
       )}
-      {/* GridItemFooter（pictureViewImageOnly 時隱藏） */}
       {!imageOnly && (
         <div className="relative cursor-pointer px-2 text-sm" onClick={() => onPreview(media, 0)}>
           <div className="flex items-center">

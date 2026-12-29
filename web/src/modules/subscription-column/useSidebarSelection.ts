@@ -5,7 +5,6 @@ import type { Feed, Selection } from '@/api'
 import { getView, type ViewName } from '@/constants/views'
 import type { SidebarDndValue } from './SidebarDndContext'
 
-/* 側欄多選（Selecto 框選、⌘/Ctrl 加選、Shift 連續選）、拖放搬移與右鍵高亮的狀態 */
 export function useSidebarSelection({
   feeds, selection, moveFeedsBatch, renamingFolder, setRenamingFolder, renamingFeedId, onRenamingFeedIdChange,
 }: {
@@ -19,7 +18,6 @@ export function useSidebarSelection({
 }) {
   const { t } = useTranslation()
 
-  /* ── 多選＋拖放狀態（對應 Folo SubscriptionList.tsx:151-235 的 Selecto 用法） ── */
   const [selectedFeedIds, setSelectedFeedIds] = useState<number[]>([])
   const [ctxMenuKey, setCtxMenuKey] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
@@ -30,7 +28,7 @@ export function useSidebarSelection({
     setSelectedFeedIds((prev) => (prev.length ? [] : prev))
   }, [])
 
-  /* 切換視圖時清掉多選（對應 Folo setActive 內的 resetSelectedFeedIds） */
+  /* 切換視圖時清掉多選 */
   const feedsRef = useRef(feeds)
   feedsRef.current = feeds
   useEffect(() => {
@@ -47,7 +45,7 @@ export function useSidebarSelection({
   }, [feeds])
 
   /* 從 ⌘K、文章欄或鍵盤開了多選以外的 feed，多選就不再適用，留著會讓舊的列一直高亮
-   * （對應 Folo 2c4b1cdb4；點列本身已會 clearSelection） */
+   * （點列本身已會 clearSelection） */
   useEffect(() => {
     setSelectedFeedIds((prev) =>
       prev.length && !(selection.feedId != null && prev.includes(selection.feedId)) ? [] : prev)
@@ -118,7 +116,6 @@ export function useSidebarSelection({
     setRenamingFeedId: onRenamingFeedIdChange,
   }), [selectedFeedIds, clearSelection, ctxMenuKey, dropTarget, onFeedDragStart, onFeedDragEnd, dropToFolder, renamingFolder, setRenamingFolder, renamingFeedId, onRenamingFeedIdChange])
 
-  /* Selecto 框選的事件處理（對應 Folo SubscriptionList.tsx:151-235） */
   const onSelectoDragStart = (e: Pick<OnDragStart, 'inputEvent'>) => {
     // 點空白處（無修飾鍵）清除多選
     const ie = e.inputEvent as MouseEvent
@@ -149,7 +146,7 @@ export function useSidebarSelection({
         }
       }
     }
-    // ⌘/Ctrl 點擊更新 Shift 錨點（照 Folo setCurrentStartFeedId）
+    // ⌘/Ctrl 點擊更新 Shift 錨點
     if (!ie.shiftKey && added.length === 1) shiftAnchorRef.current = added[0]!
 
     setSelectedFeedIds((prev) => [...prev.filter((id) => !removed.includes(id)), ...added])

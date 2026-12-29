@@ -1,8 +1,7 @@
-// 對應 Folo modules/feed/feed-icon.tsx：Radix Avatar（favicon → 字母漸層 fallback，delayMs 200）
 import * as AvatarPrimitive from '@radix-ui/react-avatar'
 import { cn } from '@/lib/cn'
 
-// Folo 用自家 icons.folo.is 代理；這裡沿用同一服務（公開端點），失敗時退回字母頭像
+// 沿用 Folo 的公開 favicon 服務，失敗時退回字母頭像
 function faviconSrc(siteUrl: string | null | undefined): string | null {
   if (!siteUrl) return null
   try {
@@ -13,7 +12,6 @@ function faviconSrc(siteUrl: string | null | undefined): string | null {
   }
 }
 
-// getBackgroundGradient 的簡化版：由字串雜湊出色相
 function gradientFor(text: string): string {
   let hash = 0
   for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) | 0
@@ -21,7 +19,6 @@ function gradientFor(text: string): string {
   return `linear-gradient(to top, hsl(${hue} 70% 45%) 0%, hsl(${hue} 72% 62%) 99%, hsl(${hue} 75% 80%) 100%)`
 }
 
-/* Folo feed-icon.tsx 的 getBorderRadius */
 const borderRadius = (size: number) => {
   if (size <= 24) return 'rounded-sm'
   if (size <= 32) return 'rounded-md'
@@ -32,7 +29,7 @@ const borderRadius = (size: number) => {
 interface Props {
   title: string
   siteUrl: string | null | undefined
-  /** feed 頻道圖（優先於 favicon，對應 Folo 的 target.image） */
+  /** feed 頻道圖（優先於 favicon） */
   image?: string | null
   size?: number
   className?: string

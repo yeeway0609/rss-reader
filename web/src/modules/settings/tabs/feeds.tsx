@@ -1,5 +1,3 @@
-// 照抄 Folo modules/settings/tabs/feeds.tsx 的「已訂閱的 Feed」一覽
-// （store hooks → /api/feeds；追隨者/更新頻率等雲端分析欄位換成未讀數/資料夾）
 import { useLayoutEffect, useRef, useState } from 'react'
 import { FeedsBatchBar } from './feeds-batch-bar'
 import { FeedsFilterBar, FeedsTableBody, FeedsTableHeader } from './feeds-table'

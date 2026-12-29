@@ -7,9 +7,8 @@ import { views, type ViewName } from '@/constants/views'
 import { DropdownMenu } from '@/components/ui/context-menu'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 
-/* 底部批次操作列（照 Folo 的 accent 玻璃浮條，absolute inset-x-0 bottom-3）：
-   portal 到設定視窗的 Radix Content，固定貼在視窗可視範圍底部而不隨內容捲動；
-   拿不到容器時退回 fixed 置中 */
+/* portal 到設定視窗的 Radix Content，固定貼在視窗可視範圍底部而不隨內容捲動；
+ * 拿不到容器時退回 fixed 置中 */
 export function FeedsBatchBar({ selectedCount, dialogEl, onClear, onMoveToView, onUnsubscribe }: {
   selectedCount: number
   dialogEl: HTMLElement | null
@@ -66,7 +65,6 @@ export function FeedsBatchBar({ selectedCount, dialogEl, onClear, onMoveToView, 
                   className="h-4 w-px"
                   style={{ background: 'linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent, #ff5c00) 20%, transparent), transparent)' }}
                 />
-                {/* 移動到視圖：選單帶視圖 icon，點下先二次確認（照 Folo ViewSelector 的 ask） */}
                 <DropdownMenu
                   items={views.map((v) => {
                     const viewLabel = t(v.i18nKey, { ns: 'common', defaultValue: v.label })

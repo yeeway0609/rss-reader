@@ -1,5 +1,3 @@
-// 對應 Folo modules/discover/FeedForm.tsx：follow 彈窗（載入 / 錯誤 / 表單三態）
-// 結構照原版：FollowSummary + 標題（填充預設）+ 資料夾 + ViewSelectorRadioGroup + 底部按鈕列
 import { cloneElement, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -36,7 +34,6 @@ export function FeedFormModal({ feeds, url, defaultView = 'Articles', onClose }:
 }) {
   const { t } = useTranslation()
 
-  // 對應 Folo useFeedQuery：進彈窗即抓 feed 資訊，三態由 query 狀態決定
   const feedQuery = useQuery({
     queryKey: ['feed-preview', url],
     queryFn: () => api.previewFeed(url),
@@ -109,7 +106,7 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
   const isSubscribed = !!existing
 
   const form = useForm<FormValues>({
-    // 已跟隨時帶入現有訂閱值（對應 Folo 的 subscription setValue）
+    // 已跟隨時帶入現有訂閱值
     defaultValues: {
       view: existing?.group ?? defaultView,
       category: existing?.folder ?? '',
@@ -178,7 +175,6 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
             <label className="text-sm font-semibold" htmlFor="feed-form-category">{t('feed_form.category')}</label>
             <p className="text-xs text-text-secondary">{t('feed_form.category_description')}</p>
           </div>
-          {/* 對應 Folo 的 Autocomplete：聚焦即展開既有資料夾建議，也可自由輸入新名稱 */}
           <Autocomplete
             id="feed-form-category"
             suggestions={categories.map((c) => ({ name: c, value: c }))}
@@ -213,7 +209,6 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
   )
 }
 
-/* 對應 Folo modules/feed/feed-summary.tsx 的 FollowSummary + FeedSummary 的分析列 */
 function FollowSummary({ feed, sourceUrl }: { feed: PreviewData; sourceUrl: string }) {
   const { t } = useTranslation()
   const isRSSHub = sourceUrl.startsWith('rsshub://')
@@ -250,7 +245,6 @@ function FollowSummary({ feed, sourceUrl }: { feed: PreviewData; sourceUrl: stri
   )
 }
 
-/* 對應 Folo modules/shared/ViewSelectorRadioGroup：view radio 卡片 + 前幾篇 entries 預覽 */
 const peerCheckedClass: Record<ViewName, string> = {
   Articles: 'peer-checked:text-lime-600 dark:peer-checked:text-lime-500',
   SocialMedia: 'peer-checked:text-sky-600 dark:peer-checked:text-sky-500',
@@ -290,8 +284,7 @@ function ViewSelectorRadioGroup({ register, view, feed, entries }: {
           </div>
         ))}
       </div>
-      {/* 對應 Folo ViewSelectorRadioGroup 的 CardContent：預覽版型跟著選中的視圖切換，
-          gridMode（Pictures）為 grid-cols-3，其餘直列 */}
+      {/* 預覽版型跟著選中的視圖切換 */}
       {entries.length > 0 && (
         <div
           className={cn(
@@ -308,15 +301,12 @@ function ViewSelectorRadioGroup({ register, view, feed, entries }: {
   )
 }
 
-/* 對應 Folo modules/entry-column/item-stateless：依視圖切換的預覽項
-   （lite 的 preview 資料只有 title/url/image/publishedAt，取各版型的可用子集） */
 function EntryPreviewItem({ entry, view, feed }: {
   entry: PreviewData['items'][number]
   view: ViewName
   feed: PreviewData
 }) {
   if (view === 'Pictures') {
-    // PictureItemStateLess：圖卡；無圖用灰底＋首字
     return (
       <div className="relative w-full select-none overflow-hidden rounded">
         {entry.image ? (
@@ -332,7 +322,6 @@ function EntryPreviewItem({ entry, view, feed }: {
   }
 
   if (view === 'SocialMedia') {
-    // SocialMediaItemStateLess：頭像＋作者·時間＋內文＋媒體橫排
     return (
       <div className="relative flex py-2">
         <FeedIcon title={feed.title} siteUrl={feed.siteUrl ?? feed.feedUrl} size={32} className="mt-1" />
@@ -357,7 +346,6 @@ function EntryPreviewItem({ entry, view, feed }: {
     )
   }
 
-  // ArticleItemStateLess：icon＋feed 名·時間／標題，右側縮圖
   return (
     <div className="group relative flex py-2">
       <FeedIcon title={feed.title} siteUrl={feed.siteUrl ?? feed.feedUrl} size={20} />

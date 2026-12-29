@@ -7,11 +7,10 @@ import i18next from '@/i18n'
 import type { ViewName } from '@/constants/views'
 
 export interface Settings {
-  // 閱讀行為（對應 Folo general）
   unreadOnly: boolean
   /** 列表從舊文章排到新文章（每視圖獨立，列表 header 的排序鈕切換） */
   oldestFirst: Record<ViewName, boolean>
-  /** 標為已讀行為：每視圖獨立設定（Folo 是全域的，這是本專案的強化） */
+  /** 標為已讀行為：每視圖獨立設定 */
   scrollMarkUnread: Record<ViewName, boolean>
   hoverMarkUnread: Record<ViewName, boolean>
   renderMarkUnread: Record<ViewName, boolean>
@@ -21,7 +20,6 @@ export interface Settings {
   hideAllReadSubscriptions: boolean
   autoGroup: boolean
   language: 'zh-TW' | 'en'
-  // 外觀（對應 Folo ui）
   accentColor: string
   customAccentColor: string
   sidebarShowUnreadCount: boolean
@@ -35,7 +33,6 @@ export interface Settings {
   pictureViewImageOnly: boolean
   uiTextSize: number
   contentFontSize: number
-  /** 社群媒體卡片貼文字級（列表 toolbar 的縮放鈕調整） */
   socialMediaFontSize: number
   contentLineHeight: number
   dateFormat: 'relative' | 'absolute'
@@ -44,7 +41,7 @@ export interface Settings {
   guessCodeLanguage: boolean
   /** 稍後閱讀的文章混在視圖時間軸裡（後端在 GET /api/entries 判斷；關掉後只在稍後閱讀自己的列表看得到） */
   readLaterInTimeline: boolean
-  /** 閱讀面板工具欄順序（A1 自訂工具欄；id 見 entry-actions.tsx） */
+  /** 閱讀面板工具欄順序（id 見 entry-actions.tsx） */
   toolbarMain: string[]
   toolbarMore: string[]
   /** 物件儲存備份（S3 / R2）。secretAccessKey 不會隨 GET 回傳，只有 hasSecret 表示設過沒 */
@@ -63,7 +60,6 @@ export interface TranslationSettings {
   hasApiKey?: boolean
   model: string
   targetLang: string
-  /** 按下翻譯後預設的顯示方式；閱讀面板的 ⋯ 選單可以臨時切換 */
   displayMode: TranslationDisplayMode
 }
 
@@ -131,7 +127,6 @@ export const defaultSettings: Settings = {
   translation: defaultTranslationSettings,
 }
 
-/* Folo constants.ts 的 accent 色票 */
 export const accentColors: Record<string, string> = {
   orange: '#FF5C00',
   blue: '#3b82f6',
@@ -148,7 +143,6 @@ export function resolveAccent(s: Settings): string {
   return accentColors[s.accentColor] ?? accentColors.orange
 }
 
-/* ---- 主題（localStorage，裝置各自） ---- */
 export type ColorMode = 'light' | 'dark' | 'system'
 const THEME_KEY = 'folo-lite:color-mode'
 
@@ -191,7 +185,6 @@ function loadDeviceSettings(): DeviceSettings {
   }
 }
 
-/* ---- Context ---- */
 /** 後端設定＋裝置設定 → 完整設定，沒存過的 key 補預設值 */
 export function resolveSettings(serverData: Partial<Settings> | undefined, deviceSettings: DeviceSettings): Settings {
   const raw = { ...defaultSettings, ...serverData, ...deviceSettings }
@@ -267,14 +260,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return setMany({ [key]: value })
   }, [setMany])
 
-  /* 套用外觀副作用 */
   const accent = resolveAccent(settings)
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', accent)
     document.documentElement.style.fontSize = `${settings.uiTextSize}px`
   }, [accent, settings.uiTextSize])
 
-  /* 介面語言 */
   useEffect(() => {
     if (i18next.language !== settings.language) i18next.changeLanguage(settings.language)
   }, [settings.language])

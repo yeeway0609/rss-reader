@@ -1,7 +1,6 @@
-// 路由規劃照 Folo：/timeline/:timelineId/:feedId?/:entryId? 與 /discover
+// /timeline/:timelineId/:feedId?/:entryId? 與 /discover
 // timelineId 用 slug（articles / social-media / pictures），認不得的一律當 articles
 // feedId 段：all｜collections（收藏）｜folder-<名稱>｜<feed id>
-// （對應 Folo hooks/biz/useRouteParams.ts 的 parseView 與路由常數）
 import type { Feed, Selection } from '@/api'
 import type { ViewName } from '@/constants/views'
 
@@ -34,7 +33,6 @@ export function domainOf(feed: Feed): string | null {
   }
 }
 
-/** Selection → URL path */
 export function selectionToPath(sel: Selection, entryId?: number | null): string {
   let feedSeg = 'all'
   if (sel.starred) feedSeg = FEED_COLLECTION_LIST
@@ -58,7 +56,6 @@ export function paramsToSelection(
     const viewFeeds = feeds.filter((f) => f.group === view)
     const isRealFolder = viewFeeds.some((f) => f.folder === folder)
     if (isRealFolder) return { view, folder }
-    // autoGroup 組：換算成該網域下的 feed id 清單
     const groupFeeds = viewFeeds.filter((f) => !f.folder && domainOf(f) === folder)
     return { view, folder, feedIds: groupFeeds.map((f) => f.id) }
   }

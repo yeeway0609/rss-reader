@@ -37,8 +37,6 @@ export class TranslateError extends Error {
   }
 }
 
-/* ---- 拆段落 ---- */
-
 const BLOCK_TAGS = new Set([
   'p', 'div', 'section', 'article', 'aside', 'header', 'footer', 'main', 'nav',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'figure', 'figcaption',
@@ -160,8 +158,6 @@ function decodeBlock(translated, map) {
   })
   return sanitizeHtml(html, FRAGMENT_SANITIZE).trim()
 }
-
-/* ---- 呼叫模型 ---- */
 
 function buildPrompt(targetLang) {
   const lang = LANGUAGES[targetLang] ?? { name: targetLang, extra: '' }
@@ -457,8 +453,6 @@ async function translateTexts(cfg, texts, onSegment, concurrency = CONCURRENCY) 
   }
 }
 
-/* ---- 拆段落與原文 ---- */
-
 /** 拆段落：回傳骨架 HTML（要翻的段落標上 data-fl-seg="i"）與每段要送去翻的文字 */
 function prepareHtml(html) {
   const { document } = parseHTML(`<!doctype html><html><body><div id="fl-root">${html}</div></body></html>`)
@@ -600,8 +594,6 @@ async function translateItems(cfg, items, concurrency) {
   console.log(`[translate] entries ${label}: ${failure ? `failed (${failure.message})` : 'done'} (${Date.now() - started}ms)`)
   return failure
 }
-
-/* ---- 對外 ---- */
 
 export function translationConfig() {
   const cfg = { ...TRANSLATION_DEFAULTS, ...getSettings().translation }
@@ -766,8 +758,6 @@ function stopPrefetch(failure, translated) {
   console.log(`[translate] prefetch stopped after ${translated} entries: ${failure.message}`)
   return { status: 'stopped', translated }
 }
-
-/* ---- 快取清理 ---- */
 
 /** 快取保留天數（見 db.js pruneCaches） */
 export const CACHE_RETENTION_DAYS = 30

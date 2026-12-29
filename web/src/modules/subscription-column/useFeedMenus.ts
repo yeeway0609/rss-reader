@@ -10,7 +10,6 @@ import { useEntryActions } from '@/modules/command/entry-actions'
 import { invalidateFeedData } from '@/lib/entry-state'
 import { deleteFeeds, setFeedFlag, updateFeeds } from '@/lib/feed-mutations'
 
-/* 側欄 feed／資料夾的右鍵選單，以及拖放與選單共用的批次搬移 */
 export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamingFolder }: {
   selectionView: ViewName
   onRenamingFeedIdChange: (id: number | null) => void
@@ -25,7 +24,6 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
     toast.success(t('entry_actions.copied_notify', { which: what }))
   }
 
-  /* 批次搬移（拖放共用） */
   const moveFeedsBatch = useCallback(async (ids: number[], data: { folder?: string | null; group?: ViewName }, done: string) => {
     try {
       await updateFeeds(queryClient, ids, data)
@@ -35,13 +33,12 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
     }
   }, [queryClient, t])
 
-  /* 照 Folo useFeedActions 的 feed 選單（列表功能為雲端限定故略過） */
   const buildFeedMenu = (feed: Feed): MenuItem[] => {
     const whichTab = t('words.newTab', { ns: 'common' })
     return [
       { label: t('sidebar.feed_actions.mark_all_as_read'), icon: 'icon-[mingcute--check-circle-line]', onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => invalidateFeedData(queryClient)) },
       { type: 'separator' },
-      // lite 的 feed 只能改標題，「編輯」改成「重新命名」並比照資料夾就地編輯
+      // feed 只能改標題，所以「編輯」改成「重新命名」並就地編輯
       { label: t('sidebar.feed_actions.rename'), icon: 'icon-[mingcute--edit-line]', shortcut: 'E', onClick: () => onRenamingFeedIdChange(feed.id) },
       {
         label: t('sidebar.feed_actions.unfollow'),
@@ -89,7 +86,6 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
     ]
   }
 
-  /* 資料夾選單（照 Folo FeedCategory 的 context menu：標已讀/改名/更改視圖/取消分組/全部退訂） */
   const buildFolderMenu = (folderName: string, folderFeeds: Feed[]): MenuItem[] => {
     const isAutoGroup = !folderFeeds.some((f) => f.folder === folderName)
     return [
@@ -102,7 +98,6 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
       ...(!isAutoGroup ? [{
         label: t('sidebar.feed_column.context_menu.rename_category', { defaultValue: '重新命名資料夾' }),
         icon: 'icon-[mingcute--edit-line]',
-        // 就地編輯（照 Folo FeedCategory.tsx 的 setIsCategoryEditing），不再開 modal
         onClick: () => setRenamingFolder(folderName),
       } as MenuItem] : []),
       {

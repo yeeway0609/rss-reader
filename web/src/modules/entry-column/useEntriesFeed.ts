@@ -19,8 +19,6 @@ function subscribeOnline(onChange: () => void) {
   }
 }
 
-/* 文章列表的資料層：無限捲動查詢、恢復連線重抓、新文章輪詢、
- * 全部標為已讀、重新抓取，以及滾動即標已讀的批次送出 */
 export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
   selection: Selection
   unreadOnly: boolean
@@ -49,7 +47,7 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
         ? { after: last.publishedAt, afterId: last.id }
         : { before: last.publishedAt, beforeId: last.id }
     },
-    // 照 Folo store/entry/hooks.ts:128-131：列表不自動整份重抓。
+    // 列表不自動整份重抓。
     // infinite query 的重抓會把已累積的每一頁都重打一次，捲得越深越貴，
     // 而且整批 entry 物件換新會讓卡片重掛、圖片重載。新文章改由下面只補第一頁
     refetchOnWindowFocus: false,
@@ -71,8 +69,7 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
   }, [])
 
   /* 新文章輪詢：只抓第一頁，把「比目前最新一筆更新」的項目補進 page 0 的最前面。
-   * Folo 是靠 feedUnreadDirty 判斷該不該重抓整個 query；lite 沒有那套 dirty 追蹤，
-   * 改成這個增量版本——成本固定是一次請求，跟已捲多深無關。
+   * 成本固定是一次請求，跟已捲多深無關。
    * 只往前補、不改動既有頁面，所以不會和 getNextPageParam 的 cursor 打架產生破洞 */
   useEffect(() => {
     const timer = setInterval(async () => {
@@ -140,7 +137,7 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
   }
   const refreshMutation = useMutation({
     mutationFn: api.refresh,
-    // 後端背景抓取，輪詢進度，完成後刷新列表（原 sidebar 重新獲取鈕的邏輯搬過來）
+    // 後端背景抓取，輪詢進度，完成後刷新列表
     onSuccess: () => new Promise<void>((resolve) => {
       const poll = setInterval(async () => {
         try {
@@ -152,7 +149,7 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
             resolve()
           }
         } catch {
-          // 查詢失敗就停止輪詢，避免孤兒 interval 每 2 秒打一次到天荒地老
+          // 查詢失敗就停止輪詢，避免 interval 一直打下去
           clearInterval(poll)
           resolve()
         }
@@ -162,7 +159,6 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
 
   const entries = useMemo(() => entriesQuery.data?.pages.flat() ?? [], [entriesQuery.data])
 
-  /* 滾動即標已讀：只更新快取內的 read 標記，不觸發列表重排 */
   const readBatcher = useMemo(() => createReadBatcher(api.markReadBatch, () => {
     queryClient.invalidateQueries({ queryKey: ['feeds'] })
   }), [queryClient])

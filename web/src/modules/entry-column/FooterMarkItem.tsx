@@ -5,7 +5,6 @@ import type { EntrySummary } from '@/api'
 import { readableContentMaxWidth } from '@/constants/views'
 import { markEntriesRead } from '@/lib/entry-state'
 
-/* 照 Folo components/FooterMarkItem.tsx：列表尾端的「標記以上為已讀」+ 結尾分隔線 */
 export function FooterMarkItem({ view, entries }: { view: string; entries: EntrySummary[] }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()

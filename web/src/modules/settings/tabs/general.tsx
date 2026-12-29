@@ -65,7 +65,6 @@ export function GeneralTab() {
   )
 }
 
-/* 標為已讀行為 × 視圖 的矩陣（per-view 設定） */
 function MarkReadMatrix() {
   const { t } = useTranslation('settings')
   const { settings, set } = useSettings()

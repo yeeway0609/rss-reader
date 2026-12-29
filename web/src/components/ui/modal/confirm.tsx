@@ -1,6 +1,4 @@
-// 照 Folo 的確認彈窗（CategoryUnsubscribeDialogContent 的版型）：
-// w-[45ch] 描述 + 右對齊「outline 取消 / primary 確認」按鈕列。
-// confirmDialog() 可在任何地方呼叫（Promise<boolean>），由 ConfirmDialogHost 呈現。
+// confirmDialog() 可在任何地方呼叫（Promise<boolean>），由 ConfirmDialogHost 呈現
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from './index'

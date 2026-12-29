@@ -1,4 +1,3 @@
-// 排序切換鈕（簡化版）：點擊在「未讀多到少 ↔ 名稱 A-Z」間切換，圖示交叉淡變
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/cn'
 import { useSettings } from '@/atoms/settings'

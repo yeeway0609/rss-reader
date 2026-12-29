@@ -1,5 +1,4 @@
-// 文章操作（對應 Folo modules/command/commands/entry.tsx + 截圖的右鍵選單）
-// 動作 id 同時用於工具欄自訂（settings.toolbarMain / toolbarMore）
+// 文章操作。動作 id 同時用於工具欄自訂（settings.toolbarMain / toolbarMore）
 import { createContext, useCallback, useContext } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -27,8 +26,8 @@ export const EntryActionsContext = createContext<EntryActionsCtx>({
 export interface ActionDef {
   id: string
   label: string
-  icon: string // iconify class
-  /** icon 依 entry 狀態切換時提供（優先於 icon；對應 Folo commands/entry.tsx 的 icon(props) 寫法） */
+  icon: string
+  /** icon 依 entry 狀態切換時提供（優先於 icon） */
   getIcon?: (entry: EntrySummary) => string
   shortcut?: string
   available?: (entry: EntrySummary) => boolean
@@ -73,7 +72,6 @@ export function useEntryActions() {
       run: (entry) => setEntryState(queryClient, entry.id, { starred: !entry.starred }),
     },
     {
-      // Folo 桌面版另有 openInBrowser（丟給外部瀏覽器）；web 上兩者相同，只留這個
       id: 'openInNewTab',
       label: t('entry_actions.open_in_new_tab'),
       icon: 'icon-[mingcute--external-link-line]',
@@ -85,7 +83,7 @@ export function useEntryActions() {
       id: 'markRead',
       label: t('entry_actions.mark_as_read'),
       icon: 'icon-[mingcute--round-line]',
-      // 對應 Folo commands/entry.tsx:290-296 的 isActive 切換：已讀空心、未讀實心
+      // 已讀空心、未讀實心
       getIcon: (entry) => (entry.read ? 'icon-[mingcute--round-line]' : 'icon-[mingcute--round-fill]'),
       shortcut: 'M',
       run: (entry) => setEntryState(queryClient, entry.id, { read: !entry.read }),
@@ -159,8 +157,7 @@ export function useEntryActions() {
 
   const getAction = (id: string) => actions.find((a) => a.id === id)
 
-  /* 照 Folo useFeedActions 的 add_feeds_to_category 子選單：
-   * 該視圖現有分類（目前所屬的打勾，點擊切換加入/移出）＋ 分隔線 ＋ 新增分類（+ icon） */
+  /* 該視圖現有分類（目前所屬的打勾，點擊切換加入/移出）＋ 新增分類 */
   const buildMoveToCategorySubmenu = useCallback((feed: Feed): MenuItem => {
     const categories = [...new Set(ctx.feeds.filter((f) => f.group === feed.group && f.folder).map((f) => f.folder!))]
     const setCategory = (folder: string | null, msg: string) =>

@@ -64,7 +64,6 @@ if (!res.ok || !json.refresh_token) {
 console.log(`\n✅ 取得 refresh token：${json.refresh_token}`)
 console.log(`   （帳號：${json.user?.name ?? '?'}，此 token 長期有效，改密碼或登出所有裝置才會失效）`)
 
-// 自動寫入專案根目錄的 .env
 const envPath = join(dirname(fileURLToPath(import.meta.url)), '..', '.env')
 if (existsSync(envPath)) {
   const env = readFileSync(envPath, 'utf8')

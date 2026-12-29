@@ -1,5 +1,3 @@
-// 對應 Folo modules/settings/modal/layout.tsx：內部 sidebar 導航的設定彈窗
-// （預設尺寸 950×800、左側 bg-sidebar 導航欄、右側內容區）
 import { useState } from 'react'
 import clsx from 'clsx'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
@@ -43,7 +41,6 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           )}
         >
           <DialogPrimitive.Title className="sr-only">{t('lite.title')}</DialogPrimitive.Title>
-          {/* 左側導航欄（layout.tsx 的 sidebar） */}
           <div className="flex min-h-0 min-w-44 max-w-[20ch] flex-col rounded-l-xl border-r border-r-border bg-sidebar px-2 py-6">
             <div className="mb-4 flex h-8 items-center gap-2 px-2 font-bold">
               <Logo className="mr-1 size-5" />
@@ -69,7 +66,6 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             </nav>
           </div>
 
-          {/* 右側內容區 */}
           <div className="relative flex h-full min-w-0 flex-1 flex-col bg-background pt-1">
             <DialogPrimitive.Close className="absolute right-4 top-4 z-10 flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover">
               <CloseIcon className="size-4" />
@@ -94,8 +90,7 @@ function TabContent({ tab }: { tab: Exclude<TabKey, 'feeds'> }) {
   return tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'translation' ? <TranslationTab /> : <DataTab />
 }
 
-/* 手機版設定（對應 Folo App 的 SettingsList）：從側欄底部的設定鈕進來，
- * 分類清單點進去推入該分類頁。
+/* 手機版設定：分類清單點進去推入該分類頁。
  * 目前在哪一頁由網址決定（MobileLayout 的 ?settings=<tab>），這裡只負責畫面 */
 export function MobileSettingsPage({ tab, onOpenTab, onBack }: {
   /** 目前的分類頁；null 或不認得的值就是第一層 */

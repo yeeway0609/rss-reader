@@ -1,5 +1,4 @@
-// 訂閱管理：移動資料夾（改名改成 sidebar 就地編輯；新增跟隨改走 modules/discover/FeedForm 的 FeedFormModal）
-// 表單走 react-hook-form（只用來追 isDirty；欄位都是自由字串，不需要 schema 驗證）
+// 表單走 react-hook-form 只用來追 isDirty；欄位都是自由字串，不需要 schema 驗證
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -12,7 +11,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { updateFeeds } from '@/lib/feed-mutations'
 
-/* 移動到資料夾的小輸入 modal（可輸入新資料夾名稱） */
 export function MoveFeedModal({ feed, feeds, onClose }: {
   feed: Feed
   feeds: Feed[]

@@ -22,7 +22,6 @@ function lazyComponent<P extends object>(load: () => Promise<ComponentType<P>>, 
   return Wrapped
 }
 
-/** 首屏畫完後趁空檔把上面這些 chunk 都抓下來 */
 export function preloadLazyComponents() {
   const run = () => loaders.forEach((load) => void load().catch(() => { /* 真的用到時會再試 */ }))
   if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 5000 })

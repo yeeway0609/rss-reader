@@ -1,4 +1,3 @@
-// 對應 Folo modules/entry-content：header（3.25rem 動作列）+ EntryTitle + 內文 + Readability
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -92,14 +91,13 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   }, [translateOn, translationQuery.error, onTranslateError])
 
   const [isAtTop, setIsAtTop] = useState(true)
-  /* 手機版：往下捲時把 header 收起來、往上捲再叫回來（對應 Folo App EntryNavigationHeader） */
+  /* 手機版：往下捲時把 header 收起來、往上捲再叫回來 */
   const [chromeHidden, setChromeHidden] = useState(false)
   const lastScrollTopRef = useRef(0)
   useEffect(() => { setChromeHidden(false) }, [entryId])
 
   const [imageZoom, setImageZoom] = useState<string | null>(null)
 
-  /* ↑↓ 捲動內文用 */
   useEffect(() => {
     nav.readerEl = scrollElRef.current
     return () => { nav.readerEl = null }
@@ -111,12 +109,11 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     setTranslationOnly(defaultTranslationOnly)
   })
   useEffect(() => { resetReader() }, [entryId, resetReader])
-  // 對應 Folo modules/entry-content/EntryContent.tsx:117-129：切文章時閱讀區捲回頂端
   useEffect(() => {
     const el = scrollElRef.current
     if (el) el.scrollTop = 0
   }, [entryId])
-  // 對應 Folo 的 ReadabilityAutoToggleEffect：來源沒給全文、或 feed 設定了自動抓取時，自動開全文模式
+  // 來源沒給全文、或 feed 設定了自動抓取時，自動開全文模式
   useEffect(() => {
     const e = entryQuery.data
     if (e && (!e.content || (e.feedAutoReadability && e.url))) setReadabilityOn(true)
@@ -167,7 +164,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     guessLanguage: settings.guessCodeLanguage,
   })
 
-  /* header 需要的狀態與操作（桌面 EntryHeader／手機 MobileEntryHeader 共用） */
   const controls: ReaderControls = {
     entry,
     onClose,
@@ -204,7 +200,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
       >
         <div
           onClick={(e) => {
-            // 內文圖片點擊放大（對應 Folo 的 image zoom）
             const target = e.target as HTMLElement
             const contentEl = contentElRef.current
             const img = target.closest('img')
@@ -235,13 +230,11 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
         {entry && (
           <motion.div
             key={entryId}
-            // 對應 Folo EntryContent 的進場動畫：y 30→0、Spring.presets.smooth
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={Spring.presets.smooth}
             // 內文寬度跟著 panel 走，上限 70ch（中文約 35 字／行）維持寬螢幕的可讀性
             className="relative mx-auto mt-1 w-full max-w-[70ch] px-4 max-md:pt-[calc(3.25rem+var(--mobile-top-inset))]">
-            {/* EntryTitle */}
             <div className="group relative mt-10 block min-w-0">
               <div className="flex flex-col gap-3">
                 <a
@@ -284,7 +277,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                         <span className="text-xs tabular-nums"><RelativeTime date={entry.publishedAt} /></span>
                       </div>
                     )}
-                    {/* 預估閱讀時間（對應 Folo EntryTitle 的 estimated reading time） */}
                     {readingMinutes > 0 && (
                       <div className="flex items-center gap-1.5">
                         <span className="icon-[mingcute--time-line] size-4" />
@@ -295,7 +287,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 </div>
               </div>
             </div>
-            {/* 內文（字級/行高來自設定；字體固定跟介面一樣用 SN Pro） */}
             <div
               className="mb-32 mt-6 max-w-full cursor-auto select-text max-md:mb-10"
               style={{
@@ -303,7 +294,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 lineHeight: settings.contentLineHeight,
               }}
             >
-              {/* Readability 三態（對應 Folo components/entry-content/ReadabilityNotice.tsx） */}
               {readabilityOn && readabilityQuery.isLoading ? (
                 <div className="center mt-24 flex flex-col gap-3">
                   <LoadingCircle size="large" className="text-text-tertiary" />
@@ -361,8 +351,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 </p>
               )}
             </div>
-            {/* TOC + 閱讀進度（Folo ContainerToc）：內文右側放得下才顯示，貼在內文右外側。
-                手機不顯示目錄（Folo App 也沒有） */}
+            {/* 內文右側放得下才顯示，貼在內文右外側；手機不顯示目錄 */}
             {!isMobile && <ContainerToc contentEl={contentEl} scrollEl={scrollEl} layout={tocLayout} />}
           </motion.div>
         )}
@@ -394,7 +383,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   )
 }
 
-/* 對應 Folo 的 EntryContentPlaceholder（AI 面板換成快捷鍵提示） */
 export function EntryContentPlaceholder() {
   const { t } = useTranslation()
   return (
@@ -412,7 +400,6 @@ export function EntryContentPlaceholder() {
   )
 }
 
-/* 寬模式（SocialMedia / Pictures）用的覆蓋層閱讀器（Radix Dialog） */
 export function EntryModal({ entryId, onClose }: { entryId: number; onClose: () => void }) {
   return (
     <DialogShell

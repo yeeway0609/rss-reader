@@ -1,9 +1,5 @@
-// 照抄 Folo components/ui/media/SwipeMedia.tsx：
-// embla-carousel（loop）+ WheelGesturesPlugin 滾輪左右切換
-// 差異：不走 Folo 的圖片 proxy、新增 onMediaLoad 回報首圖比例（供瀑布牆排版）、
-// 移除 hover 左右箭頭（觸控板滾輪手勢已能切換，箭頭只是遮住圖）、
-// 只掛載目前與左右相鄰的 slide（見下方 SLIDE_WINDOW）、不限 5 張（Folo 只放前 5 張，
-// 但計數顯示的是總張數，第 6 張以後滑不到）、skipSnaps 讓用力甩可以一次跳多張
+// embla-carousel（loop）+ WheelGesturesPlugin 滾輪左右切換。
+// 不放 hover 左右箭頭（觸控板滾輪手勢已能切換，箭頭只是遮住圖）；skipSnaps 讓用力甩可以一次跳多張
 import { memo, startTransition, useEffect, useState } from 'react'
 import useEmblaCarousel from 'embla-carousel-react'
 import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
@@ -12,8 +8,7 @@ import { cn } from '@/lib/cn'
 import { Media } from './Media'
 import { clampToOneStep } from './swipe-step'
 
-/* 目前 slide 前後各掛載幾張。Folo 全部 5 張一起掛，但它走 proxy 取 600px 縮圖；
- * 這裡的圖大得多，全開會把解碼後的點陣圖乘上卡片數量吃掉記憶體（捲久了新圖就解不出來），
+/* 目前 slide 前後各掛載幾張。圖很大，全部一起掛會把解碼後的點陣圖乘上卡片數量吃掉記憶體（捲久了新圖就解不出來），
  * 所以平常只掛視窗內的。
  * 手勢一開始就先放寬到 ±2，換張那一刻才不會有新圖在動畫中途掛上、解碼 */
 const SLIDE_WINDOW = 1

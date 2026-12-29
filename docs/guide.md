@@ -180,64 +180,10 @@ docker compose up -d web
 > 確認沒有其他 process 持有檔案後再用 `sqlite3`。一次性的維護指令可以用
 > `docker compose run --rm web node ...`，它只會有單一 writer。
 
-## 前端結構（對照 Folo `apps/desktop/layer/renderer/src`）
+## 搜尋
 
-```
-web/src/
-  atoms/settings.tsx        # 設定（Folo: atoms/settings/*；此處為 context + server 持久化）
-  components/
-    icons.tsx               # MingCute 圖示（Folo 用 tailwind icon class）
-    ui/                     # 每元件一資料夾，同 Folo ui/*
-      button/ context-menu/ datetime/ media/ modal/
-      scroll-area/ select/ switch/ tooltip/
-  constants/views.tsx       # 視圖定義（Folo: packages/internal/constants/tabs.tsx）
-  hooks/biz/useRouteParams.ts  # 路由解析（同名對應）
-  lib/{cn.ts, nav.ts}       # cn 工具、鍵盤導航註冊表
-  modules/
-    app-layout/             # 三欄佈局（Folo: MainDestopLayout + AIEnhancedTimelineLayout）
-    command/                # entry-actions.tsx 文章操作註冊表、SearchCmdK.tsx 搜尋面板
-                            # （Folo: modules/command + modules/panel/cmdk.tsx）
-    discover/               # 發現頁
-    entry-column/           # 時間軸（items/、templates/、PictureMasonry）
-    entry-content/          # 閱讀面板
-    feed/feed-icon.tsx      # 同名對應
-    settings/               # 設定彈窗 + control.tsx（同名對應）
-    shortcuts/              # 快捷鍵總覽
-    subscription-column/    # 側欄
-  locales/ + i18n.ts        # Folo 的 zh-TW/en locale 檔
-```
-
-主要偏離：ContextMenu 與 DropdownMenu 合併在 `ui/context-menu`（Folo 分兩包）、
-無 `pages/`（單一 App 承接兩條路由）、無 `store/`（狀態靠 TanStack Query + URL）。
-
-## 功能
-
-介面照 Folo desktop renderer 的 source code 還原（`apps/desktop/layer/renderer/src/modules/*`）：
-
-- **視圖系統**：sidebar 頂部的視圖切換器（文章/社群媒體/圖片），
-  各視圖有自己的啟用色與渲染模式，對應 Folo 的 `tabs.tsx` 與 `getItemComponentByView`
-- **Articles**（長文）：`ListItem` 模板——feed icon、來源＋相對時間、標題 1 行、
-  摘要 2 行、右側 80px 縮圖、未讀橘點，列表置中限寬 `clamp(45ch,60vw,65ch)`
-- **SocialMedia**（短文）：32px 頭像、作者名＋時間、全文渲染、超過 300px 摺疊
-  （底部漸淡＋顯示更多）、圖片網格（2/3/4 張 2 欄、5 張以上 3 欄、3 張時第三張跨兩列）
-- **Pictures**（瀑布牆）：最短欄優先的 masonry，欄數斷點 512/768/1024/1280/1536px
-  對應 3/4/5/6/7 欄、gutter 24px、高度由圖片實際比例決定，footer 60px（未讀點＋標題＋來源＋時間）
-- **閱讀面板**：3.25rem 動作列（星標/標未讀/瀏覽器開啟）、1.7rem 標題、
-  來源/作者/時間 meta 列、內文 0.94rem；寬模式視圖（社群/圖片/影片）改用覆蓋層開啟
-- 列表用 `@tanstack/react-virtual` 虛擬化（Folo 同款），無限捲動
-- Design tokens 照 Folo 的 colors.css / tailwind.css（accent `#FF5C00`、深色 `#121212`、
-  sidebar/border HSL 值），字體同款 SN Pro，深色模式跟隨系統
-- **搜尋**（⌘K／Ctrl+K）：搬 Folo 的 `modules/panel/cmdk.tsx`，同時搜文章與訂閱源，
-  結果可直接跳到該篇（跨視圖也能跳）。差別是 Folo 用 Fuse.js 查瀏覽器端的本地 DB，
-  這裡打後端 `GET /api/search`，以 SQL `LIKE` 比對標題／摘要／作者／網址。
-  貼整條網址時改用 path 比對，所以 x.com 的連結也找得到存成 twitter.com 的那則；
-  不用 FTS5 是因為其 unicode61 分詞器會把整串中文當成單一 token，
-  「供應鏈」會查不到「npm 供應鏈攻擊」
-- 未讀計數（tab/資料夾/訂閱源三層）、未讀篩選、整批標已讀、星標
-- 每 30 分鐘自動抓取；抓取失敗的訂閱源顯示警告（hover 看原因）
-
-圖示部分：Folo 的 `icons/mgc`（MingCute Pro）有不可散布的著作權例外條款，
-因此改用 MingCute 開源版（Apache 2.0）裡語意相同的圖示。
+⌘K／Ctrl+K 打後端 `GET /api/search`，以 SQL `LIKE` 比對標題／摘要／作者／網址。
+貼整條網址時改用 path 比對，所以 x.com 的連結也找得到存成 twitter.com 的那則。
 
 ## 稍後閱讀
 

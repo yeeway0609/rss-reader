@@ -1,5 +1,3 @@
-// 照 Folo packages/internal/components/src/ui/button/action-button.tsx 精簡版
-// 差異：無 hotkey 註冊 / Focusable scope / highlightMotion；tooltip 用 lite 既有 Tooltip 包裝
 import * as React from 'react'
 import { cn } from '@/lib/cn'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -11,9 +9,7 @@ export interface ActionButtonProps {
   /** 支援 async：執行中自動顯示 loading spinner */
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void | Promise<void>
   tooltip?: string
-  /** tooltip 內用 Kbd 顯示的快捷鍵 */
   shortcut?: string
-  /** 常駐 active 底色（對應 Folo 的 active bg） */
   active?: boolean
   disabled?: boolean
   size?: 'sm' | 'base'
@@ -60,8 +56,7 @@ export function ActionButton({
   )
 
   if (!tooltip) return trigger
-  // lite Tooltip 的 label 型別是 string，但實際直接渲染 {label}，可吃 ReactNode；
-  // 照 Folo 在 tooltip 內以 Kbd 顯示快捷鍵，故經 cast 傳入
+  // Tooltip 的 label 型別是 string，但實際直接渲染，可吃 ReactNode，故經 cast 傳入
   const label = shortcut
     ? (
         <span className="flex items-center gap-1">

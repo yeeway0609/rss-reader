@@ -1,4 +1,3 @@
-// 對應 Folo ui/button：variants + isLoading + motion tap 縮放
 import { motion } from 'motion/react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
@@ -18,13 +17,11 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
 export function Button({ variant = 'primary', isLoading, disabled, className, children, type, ...rest }: Props) {
   return (
     <motion.button
-      // 照 Folo motionBaseMap.pc：hover 抬升、focus 微放大、tap 縮小
       whileHover={{ translateY: -1 }}
       whileFocus={{ scale: 1.02 }}
       whileTap={{ scale: 0.97 }}
       type={type ?? 'button'}
       disabled={disabled || isLoading}
-      // 其餘原生屬性（form、aria-*、autoFocus、onMouseDown…）全數透傳
       {...(rest as object)}
       className={cn(
         'inline-flex select-none items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-semibold',

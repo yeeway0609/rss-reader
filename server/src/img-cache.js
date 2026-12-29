@@ -53,7 +53,6 @@ export async function fetchAndCacheImage(url) {
   return { status: 200, buf, type: res.headers.get('content-type') ?? sniffType(buf) }
 }
 
-/* ---- 預抓 ---- */
 const queue = []
 const queued = new Set()
 let active = 0

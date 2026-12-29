@@ -1,4 +1,3 @@
-// 照抄 Folo ui/kbd/Kbd.tsx（移除 react-hotkeys-hook 按壓狀態、icon 換開源 MingCute）
 import { cn } from '@/lib/cn'
 import { getOS, type OS } from '@/lib/utils'
 import type { FC } from "react"
@@ -53,7 +52,6 @@ const keysByOS: Record<OS, Record<string, string>> = {
   "": {},
 }
 
-// Key: `[` `1` `Meta+B`
 function simulateKeyPress(key: string) {
   const keyCodes = {
     "0": 48,
@@ -122,7 +120,6 @@ function simulateKeyPress(key: string) {
     arrowdown: 40,
   }
 
-  // Handle combination keys like "Meta+B"
   if (key.includes("+")) {
     const keys = key.split("+")
     const modifiers = {
@@ -134,7 +131,6 @@ function simulateKeyPress(key: string) {
 
     let mainKey = ""
 
-    // Process each part of the combination
     keys.forEach((k) => {
       const lowerK = k.toLowerCase().trim()
       switch (lowerK) {
@@ -189,7 +185,6 @@ function simulateKeyPress(key: string) {
     return
   }
 
-  // Handle single keys
   const lowerKey = key.toLowerCase().trim()
   const code = keyCodes[lowerKey as keyof typeof keyCodes] || key.codePointAt(0)
 
@@ -197,7 +192,6 @@ function simulateKeyPress(key: string) {
   let keyName = key
   let codeStr = `Key${key.toUpperCase()}`
 
-  // Special handling for non-letter keys
   if (key.length === 1 && !/[a-z]/i.test(key)) {
     codeStr = key
     switch (key) {

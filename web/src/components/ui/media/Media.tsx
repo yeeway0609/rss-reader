@@ -1,6 +1,3 @@
-// 照抄 Folo components/ui/media/Media.tsx，去除單機版用不到的部分：
-// Folo 的圖片 proxy、blurhash（feed 資料沒有 hash，占位改 bg-border）、
-// popper 預覽（由外層 lightbox 處理）、IndexedDB 尺寸快取（改由 onLoad 回報）
 // 有 width/height 時用 AspectRatio 佔位防版面跳動
 import { memo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -116,7 +113,6 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
     >
       {numWidth > 0 && numHeight > 0 ? (
         <AspectRatio width={numWidth} height={numHeight} fitContent={fitContent} fitContainer={fitContainer}>
-          {/* 佔位底（Folo 用 blurhash；lite 的 feed 沒有 hash，改純色 bg-border，載入後淡出） */}
           <span
             className={cn(
               'pointer-events-none absolute inset-0 overflow-hidden rounded bg-border transition-opacity duration-200',
@@ -136,7 +132,6 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
 
 export const Media: FC<MediaProps> = memo((props) => <MediaImpl {...props} key={props.src} />)
 
-/* 對應 Folo 的 FallbackMedia */
 const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...props }) => {
   const { t } = useTranslation('common')
   return (
@@ -151,7 +146,6 @@ const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...
     >
       <span className="icon-[mingcute--close-line] text-xl text-red-500" />
       <p className="text-xs text-text-secondary">{t('lite.ui.media_load_failed')}</p>
-      {/* 對應 Folo FallbackMedia 的 original media url 連結 */}
       {props.src && (
         <a
           href={props.src}
@@ -169,10 +163,8 @@ const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...
   )
 }
 
-/* 對應 Folo Media.tsx:453-498 的 AspectRatio：以 scaleFactor 邏輯決定內容寬度。
- * 差異：Folo 用 JS 量測 containerWidth 算 scaleFactor，lite 改用等價的 CSS——
- * fitContent＝可放大到容器寬（scaleFactor = containerWidth / width）；
- * 預設＝只縮不放（scaleFactor = min(1, containerWidth / width)，即 width 上限 + max-w-full）；
+/* fitContent＝可放大到容器寬；
+ * 預設＝只縮不放（width 上限 + max-w-full）；
  * fitContainer＝直接撐滿容器。高度以 CSS aspect-ratio 隨寬度推算，載入前就佔好版面 */
 const AspectRatio: FC<{
   width: number
@@ -196,16 +188,14 @@ const AspectRatio: FC<{
   </span>
 )
 
-/* 對應 Folo 的 VideoPreview：hover 進入才初始化播放器並自動播放，離開暫停 */
 const VideoPreview: FC<{
   src: string
   previewImageUrl?: string
   thumbnail?: boolean
   videoClassName?: string
 }> = ({ src, previewImageUrl, thumbnail = false, videoClassName }) => {
-  // <video> 只在 hover 期間存在（進入掛載、離開卸載）。
-  // 不能像舊版「沒 poster 就一掛載建立、hover 過就永久保留」：Chrome 全頁約 75 個
-  // 媒體元素/解碼器上限，圖片牆的影片卡會把解碼器與 GPU 記憶體吃光（整頁黑屏）
+  // <video> 只在 hover 期間存在（進入掛載、離開卸載）：Chrome 全頁約 75 個
+  // 媒體元素/解碼器上限，圖片牆的影片卡常駐的話會把解碼器與 GPU 記憶體吃光（整頁黑屏）
   const [isInitVideoPlayer, setIsInitVideoPlayer] = useState(false)
   const [videoRef, setVideoRef] = useState<VideoPlayerRef | null>(null)
   const [, forceUpdate] = useState(0)

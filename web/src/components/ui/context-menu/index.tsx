@@ -1,4 +1,3 @@
-// 對應 Folo ui/context-menu + ui/dropdown-menu（此處合併共用 MenuItem 與樣式）
 import { useRef, useState, type ReactNode } from 'react'
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
@@ -12,14 +11,12 @@ export type MenuItem =
   | {
       type?: 'item'
       label: string
-      /** 左側 icon：iconify class 字串或自訂節點（Folo dropdown item 樣式） */
+      /** iconify class 字串或自訂節點 */
       icon?: string | ReactNode
-      /** 右側快捷鍵標示（如 "S"、"⇧⌘V"） */
+      /** 例如 "S"、"⇧⌘V" */
       shortcut?: string
-      /** 左側打勾（Folo 分類/列表子選單的選中狀態；對應 Folo context-menu.tsx CheckboxItem） */
       checked?: boolean
       danger?: boolean
-      /** 停用（data-[disabled] 樣式：opacity-30 cursor-not-allowed） */
       disabled?: boolean
       onClick: () => void
     }
@@ -27,13 +24,9 @@ export type MenuItem =
       type?: 'sub'
       label: string
       icon?: string | ReactNode
-      /** 子選單項目 */
       children: MenuItem[]
     }
 
-/* 照抄 Folo ui/context-menu 的樣式：
- * content 漸層底 + accent 陰影 + 內光暈；item h-[28px]，highlighted 文字轉 accent、
- * 背景混 10% accent（bg-mix-background-accent-9-1 的對應物） */
 const menuContentStyle = cn(
   'menu-content menu-surface relative z-[60] min-w-32 overflow-hidden rounded-[6px] p-1 text-[13px] text-text',
   'backdrop-blur-2xl',
@@ -44,7 +37,6 @@ const menuItemStyle = (danger?: boolean, checkable?: boolean) => cn(
   'h-[28px]',
   'data-[highlighted]:text-accent data-[highlighted]:bg-[color-mix(in_srgb,var(--c-background)_90%,var(--accent,#ff5c00))]',
   'data-[disabled]:opacity-30 data-[disabled]:cursor-not-allowed',
-  // 可勾選項目左側留出打勾位（對應 Folo context-menu.tsx:156 的 px-8）
   checkable && 'pl-8',
   danger && 'text-red-500 data-[highlighted]:text-red-500',
 )
@@ -59,7 +51,6 @@ const MenuInnerGlow = () => (
 function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => void }> }) {
   return (
     <>
-      {/* 打勾在左側絕對定位（對應 Folo context-menu.tsx:164-168 的 ItemIndicator left-2） */}
       {item.checked && (
         <span className="absolute left-2 flex items-center justify-center">
           <span className="icon-[mingcute--check-line] size-3.5" />
@@ -67,7 +58,7 @@ function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => vo
       )}
       <MenuIcon icon={item.icon} />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {/* 有 icon 時右側補等寬佔位讓文字置中對齊（對應 Folo dropdown-menu.tsx:189 的 Justify Fill） */}
+      {/* 有 icon 時右側補等寬佔位讓文字置中對齊 */}
       {item.icon && <span className="size-4 shrink-0" />}
       {item.shortcut && <Kbd wrapButton={false} className="shrink-0">{item.shortcut}</Kbd>}
     </>
@@ -187,7 +178,6 @@ function renderDropdownItems(items: MenuItem[]) {
   })
 }
 
-/* 「⋯」下拉選單（Radix DropdownMenu，項目樣式同右鍵選單） */
 export function DropdownMenu({ items, children, onOpenChange }: {
   items: MenuItem[]
   children: ReactNode

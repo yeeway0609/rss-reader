@@ -12,7 +12,6 @@ import { itemStyle } from './styles'
 import { InlineRenameForm } from './InlineRenameForm'
 import { UnreadNumber } from './sidebar-items'
 
-/* 對應 FeedItem.tsx（右鍵選單走 Radix ContextMenu；可拖曳、可被 Selecto 框選） */
 export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
   feed: Feed
   selection: Selection
@@ -37,7 +36,6 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
       <div
         ref={rowRef}
         data-feed-id={feed.id}
-        /* 右鍵選單開啟時保持高亮（照 Folo FeedItem.tsx:229-233 isActive || isContextMenuOpen） */
         data-active={selection.feedId === feed.id || dnd.ctxMenuKey === `feed-${feed.id}`}
         // 改名中關掉拖曳，否則在輸入框內拖選文字會變成拖動整列
         draggable={!isRenaming}
@@ -49,7 +47,6 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
           itemStyle,
           'justify-between py-0.5',
           indentClass,
-          // 多選高亮（對應 Folo DraggableItemWrapper 的 isInMultipleSelection）
           isSelected && 'bg-accent/10',
         )}
         onClick={(e) => {
@@ -62,7 +59,6 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
       >
         {isRenaming ? (
           <div className="flex w-full min-w-0 items-center">
-            {/* 改名中：icon 位置換成紅色取消鈕（同資料夾改名） */}
             <button
               type="button"
               tabIndex={-1}
