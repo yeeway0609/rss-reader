@@ -59,14 +59,14 @@ function writeAtomic(dir, name, write) {
 }
 
 /** 執行一次備份，回傳 {file, bytes, opml, target}；來源損毀則丟出例外 */
-export async function runBackup() {
+export async function runBackup(now = new Date()) {
   mkdirSync(BACKUP_DIR, { recursive: true })
 
   // 先驗傷：來源已損毀就中止，免得壞檔把輪替視窗內的好備份擠掉
   const verdict = Object.values(db.prepare('PRAGMA integrity_check').get())[0]
   if (verdict !== 'ok') throw new Error(`來源資料庫已損毀：${verdict}`)
 
-  const stamp = stampOf(new Date())
+  const stamp = stampOf(now)
   const file = `folo-${stamp}.db`
   const opml = `folo-${stamp}.opml`
 
@@ -95,16 +95,18 @@ export async function runBackup() {
         name.endsWith('.opml') ? 'text/x-opml' : 'application/x-sqlite3')
     }
   } catch (err) {
-    // 上傳失敗就把檔案留在 BACKUP_DIR，不要讓物件儲存出問題的那天
-    // 變成完全沒有備份。下次排程會重做一份新的。
+    // 上傳失敗就把檔案留在 BACKUP_DIR，不要讓物件儲存出問題的那天變成完全沒有備份
     // 用複製而非 rename：暫存區在容器的 overlay fs、BACKUP_DIR 是 bind mount，
     // 跨檔案系統的 rename 會丟 EXDEV
-    for (const name of [file, opml]) {
-      try {
-        copyFileSync(join(dir, name), join(BACKUP_DIR, name))
-        unlinkSync(join(dir, name))
-      } catch { /* 留在暫存區也好過刪掉 */ }
+    try {
+      for (const name of [file, opml]) copyFileSync(join(dir, name), join(BACKUP_DIR, name))
+    } catch (copyErr) {
+      throw new Error(`${err.message}（本機也沒有留成：${copyErr.message}）`, { cause: err })
     }
+    for (const name of [file, opml]) unlinkSync(join(dir, name))
+    // 每小時都會重試上傳：當天先前留下的由這份取代，才不會把前幾天的備份擠出保留份數
+    localBackups().filter((name) => name.startsWith(dayPrefix(now)) && name < file).forEach(removeLocal)
+    rotateLocal()
     throw new Error(`${err.message}（已將本次備份留在 ${BACKUP_DIR}）`, { cause: err })
   }
 
@@ -113,14 +115,18 @@ export async function runBackup() {
   return { file, bytes, opml, target: cfg.bucket }
 }
 
-/** 本機輪替，.db 與同時戳的 .opml 成對淘汰 */
-function rotateLocal() {
-  for (const old of readdirSync(BACKUP_DIR).filter(isBackup).sort().slice(0, -KEEP)) {
-    unlinkSync(join(BACKUP_DIR, old))
-    const pair = join(BACKUP_DIR, old.replace(/\.db$/, '.opml'))
-    if (existsSync(pair)) unlinkSync(pair)
-  }
+const dayPrefix = (d) => `folo-${stampOf(d).slice(0, 10)}`
+
+const localBackups = () => (existsSync(BACKUP_DIR) ? readdirSync(BACKUP_DIR).filter(isBackup).sort() : [])
+
+/** 刪一份本機備份，.db 與同時戳的 .opml 成對刪 */
+function removeLocal(name) {
+  unlinkSync(join(BACKUP_DIR, name))
+  const pair = join(BACKUP_DIR, name.replace(/\.db$/, '.opml'))
+  if (existsSync(pair)) unlinkSync(pair)
 }
+
+const rotateLocal = () => localBackups().slice(0, -KEEP).forEach(removeLocal)
 
 /** 物件儲存輪替，同樣以 .db 為準成對淘汰 */
 async function rotateRemote(cfg) {
@@ -134,37 +140,36 @@ async function rotateRemote(cfg) {
   }
 }
 
+/** 「今天備份過沒」要問備份實際存放的地方：上傳後本機不留檔，只看本機的話每小時都會重複備份 */
+async function backedUpToday(cfg, now) {
+  const local = localBackups().some((name) => name.startsWith(dayPrefix(now)))
+  if (!cfg) return local
+  try {
+    return (await listObjects(cfg, dayPrefix(now))).length > 0
+  } catch (err) {
+    // 連不上物件儲存時不能就此放棄，否則金鑰失效期間完全沒有備份；改看本機留過沒
+    console.error(`無法確認物件儲存上的備份：${err.message}`)
+    return local
+  }
+}
+
+export async function backupIfDue(now = new Date()) {
+  const cfg = s3Config()
+  // 沒設物件儲存又沒 mount 本機目錄（例如本機 pnpm dev）就不備份
+  if (!cfg && !existsSync(BACKUP_DIR)) return
+  if (now.getHours() < Number(process.env.BACKUP_HOUR ?? 0)) return
+  if (await backedUpToday(cfg, now)) return
+  const { file, bytes, opml, target } = await runBackup(now)
+  console.log(`備份完成 → ${target} ${file} (${(bytes / 1048576).toFixed(1)} MB) + ${opml}`)
+}
+
 /**
  * 每日 BACKUP_HOUR 點（容器 TZ）備份一次。
  * 每小時醒來檢查「今天是否已備份」而非固定 24h 計時：機器睡過頭或容器重啟
  * 都能在下次醒來時補上，不會整天空窗。
  */
 export function startBackupSchedule() {
-  const hour = Number(process.env.BACKUP_HOUR ?? 0)
-
-  const tick = async () => {
-    try {
-      const cfg = s3Config()
-      // 沒設物件儲存又沒 mount 本機目錄（例如本機 pnpm dev）就不備份
-      if (!cfg && !existsSync(BACKUP_DIR)) return
-      const now = new Date()
-      if (now.getHours() < hour) return
-      const today = `folo-${stampOf(now).slice(0, 10)}`
-
-      // 「今天備份過沒」要問備份實際存放的地方。上傳遠端後本地不留檔，
-      // 只看本地目錄的話容器一重啟就會重複備份。
-      const done = cfg
-        ? (await listObjects(cfg, today)).length > 0
-        : readdirSync(BACKUP_DIR).some((f) => f.startsWith(today))
-      if (done) return
-
-      const { file, bytes, opml, target } = await runBackup()
-      console.log(`備份完成 → ${target} ${file} (${(bytes / 1048576).toFixed(1)} MB) + ${opml}`)
-    } catch (err) {
-      console.error(`備份失敗：${err.message}`)
-    }
-  }
-
+  const tick = () => backupIfDue().catch((err) => console.error(`備份失敗：${err.message}`))
   tick()
   setInterval(tick, 60 * 60 * 1000)
 }

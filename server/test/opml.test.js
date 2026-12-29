@@ -34,6 +34,14 @@ describe('importOpml', () => {
     expect(rssFeeds()).toHaveLength(1)
   })
 
+  it('rsshub:// 轉成 https://rsshub.app/ 再存，抓取端才認得', () => {
+    importOpml(opml(`
+      <outline text="A" xmlUrl="rsshub://github/issue/a/b"/>
+      <outline text="A" xmlUrl="https://rsshub.app/github/issue/a/b"/>
+    `))
+    expect(rssFeeds().map((f) => f.url)).toEqual(['https://rsshub.app/github/issue/a/b'])
+  })
+
   it('同一個網址在檔案裡出現兩次只算一次', () => {
     const result = importOpml(opml(`
       <outline text="A" xmlUrl="https://a.example/rss"/>

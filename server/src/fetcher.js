@@ -2,6 +2,7 @@ import Parser from 'rss-parser'
 import sanitizeHtml from 'sanitize-html'
 import { parseHTML } from 'linkedom'
 import { allFeedRows, insertEntry, setFeedFetchResult } from './db.js'
+import { normalizeFeedUrl } from './feed-url.js'
 import { prefetchImages } from './img-cache.js'
 import { fetchText } from './fetch-text.js'
 
@@ -162,7 +163,7 @@ function collectMedia(item, content) {
  * 段距由前端 CSS 控制，約半行；直接放兩個 <br> 會空出整整一行）。
  * 翻譯也靠這些標記保住換行：送翻譯前文字裡的空白會被壓成一格。
  * 只處理 Threads：一般文章 feed 的 \n 多半只是 HTML 原始碼排版，轉了反而亂斷行 */
-const isThreadsFeed = (url) => /(^rsshub:\/\/|rsshub[^/]*\/)threads\//.test(url)
+const isThreadsFeed = (url) => /rsshub[^/]*\/threads\//.test(url)
 
 const SKIP_LINE_BREAK_TAGS = new Set(['PRE', 'CODE', 'SCRIPT', 'STYLE', 'TEXTAREA'])
 
@@ -289,10 +290,7 @@ function previewItems(items) {
 
 /** 訂閱前預覽：解析 feed URL；支援 rsshub:// 協議；若給的是網頁則嘗試從 <link> 探索 feed */
 export async function previewFeed(rawUrl) {
-  // rsshub://twitter/user/x → 正規化為 https://rsshub.app/...（資料庫統一存這個形式，抓取時再轉導）
-  const url = rawUrl.startsWith('rsshub://')
-    ? 'https://rsshub.app/' + rawUrl.slice('rsshub://'.length)
-    : rawUrl
+  const url = normalizeFeedUrl(rawUrl)
   try {
     const parsed = await parseFeedUrl(resolveUrl(url))
     return {

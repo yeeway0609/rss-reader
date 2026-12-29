@@ -14,6 +14,7 @@ import {
   searchEntries, searchFeeds, deleteReadLaterEntry,
 } from './db.js'
 import { refreshFeeds, refreshStatus, fetchFeed, previewFeed, rsshubNamespace } from './fetcher.js'
+import { normalizeFeedUrl } from './feed-url.js'
 import { fetchReadability } from './readability.js'
 import { saveReadLater, ReadLaterError } from './read-later.js'
 import { prefetchTranslations, prepareEntryTranslation, testTranslation, TranslateError } from './translate.js'
@@ -340,8 +341,9 @@ app.post('/api/feeds/preview', async (c) => {
 
 app.post('/api/feeds', async (c) => {
   const body = await jsonBody(c)
-  const { url, title, group, folder } = body
-  if (!url || !title || !group) return c.json({ error: 'url / title / group 必填' }, 400)
+  const { title, group, folder } = body
+  if (!body.url || !title || !group) return c.json({ error: 'url / title / group 必填' }, 400)
+  const url = normalizeFeedUrl(String(body.url))
   upsertFeed({ url, title, htmlUrl: body.htmlUrl, group, folder })
   const feed = getFeedByUrl(url)
   fetchFeed(feed).catch(() => {})

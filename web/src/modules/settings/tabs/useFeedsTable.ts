@@ -9,8 +9,8 @@ export type SortField = 'name' | 'view' | 'unread'
 export type SortDirection = 'asc' | 'desc'
 type FeedFilter = 'all' | 'rsshub' | 'autoReadability' | 'autoTranslate'
 
-/** RSSHub feed 判斷：後端把 rsshub:// 正規化成 https://rsshub.app/...（對應 Folo 的 url.startsWith("rsshub://")） */
-export const isRSSHubFeed = (feed: Feed) => feed.url.startsWith('rsshub://') || feed.url.includes('rsshub.app')
+/** 後端存進資料庫前就把 rsshub:// 轉成 https://rsshub.app/... */
+export const isRSSHubFeed = (feed: Feed) => feed.url.includes('rsshub.app')
 
 /* 訂閱源一覽的資料、篩選、排序與勾選狀態 */
 export function useFeedsTable() {

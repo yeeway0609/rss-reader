@@ -1,6 +1,7 @@
 // OPML 解析與匯入（CLI 與 API 端點共用）
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
 import { upsertFeed, listFeeds } from './db.js'
+import { normalizeFeedUrl } from './feed-url.js'
 
 const asArray = (x) => (x == null ? [] : Array.isArray(x) ? x : [x])
 
@@ -29,11 +30,12 @@ export function importOpml(xml) {
   function walk(outlines, group, folder) {
     for (const o of asArray(outlines)) {
       if (o.xmlUrl) {
+        const url = normalizeFeedUrl(o.xmlUrl)
         // 同一個網址在檔案裡出現多次只算一次，不然會被誤算成「已訂閱」
-        if (!feeds.has(o.xmlUrl)) {
-          feeds.set(o.xmlUrl, {
-            url: o.xmlUrl,
-            title: o.title ?? o.text ?? o.xmlUrl,
+        if (!feeds.has(url)) {
+          feeds.set(url, {
+            url,
+            title: o.title ?? o.text ?? url,
             htmlUrl: o.htmlUrl,
             group: group ?? '未分類',
             folder,

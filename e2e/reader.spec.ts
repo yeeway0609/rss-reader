@@ -140,6 +140,19 @@ test('按需載入的頁面：設定、發現都打得開', async ({ page }) => 
   await expect(page.getByRole('heading', { name: '發現' })).toBeVisible()
 })
 
+test('按需載入的元件預載失敗，恢復連線後仍打得開', async ({ page }) => {
+  const chunk = '**/assets/SettingsModal-*.js'
+  await page.route(chunk, (route) => route.abort())
+  const failed = page.waitForEvent('requestfailed', (r) => r.url().includes('SettingsModal-'))
+  await page.reload()
+  await failed
+  // modulepreload 先失敗、接著 import() 才失敗：等請求都結束再放行，兩者才都算試過
+  await page.waitForLoadState('networkidle')
+  await page.unroute(chunk)
+  await sidebar(page).getByRole('button', { name: '設定', exact: true }).click()
+  await expect(page.getByText('介面語言')).toBeVisible()
+})
+
 test('列表：滑過才出現工具列，右鍵選單打開時才建', async ({ page }) => {
   const row = page.locator('[data-entry-id]', { hasText: 'CSS anchor positioning' })
   const other = page.locator('[data-entry-id]', { hasText: 'Understanding SQLite WAL' })

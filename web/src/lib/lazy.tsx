@@ -7,7 +7,11 @@ const loaders: (() => Promise<unknown>)[] = []
 
 function lazyComponent<P extends object>(load: () => Promise<ComponentType<P>>, fallback: (props: P) => ReactNode = () => null) {
   let promise: Promise<ComponentType<P>> | null = null
-  const loadOnce = () => (promise ??= load())
+  // 失敗不留著，下次重新載入：預載時剛好斷網，恢復後還是要打得開
+  const loadOnce = () => (promise ??= load().catch((err: unknown) => {
+    promise = null
+    throw err
+  }))
   loaders.push(loadOnce)
   const Lazy = lazy(() => loadOnce().then((Component) => ({ default: Component })))
   const Wrapped = (props: P) => (
@@ -20,7 +24,7 @@ function lazyComponent<P extends object>(load: () => Promise<ComponentType<P>>, 
 
 /** 首屏畫完後趁空檔把上面這些 chunk 都抓下來 */
 export function preloadLazyComponents() {
-  const run = () => loaders.forEach((load) => void load().catch(() => { /* 離線之類的，真的用到時會再試 */ }))
+  const run = () => loaders.forEach((load) => void load().catch(() => { /* 真的用到時會再試 */ }))
   if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 5000 })
   else setTimeout(run, 2000)
 }

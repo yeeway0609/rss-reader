@@ -1,7 +1,7 @@
 // HTTP 層：路由、參數轉換、狀態碼、敏感資料遮蔽。用 app.request()，不開真的 port
 import { beforeEach, describe, expect, it } from 'vitest'
 import { app } from '../src/app.js'
-import { getEntry, getSettings, listFeeds, readLaterFeedId, saveSettings, setEntryState } from '../src/db.js'
+import { getEntry, getFeed, getSettings, listFeeds, readLaterFeedId, saveSettings, setEntryState } from '../src/db.js'
 import { addEntry, addFeed, resetDb } from './helpers/db.js'
 import { startServer } from './helpers/http.js'
 
@@ -83,6 +83,12 @@ describe('文章', () => {
 })
 
 describe('訂閱源', () => {
+  it('POST /api/feeds 把 rsshub:// 轉成 https://rsshub.app/ 再存', async () => {
+    const res = await send('POST', '/api/feeds', { url: 'rsshub://a/b', title: 'A', group: 'Articles' })
+    expect(res.statusCode).toBe(200)
+    expect(getFeed(res.json().id).url).toBe('https://rsshub.app/a/b')
+  })
+
   it('POST /api/feeds 缺欄位回 400', async () => {
     expect((await send('POST', '/api/feeds', { url: 'https://a.example/rss' })).statusCode).toBe(400)
   })
