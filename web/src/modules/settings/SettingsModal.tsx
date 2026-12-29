@@ -4,7 +4,7 @@ import { useState } from 'react'
 import clsx from 'clsx'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'
-import { CloseIcon, FoloLogo, PaletteIcon, SettingsGearIcon } from '@/components/icons'
+import { CloseIcon, Logo, PaletteIcon, SettingsGearIcon } from '@/components/icons'
 import { useOverlayFlag, useOverlayZIndex } from '@/components/ui/modal'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SettingFeedsTab } from './tabs/feeds'
@@ -46,7 +46,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           {/* 左側導航欄（layout.tsx 的 sidebar） */}
           <div className="flex min-h-0 min-w-44 max-w-[20ch] flex-col rounded-l-xl border-r border-r-border bg-sidebar px-2 py-6">
             <div className="mb-4 flex h-8 items-center gap-2 px-2 font-bold">
-              <FoloLogo className="mr-1 size-5" />
+              <Logo className="mr-1 size-5" />
               <span>{t('lite.title')}</span>
             </div>
             <nav className="flex grow flex-col">

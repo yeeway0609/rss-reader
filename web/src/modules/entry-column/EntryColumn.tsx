@@ -5,7 +5,7 @@ import type { Feed, Selection } from '@/api'
 import { getView } from '@/constants/views'
 import { nav } from '@/lib/nav'
 import { useSettings } from '@/atoms/settings'
-import { FoloLogo } from '@/components/icons'
+import { Logo } from '@/components/icons'
 import { useMobile } from '@/hooks/useMobile'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -255,7 +255,7 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
             </>
           ) : (
             <>
-              <FoloLogo className="size-9" />
+              <Logo className="size-9" />
               <p className="text-sm">{t('lite.entry.empty')}</p>
             </>
           )}

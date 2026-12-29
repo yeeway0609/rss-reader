@@ -79,5 +79,5 @@ export function buildOpml() {
     }
     body += '</outline>'
   }
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><dateCreated>${new Date().toISOString()}</dateCreated><title>Folo Lite</title></head><body>${body}</body></opml>`
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><dateCreated>${new Date().toISOString()}</dateCreated><title>RSS Reader</title></head><body>${body}</body></opml>`
 }

@@ -1,4 +1,4 @@
-// folo-lite 稍後閱讀擴充功能：點工具列按鈕、按快捷鍵或用右鍵選單，把網頁／連結存進稍後閱讀。
+// rss-reader 稍後閱讀擴充功能：點工具列按鈕、按快捷鍵或用右鍵選單，把網頁／連結存進稍後閱讀。
 // 打的是跟 iOS 捷徑同一支 POST /api/service/read-later，用 Cloudflare Access service token 驗證，
 // 不依賴瀏覽器的登入 cookie（Search 這類瀏覽器不會替擴充功能帶 cookie）。
 // 存目前的網頁時會順便帶上網頁原始碼（要登入才看得到的文章，server 自己抓不到）。
@@ -47,7 +47,7 @@ async function captureHtml(tabId) {
 
 async function save(body, tab) {
   if (SERVER.startsWith('__') || CF_ID.startsWith('__') || CF_SECRET.startsWith('__')) {
-    return report(tab, 'error', '沒有設定 folo-lite 的網址或 token：請用 scripts/build-extension.sh 產生的 build/extension')
+    return report(tab, 'error', '沒有設定 rss-reader 的網址或 token：請用 scripts/build-extension.sh 產生的 build/extension')
   }
   const server = SERVER
 
@@ -67,7 +67,7 @@ async function save(body, tab) {
       redirect: 'manual',
     })
   } catch (err) {
-    return report(tab, 'error', `連不上 folo-lite：${err.message}`)
+    return report(tab, 'error', `連不上 rss-reader：${err.message}`)
   }
 
   const isJson = res.headers.get('content-type')?.includes('application/json')
@@ -75,7 +75,7 @@ async function save(body, tab) {
     return report(tab, 'error', 'Cloudflare Access 不收這組 service token：檢查 .env 的 CF_ACCESS_CLIENT_ID／SECRET 與 Access policy，再重新 build')
   }
   const data = isJson ? await res.json().catch(() => null) : null
-  if (!res.ok) return report(tab, 'error', data?.error ?? `folo-lite 回應 ${res.status}`)
+  if (!res.ok) return report(tab, 'error', data?.error ?? `rss-reader 回應 ${res.status}`)
   return report(tab, data.created ? 'saved' : 'again', data.message)
 }
 

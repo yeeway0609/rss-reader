@@ -159,21 +159,21 @@ app.post('/api/data/clear-readability', (c) => c.json({ ok: true, cleared: clear
 app.post('/api/data/clear-translations', (c) => c.json({ ok: true, cleared: clearTranslationCache() }))
 
 app.get('/api/data/backup', (c) => {
-  const dest = join(tmpdir(), `folo-lite-backup-${Date.now()}.db`)
+  const dest = join(tmpdir(), `rss-reader-backup-${Date.now()}.db`)
   backupDatabase(dest)
   // 串流送出、送完（或中斷）就刪掉暫存檔：資料庫可能上百 MB，不整個讀進記憶體
   const file = createReadStream(dest)
   file.on('close', () => unlink(dest, () => {}))
   return c.body(Readable.toWeb(file), 200, {
     'Content-Type': 'application/octet-stream',
-    'Content-Disposition': `attachment; filename="folo-lite-${new Date().toISOString().slice(0, 10)}.db"`,
+    'Content-Disposition': `attachment; filename="rss-reader-${new Date().toISOString().slice(0, 10)}.db"`,
   })
 })
 
 /* ---- OPML 匯出 ---- */
 app.get('/api/export-opml', (c) => c.body(buildOpml(), 200, {
   'Content-Type': 'text/x-opml; charset=utf-8',
-  'Content-Disposition': 'attachment; filename="folo-lite.opml"',
+  'Content-Disposition': 'attachment; filename="rss-reader.opml"',
 }))
 
 app.post('/api/refresh', async (c) => {

@@ -1,4 +1,4 @@
-// e2e 用的 folo-lite：暫存資料目錄 + 本機假的外部服務（RSS、網頁、翻譯 API），灌好資料後啟動。
+// e2e 用的 rss-reader：暫存資料目錄 + 本機假的外部服務（RSS、網頁、翻譯 API），灌好資料後啟動。
 // 由 playwright.config.ts 的 webServer 啟動；不碰 data/folo.db，也不佔用 3456（容器在用）
 import { createServer } from 'node:http'
 import { mkdirSync, rmSync } from 'node:fs'
@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 const APP_PORT = Number(process.env.E2E_PORT) || 4599
 // 固定路徑、啟動時先清空：Playwright 結束時直接砍掉伺服器，來不及自己清
-const dataDir = join(tmpdir(), 'folo-lite-e2e')
+const dataDir = join(tmpdir(), 'rss-reader-e2e')
 rmSync(dataDir, { recursive: true, force: true })
 mkdirSync(dataDir, { recursive: true })
 

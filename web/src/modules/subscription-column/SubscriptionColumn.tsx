@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import Selecto from 'react-selecto'
 import { api, type Feed, type Selection } from '@/api'
 import { views, getView, type ViewName } from '@/constants/views'
-import { AddIcon, FoloLogo, SettingsIcon } from '@/components/icons'
+import { AddIcon, Logo, SettingsIcon } from '@/components/icons'
 import { ContextMenu } from '@/components/ui/context-menu'
 import { useTranslation } from 'react-i18next'
 import { useSettings } from '@/atoms/settings'
@@ -125,7 +125,7 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
       {/* SubscriptionColumnHeader */}
       <div className="ml-4 mr-3 flex items-center justify-between">
         <div className="relative flex items-center">
-          <FoloLogo className="size-5" />
+          <Logo className="size-5" />
         </div>
         <div className="relative flex items-center gap-1">
           <HeaderIconButton title={t('words.discover', { ns: 'common' })} onClick={onOpenDiscover}>

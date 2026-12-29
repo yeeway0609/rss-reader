@@ -1,5 +1,5 @@
 #!/bin/sh
-# 把 .env 的網址與 Cloudflare Access service token 注入 iOS 捷徑，編譯到 build/Folo 稍後閱讀.shortcut。
+# 把 .env 的網址與 Cloudflare Access service token 注入 iOS 捷徑，編譯到 build/稍後閱讀.shortcut。
 # 用法: sh scripts/build-shortcut.sh
 #
 # 注意：編譯出的 .shortcut 內含 service token，不要分享給別人。.gitignore 已排除 build/。
@@ -20,7 +20,7 @@ API_BASE=${API_BASE%/}
 
 if [ -z "$API_BASE" ] || [ -z "$CF_ID" ] || [ -z "$CF_SECRET" ]; then
   echo "⚠️  .env 還沒填好 READ_LATER_API_BASE / CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET。"
-  echo "    會先用佔位字串編譯；填好後再跑一次，捷徑才能真的連到 folo-lite。"
+  echo "    會先用佔位字串編譯；填好後再跑一次，捷徑才能真的連到 rss-reader。"
   : "${API_BASE:=__API_BASE__}" "${CF_ID:=__CF_ACCESS_CLIENT_ID__}" "${CF_SECRET:=__CF_ACCESS_CLIENT_SECRET__}"
 fi
 
@@ -33,8 +33,8 @@ sed -e "s|__API_BASE__|$API_BASE|" \
     -e "s|__CF_ACCESS_CLIENT_ID__|$CF_ID|" \
     -e "s|__CF_ACCESS_CLIENT_SECRET__|$CF_SECRET|" \
     "$SRC" > "$TMP/read-later.cherri"
-cherri "$TMP/read-later.cherri" --share=anyone --no-ansi --output="$PWD/$BUILD/Folo 稍後閱讀.shortcut" \
+cherri "$TMP/read-later.cherri" --share=anyone --no-ansi --output="$PWD/$BUILD/稍後閱讀.shortcut" \
   | grep -v -e 'same as the default' -e '^### ' -e '^$' || true
 
-[ -f "$BUILD/Folo 稍後閱讀.shortcut" ] || { echo "❌ 編譯失敗"; exit 1; }
-echo "✅ 完成：$BUILD/Folo 稍後閱讀.shortcut（用 AirDrop 傳到 iPhone 加入）"
+[ -f "$BUILD/稍後閱讀.shortcut" ] || { echo "❌ 編譯失敗"; exit 1; }
+echo "✅ 完成：$BUILD/稍後閱讀.shortcut（用 AirDrop 傳到 iPhone 加入）"

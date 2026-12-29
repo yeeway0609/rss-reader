@@ -235,7 +235,7 @@ function GroupHeading({ icon, title }: { icon: React.ReactNode; title: string })
 }
 
 /* 照 Folo 的 SearchItem：底色走 ::before 疊層（避免蓋掉 content-visibility 的 intrinsic size），
- * 色票換成 folo-lite 的 item-hover / item-active token */
+ * 色票換成 rss-reader 的 item-hover / item-active token */
 function SearchItem({ value, title, subtitle, iconTitle, siteUrl, image, onSelect }: {
   value: string
   title: string

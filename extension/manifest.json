@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "folo-lite 稍後閱讀",
+  "name": "rss-reader 稍後閱讀",
   "version": "1.0.0",
-  "description": "把目前的網頁或連結存進 folo-lite 的稍後閱讀",
+  "description": "把目前的網頁或連結存進 rss-reader 的稍後閱讀",
   "icons": {
     "16": "icons/16.png",
     "32": "icons/32.png",

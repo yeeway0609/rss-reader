@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll } from 'vitest'
 
-const dir = mkdtempSync(join(tmpdir(), 'folo-lite-test-'))
+const dir = mkdtempSync(join(tmpdir(), 'rss-reader-test-'))
 process.env.DATA_DIR = dir
 process.env.BACKUP_DIR = join(dir, 'backups')
 // 不讓 rsshub.app 網址被改寫到開發機上的 RSSHub

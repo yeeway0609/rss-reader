@@ -9,7 +9,7 @@ import { useSettings } from '@/atoms/settings'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
 import {
-  CalendarIcon, DocumentIcon, FoloLogo, UserIcon,
+  CalendarIcon, DocumentIcon, Logo, UserIcon,
 } from '@/components/icons'
 import { DialogShell } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
@@ -399,7 +399,7 @@ export function EntryContentPlaceholder() {
   return (
     <div className="flex flex-1 select-none items-center justify-center px-8">
       <div className="text-center text-text-tertiary">
-        <FoloLogo className="mx-auto size-12" />
+        <Logo className="mx-auto size-12" />
         <p className="mt-4 text-sm">{t('lite.reader.placeholder')}</p>
         <p className="mt-2 flex items-center justify-center gap-1 text-2xl">
           <Kbd className="font-sans">arrowleft</Kbd>

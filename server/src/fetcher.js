@@ -20,7 +20,7 @@ async function parseFeedUrl(url) {
   const { text } = await fetchText(url, {
     timeout: 20000,
     headers: {
-      'User-Agent': 'folo-lite/1.0 (+self-hosted RSS reader)',
+      'User-Agent': 'rss-reader/1.0 (+self-hosted RSS reader)',
       Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8',
     },
   })
@@ -329,7 +329,7 @@ export async function previewFeed(rawUrl) {
     const notFeed = (cause) => new Error(`不是有效的 feed，頁面裡也找不到 feed 連結（${String(err.message ?? err).slice(0, 80)}）`, { cause })
     const res = await fetchText(url, {
       timeout: 15000,
-      headers: { 'User-Agent': 'Mozilla/5.0 (folo-lite feed discovery)' },
+      headers: { 'User-Agent': 'Mozilla/5.0 (rss-reader feed discovery)' },
       // 跟原本一樣不看狀態碼：有些站的錯誤頁、擋爬頁裡仍然有 feed 連結
       anyStatus: true,
     }).catch((e) => { throw notFeed(e) })

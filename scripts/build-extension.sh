@@ -15,7 +15,7 @@ API_BASE=${API_BASE%/}
 CF_ID=$(read_env CF_ACCESS_CLIENT_ID)
 CF_SECRET=$(read_env CF_ACCESS_CLIENT_SECRET)
 if [ -z "$API_BASE" ] || [ -z "$CF_ID" ] || [ -z "$CF_SECRET" ]; then
-  echo "❌ .env 還沒填 READ_LATER_API_BASE（folo-lite 的網址）／CF_ACCESS_CLIENT_ID／CF_ACCESS_CLIENT_SECRET"
+  echo "❌ .env 還沒填 READ_LATER_API_BASE（rss-reader 的網址）／CF_ACCESS_CLIENT_ID／CF_ACCESS_CLIENT_SECRET"
   exit 1
 fi
 
