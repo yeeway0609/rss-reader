@@ -10,7 +10,7 @@ import { putObject, deleteObject, listObjects } from './s3.js'
 const BACKUP_DIR = process.env.BACKUP_DIR || '/backup'
 const KEEP = Number(process.env.BACKUP_KEEP) || 3
 // 上傳前的暫存區，刻意放在容器內而非 BACKUP_DIR（見 runBackup）
-const STAGING_DIR = '/tmp/folo-backup'
+const STAGING_DIR = '/tmp/rss-reader-backup'
 
 // 用本地時間（容器 TZ）而非 UTC：排程判斷「今天備份過沒」靠檔名的日期前綴，
 // 兩者時區不一致的話，台北 03:00 會對到 UTC 的前一天，判斷就錯了
@@ -19,7 +19,7 @@ const stampOf = (d) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
   `T${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`
 
-const isBackup = (name) => /^folo-.*\.db$/.test(name)
+const isBackup = (name) => /^rss-reader-.*\.db$/.test(name)
 
 /** 目前生效的物件儲存設定；沒設定完整就回 null */
 export function s3Config() {
@@ -64,8 +64,8 @@ export async function runBackup(now = new Date()) {
   if (verdict !== 'ok') throw new Error(`來源資料庫已損毀：${verdict}`)
 
   const stamp = stampOf(now)
-  const file = `folo-${stamp}.db`
-  const opml = `folo-${stamp}.opml`
+  const file = `rss-reader-${stamp}.db`
+  const opml = `rss-reader-${stamp}.opml`
 
   // 要上傳的話先寫在容器內的暫存區，上傳成功就刪掉，host 上不留副本
   const cfg = s3Config()
@@ -112,7 +112,7 @@ export async function runBackup(now = new Date()) {
   return { file, bytes, opml, target: cfg.bucket }
 }
 
-const dayPrefix = (d) => `folo-${stampOf(d).slice(0, 10)}`
+const dayPrefix = (d) => `rss-reader-${stampOf(d).slice(0, 10)}`
 
 const localBackups = () => (existsSync(BACKUP_DIR) ? readdirSync(BACKUP_DIR).filter(isBackup).sort() : [])
 
@@ -127,7 +127,7 @@ const rotateLocal = () => localBackups().slice(0, -KEEP).forEach(removeLocal)
 
 /** 物件儲存輪替，同樣以 .db 為準成對淘汰 */
 async function rotateRemote(cfg) {
-  const keys = (await listObjects(cfg, 'folo-'))
+  const keys = (await listObjects(cfg, 'rss-reader-'))
     .map((o) => o.key)
     .filter(isBackup)
     .sort()

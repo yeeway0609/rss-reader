@@ -1,12 +1,12 @@
 import * as AvatarPrimitive from '@radix-ui/react-avatar'
 import { cn } from '@/lib/cn'
 
-// 沿用 Folo 的公開 favicon 服務，失敗時退回字母頭像
-function faviconSrc(siteUrl: string | null | undefined): string | null {
+// 用 DuckDuckGo 的公開 favicon 服務，失敗時退回字母頭像
+export function faviconSrc(siteUrl: string | null | undefined): string | null {
   if (!siteUrl) return null
   try {
     const { host } = new URL(siteUrl)
-    return `https://icons.folo.is/${host}`
+    return `https://icons.duckduckgo.com/ip3/${host}.ico`
   } catch {
     return null
   }

@@ -1,5 +1,5 @@
 // e2e 用的 rss-reader：暫存資料目錄 + 本機假的外部服務（RSS、網頁、翻譯 API），灌好資料後啟動。
-// 由 playwright.config.ts 的 webServer 啟動；不碰 data/folo.db，也不佔用 3456（容器在用）
+// 由 playwright.config.ts 的 webServer 啟動；不碰 data/rss-reader.db，也不佔用 3456（容器在用）
 import { createServer } from 'node:http'
 import { mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

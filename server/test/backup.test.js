@@ -81,7 +81,7 @@ describe('runBackup', () => {
     deny = new Set(['PUT'])
     // 用同名資料夾佔住目的地，讓複製失敗
     const now = new Date(2026, 0, 2, 3, 4, 5)
-    for (const ext of ['db', 'opml']) mkdirSync(`${dir}/folo-2026-01-02T03-04-05.${ext}`, { recursive: true })
+    for (const ext of ['db', 'opml']) mkdirSync(`${dir}/rss-reader-2026-01-02T03-04-05.${ext}`, { recursive: true })
     await expect(runBackup(now)).rejects.toThrow(/本機也沒有留成/)
   })
 })

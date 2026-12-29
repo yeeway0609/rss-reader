@@ -144,7 +144,7 @@ export function resolveAccent(s: Settings): string {
 }
 
 export type ColorMode = 'light' | 'dark' | 'system'
-const THEME_KEY = 'folo-lite:color-mode'
+const THEME_KEY = 'rss-reader:color-mode'
 
 export const getColorMode = (): ColorMode =>
   (localStorage.getItem(THEME_KEY) as ColorMode) || 'system'
@@ -173,7 +173,7 @@ const DEVICE_KEYS = [
 ] as const
 type DeviceKey = (typeof DEVICE_KEYS)[number]
 type DeviceSettings = Partial<Pick<Settings, DeviceKey>>
-const DEVICE_SETTINGS_KEY = 'folo-lite:device-settings'
+const DEVICE_SETTINGS_KEY = 'rss-reader:device-settings'
 const isDeviceKey = (key: string): key is DeviceKey => (DEVICE_KEYS as readonly string[]).includes(key)
 
 function loadDeviceSettings(): DeviceSettings {

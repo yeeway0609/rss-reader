@@ -40,7 +40,7 @@ export default function App() {
   // sidebar 就地改名中的 feed（sidebar 右鍵、E 快捷鍵共用）
   const [renamingFeedId, setRenamingFeedId] = useState<number | null>(null)
   const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
-  const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', ENTRY_COL_DEFAULT))
+  const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('rss-reader:entryColWidth', ENTRY_COL_DEFAULT))
   const queryClient = useQueryClient()
   const { settings, set } = useSettings()
   const isMobile = useMobile()
@@ -218,10 +218,10 @@ export default function App() {
               <Splitter
                 onDrag={(dx, start) => setEntryColWidth(Math.min(Math.max(600, window.innerWidth / 2), Math.max(300, start + dx)))}
                 getStart={() => entryColWidth}
-                onEnd={() => localStorage.setItem('folo-lite:entryColWidth', String(entryColWidth))}
+                onEnd={() => localStorage.setItem('rss-reader:entryColWidth', String(entryColWidth))}
                 onReset={() => {
                   setEntryColWidth(ENTRY_COL_DEFAULT)
-                  localStorage.setItem('folo-lite:entryColWidth', String(ENTRY_COL_DEFAULT))
+                  localStorage.setItem('rss-reader:entryColWidth', String(ENTRY_COL_DEFAULT))
                 }}
               />
               <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l border-border bg-background">

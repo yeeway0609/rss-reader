@@ -52,7 +52,6 @@
   --color-material-medium: var(--c-material-medium);
   --color-material-ultra-thick: var(--c-material-ultra-thick);
   --color-accent: var(--accent, #ff5c00);
-  --color-folo: #ff5c00;
   --font-sans: "SN Pro", "PingFang TC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     "Noto Sans CJK TC", system-ui, sans-serif;
 }

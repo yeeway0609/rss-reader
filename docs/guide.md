@@ -49,7 +49,7 @@ pnpm dev         # 前端 http://localhost:5173、後端 http://localhost:3456
 > `pnpm dev`、`pnpm start`、`pnpm import` 發現 3456 有 server 在跑會拒絕啟動，
 > 但**反過來沒有東西擋**：`pnpm dev` 還開著時不要啟動容器。
 >
-> 兩個 server 會同時跑起來（bind address 不同，不算 port 衝突），各自以為獨佔 `data/folo.db`。
+> 兩個 server 會同時跑起來（bind address 不同，不算 port 衝突），各自以為獨佔 `data/rss-reader.db`。
 > SQLite 的 WAL 模式靠 POSIX advisory lock 和 `-shm` 共享記憶體協調寫入，
 > 容器那一側是穿過 Docker 的檔案分享層看到同一個檔，**兩邊的鎖完全不互通**。
 > 結果就是兩個 writer 同時改 B-tree，資料庫會損毀（rowid 亂序、索引筆數對不上、
@@ -79,7 +79,7 @@ pnpm check                       # 全部同時跑：lint、型別、單元測�
 | `pnpm test` | Vitest：後端 `server/test/`、前端 `web/src/**/*.test.ts` |
 | `pnpm test:e2e` | 先 build 前端，再用 Playwright 跑桌面版與手機版的主要流程（`e2e/`） |
 
-測試**不會碰到 `data/folo.db`，也不佔用 3456**，可以和容器同時跑：
+測試**不會碰到 `data/rss-reader.db`，也不佔用 3456**，可以和容器同時跑：
 
 - 後端測試：每個測試檔各自一個暫存 `DATA_DIR`（見 `server/test/setup.js`）。
   RSS、網頁、翻譯 API 都用本機的假伺服器，不連外網。
@@ -99,8 +99,8 @@ server 內建每日備份排程（`server/src/backup.js`），**台北時間 00:
 
 | 檔案 | 內容 |
 | --- | --- |
-| `folo-<時戳>.db` | 完整資料庫（訂閱、文章、已讀狀態、設定） |
-| `folo-<時戳>.opml` | 只有訂閱清單，純文字幾十 KB |
+| `rss-reader-<時戳>.db` | 完整資料庫（訂閱、文章、已讀狀態、設定） |
+| `rss-reader-<時戳>.opml` | 只有訂閱清單，純文字幾十 KB |
 
 `.opml` 是刻意的冗餘：`.db` 若損毀到 `.recover` 都救不回，訂閱清單至少能一鍵匯入重建。
 2026-08-31 的兩次損毀都是 feeds 表整段蒸發，當時就是靠手邊的 OPML 才補得回來。
@@ -116,8 +116,8 @@ server 內建每日備份排程（`server/src/backup.js`），**台北時間 00:
 
 ```bash
 docker compose stop web
-cp "<備份檔>.db" data/folo.db
-rm -f data/folo.db-wal data/folo.db-shm   # 舊的 WAL 對不上新檔，要一起清掉
+cp "<備份檔>.db" data/rss-reader.db
+rm -f data/rss-reader.db-wal data/rss-reader.db-shm   # 舊的 WAL 對不上新檔，要一起清掉
 docker compose up -d web
 ```
 
@@ -170,7 +170,7 @@ docker compose up -d web
 若超過三天才發現就救不回來，介意的話把 `BACKUP_KEEP` 調大。
 
 > [!IMPORTANT]
-> **不要從 host 直接用 `sqlite3` 開 `data/folo.db`**，即使只是讀取、只是數一下筆數。
+> **不要從 host 直接用 `sqlite3` 開 `data/rss-reader.db`**，即使只是讀取、只是數一下筆數。
 > 理由和上面開發模式那條警告一模一樣：容器內的 server 正持有這個檔案，
 > 而 host 與容器的 SQLite 鎖跨不過 Docker 的檔案分享層。WAL 模式下讀取者也要
 > 更新 `-shm` 並參與鎖協調，照樣能把資料庫弄壞——2026-08-31 第二次損毀就是這樣來的，

@@ -25,5 +25,5 @@ it('測試裡沒設 DATA_DIR、或指到正式的 data/ 就拒絕開資料庫', 
 
 it('正式環境照樣開預設的 data/', () => {
   load({})
-  expect(existsSync(join(root, 'data/folo.db'))).toBe(true)
+  expect(existsSync(join(root, 'data/rss-reader.db'))).toBe(true)
 })

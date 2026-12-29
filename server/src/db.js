@@ -12,7 +12,7 @@ if (process.env.VITEST && dataDir === defaultDataDir) {
 }
 mkdirSync(dataDir, { recursive: true })
 
-export const db = new DatabaseSync(join(dataDir, 'folo.db'))
+export const db = new DatabaseSync(join(dataDir, 'rss-reader.db'))
 
 db.exec(`
   PRAGMA journal_mode = WAL;

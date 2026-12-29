@@ -242,7 +242,7 @@ app.get('/api/backup/list', async (c) => {
   const cfg = s3Config()
   if (!cfg) return c.json({ error: '物件儲存設定不完整' }, 400)
   try {
-    const objects = await listObjects(cfg, 'folo-')
+    const objects = await listObjects(cfg, 'rss-reader-')
     return c.json(objects
       .filter((o) => o.key.endsWith('.db'))
       .sort((a, b) => b.key.localeCompare(a.key))
