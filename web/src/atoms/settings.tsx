@@ -131,11 +131,6 @@ export const defaultSettings: Settings = {
   translation: defaultTranslationSettings,
 }
 
-/** 已從文章選單拿掉的動作（feed 操作改只在 sidebar），舊的工具欄設定可能還存著這些 id */
-const REMOVED_TOOLBAR_ACTIONS = new Set(['copyTitle', 'copyEntryId', 'editFeed', 'moveToCategory', 'unfollow'])
-/** 改名併入其他動作的舊 id：openInBrowser 在 web 上跟 openInNewTab 行為相同 */
-const RENAMED_TOOLBAR_ACTIONS: Record<string, string> = { openInBrowser: 'openInNewTab' }
-
 /* Folo constants.ts 的 accent 色票 */
 export const accentColors: Record<string, string> = {
   orange: '#FF5C00',
@@ -197,56 +192,15 @@ function loadDeviceSettings(): DeviceSettings {
 }
 
 /* ---- Context ---- */
-/** 後端設定＋裝置設定 → 完整設定：補預設值、舊格式遷移 */
+/** 後端設定＋裝置設定 → 完整設定，沒存過的 key 補預設值 */
 export function resolveSettings(serverData: Partial<Settings> | undefined, deviceSettings: DeviceSettings): Settings {
-  /* 舊版布林值 → per-view 物件的遷移 */
-  const normalizePerView = (
-    v: boolean | Partial<Record<ViewName, boolean>> | undefined,
-    fallback: Record<ViewName, boolean>,
-  ): Record<ViewName, boolean> => {
-    if (typeof v === 'boolean') return { Articles: v, SocialMedia: v, Pictures: v }
-    if (v && typeof v === 'object') return { ...fallback, ...v }
-    return fallback
-  }
   const raw = { ...defaultSettings, ...serverData, ...deviceSettings }
-  // 既有工具欄設定補上新動作（放大/縮小字體）
-  // 已移除的動作要從既有工具欄設定濾掉、改名的換成新 id，不然自訂工具欄會留下空格。
-  // 兩個舊 id 併成同一個時只留第一次出現的位置（main 優先），免得 sortable 出現重複 id
-  const seen = new Set<string>()
-  const migrateToolbar = (ids: string[] | undefined) => (ids ?? [])
-    .map((id) => RENAMED_TOOLBAR_ACTIONS[id] ?? id)
-    .filter((id) => {
-      if (REMOVED_TOOLBAR_ACTIONS.has(id) || seen.has(id)) return false
-      seen.add(id)
-      return true
-    })
-  const toolbarMain = migrateToolbar(raw.toolbarMain)
-  const toolbarMore = migrateToolbar(raw.toolbarMore)
-  if (!toolbarMain.includes('zoomIn') && !toolbarMore.includes('zoomIn')) {
-    toolbarMain.unshift('zoomOut', 'zoomIn')
-  }
-  // 翻譯按鈕補在全文模式後面，「只顯示譯文」補在翻譯按鈕右邊（沒翻譯時不會顯示）
-  if (!toolbarMain.includes('translate') && !toolbarMore.includes('translate')) {
-    const at = toolbarMain.indexOf('readability')
-    toolbarMain.splice(at === -1 ? toolbarMain.length : at + 1, 0, 'translate')
-  }
-  if (!toolbarMain.includes('translationOnly') && !toolbarMore.includes('translationOnly')) {
-    const list = toolbarMore.includes('translate') ? toolbarMore : toolbarMain
-    list.splice(list.indexOf('translate') + 1, 0, 'translationOnly')
-  }
-  const settings: Settings = {
+  return {
     ...raw,
-    // 後端回的 s3 缺欄位（舊設定、或 secret 被遮蔽）時補回預設值，避免 undefined 灌進 input
+    // 後端回的 s3／translation 會缺欄位（金鑰被遮蔽、或只存過一部分），補回預設值避免 undefined 灌進 input
     s3: { ...defaultS3Settings, ...raw.s3 },
     translation: { ...defaultTranslationSettings, ...raw.translation },
-    toolbarMain,
-    toolbarMore,
-    oldestFirst: normalizePerView(raw.oldestFirst, defaultSettings.oldestFirst),
-    scrollMarkUnread: normalizePerView(raw.scrollMarkUnread as never, defaultSettings.scrollMarkUnread),
-    hoverMarkUnread: normalizePerView(raw.hoverMarkUnread as never, defaultSettings.hoverMarkUnread),
-    renderMarkUnread: normalizePerView(raw.renderMarkUnread as never, defaultSettings.renderMarkUnread),
   }
-  return settings
 }
 
 interface SettingsContextValue {
