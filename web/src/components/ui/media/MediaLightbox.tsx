@@ -217,7 +217,7 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
 
       {/* group：左右箭頭 hover 才浮現（對應 Folo 的 group-hover:opacity-100） */}
       <div className="group relative min-h-0 flex-1 overflow-hidden">
-        {/* 三層各管一件事：最外層 FLIP 進場、中間層上下拖曳關閉、embla 左右切換、每張裡的 TransformWrapper 縮放 */}
+        {/* 每層各管一件事：最外層 FLIP 進場、中間層上下拖曳關閉、embla 左右切換、每張裡的 TransformWrapper 縮放 */}
         <motion.div
           className="size-full overflow-hidden"
           initial={origin ? {

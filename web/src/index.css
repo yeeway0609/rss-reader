@@ -283,13 +283,10 @@ body {
   }
 }
 
-/* ── transitions.dev（https://transitions.dev）的 motion tokens 與片段 ──
- * 只收用得到的部分；class 名沿用原本的 t-* 方便對照 */
+/* transitions.dev（https://transitions.dev）的 motion tokens，只收用得到的部分 */
 :root {
   --duration-quick: 150ms;
   --duration-fast: 250ms;
-  --duration-slow: 400ms;
-  --duration-very-slow: 500ms;
   --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: ease-out;
 
@@ -330,7 +327,7 @@ body {
   .t-icon-swap .t-icon { transition: none !important; }
 }
 
-/* 條目翻譯：server/src/translate.js 產生的雙語 HTML。原文標 data-fl-original、譯文標 .fl-translation，
+/* 條目翻譯：lib/translation.ts 把譯文插進內文。原文標 data-fl-original、譯文標 .fl-translation，
  * 外層容器掛 fl-bilingual 或 fl-translation-only 決定顯示方式（切換不用重新翻） */
 .fl-translation-only [data-fl-original] {
   display: none;

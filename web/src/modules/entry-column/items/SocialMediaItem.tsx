@@ -53,7 +53,6 @@ function getSocialMeta(entry: EntrySummary): SocialMeta | null {
       avatarUrl: `https://unavatar.io/twitter/${handle}?fallback=false`,
     }
   }
-  // Threads 帳號名與 Instagram 相同，頭貼走 unavatar 的 instagram 來源
   const threads = /threads\.(?:net|com)\/@([A-Za-z0-9_.]+)/.exec(source)
   if (threads) {
     return {
@@ -106,7 +105,7 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   const { openGallery } = useContext(EntryActionsContext)
   const isRead = !!entry.read
   const social = getSocialMeta(entry)
-  // 翻譯：hover 列的翻譯鈕切換，譯文直接插在貼文裡（雙語 HTML，見 server/src/translate.js）
+  // 翻譯：hover 列的翻譯鈕切換，譯文直接插在貼文裡（見 lib/translation.ts）
   const translateOn = useEntryTranslationOn(entry.id)
   const queryClient = useQueryClient()
   const translationOptions = translationQueryOptions(queryClient, entry.id, 'content', settings.translation.targetLang)

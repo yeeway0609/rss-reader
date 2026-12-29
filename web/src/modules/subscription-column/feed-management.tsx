@@ -69,22 +69,17 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
 }
 
 /* 稍後閱讀：貼網址加入（手機走 iOS 捷徑，這個是桌面用的） */
-export function AddReadLaterModal({ onClose, onSaved }: {
-  onClose: () => void
-  /** 存好之後要打開那篇（傳 entry id） */
-  onSaved?: (id: number) => void
-}) {
+export function AddReadLaterModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const form = useForm<{ value: string }>({ defaultValues: { value: '' } })
   const save = useMutation({
     mutationFn: (url: string) => api.saveReadLater(url),
-    onSuccess: ({ id, created }) => {
+    onSuccess: ({ created }) => {
       queryClient.invalidateQueries({ queryKey: ['entries'] })
       queryClient.invalidateQueries({ queryKey: ['feeds'] })
       toast.success(t(created ? 'lite.read_later.saved' : 'lite.read_later.saved_again'))
       onClose()
-      onSaved?.(id)
     },
     onError: (err) => toast.error(t('lite.read_later.save_failed', { error: err.message })),
   })

@@ -1,4 +1,4 @@
-// 對應 Folo templates/list-item-template.tsx：Articles / Audios / Notifications / All 共用
+// 對應 Folo templates/list-item-template.tsx
 import { cn } from '@/lib/cn'
 import type { EntrySummary } from '@/api'
 import { FeedIcon } from '@/modules/feed/feed-icon'

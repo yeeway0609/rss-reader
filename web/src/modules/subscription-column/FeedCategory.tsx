@@ -26,7 +26,7 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const dnd = useContext(SidebarDndContext)
-  // 側欄每個視圖的列表同時掛著，視圖要看資料夾自己的 feed，不能用目前選中的視圖
+  // 切換視圖的動畫期間，離場的列表還掛著、選中的視圖卻已經換了：視圖要看資料夾自己的 feed
   const [open, setOpen] = useFolderOpen(feeds[0]?.group ?? selection.view, folderName)
   const unread = feeds.reduce((s, f) => s + f.unread, 0)
   const isActive = selection.folder === folderName

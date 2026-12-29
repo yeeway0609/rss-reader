@@ -128,9 +128,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     () => (rawContent ? autolink(proxyContentImages(rawContent)) : rawContent),
     [rawContent],
   )
-  // React 19 比對的是 { __html } 物件本身，每次 render 給新物件就會重設 innerHTML，
-  // 把 TOC 抓到的標題、shiki 上色和複製鈕全部洗掉；所以物件也要 memo
-  const contentHtml = useMemo(() => ({ __html: displayContent ?? '' }), [displayContent])
   // 內文實際顯示的字數：去掉 HTML 標籤與空白，只算看得到的文字。用翻譯前的內容算，譯文不重複計
   const textLength = useMemo(() => {
     if (!baseContent) return 0
@@ -154,11 +151,11 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   }, [])
   const tocLayout = useTocLayout(scrollEl, contentEl)
   // 串流進來的譯文直接插進已顯示的內文，不重設 innerHTML（圖片、程式碼高亮、捲動位置都不受影響）。
-  // contentHtml／contentEl 也列為依賴：內文重新掛載（例如換程式碼主題）後要整批重插
+  // displayContent／contentEl 也列為依賴：內文重新掛載（例如換程式碼主題）後要整批重插
   useLayoutEffect(() => {
     const el = contentElRef.current
     if (el && translation) applyTranslations(el, translation.segments, autolink)
-  }, [translation, contentHtml, contentEl])
+  }, [translation, displayContent, contentEl])
   // contentEl 是 state：換主題時內文以新 key 重掛，元素換了 effect 才會重跑
   useCodeHighlight(contentEl, displayContent, {
     themeLight: settings.codeHighlightThemeLight,
@@ -334,7 +331,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                     translatedContent && (translationOnly ? 'fl-translation-only' : 'fl-bilingual'),
                   )}
                   style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
-                  dangerouslySetInnerHTML={contentHtml}
+                  dangerouslySetInnerHTML={{ __html: displayContent ?? '' }}
                 />
                 {isShortContent && (
                   <div className="mt-8 flex justify-center">

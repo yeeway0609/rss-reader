@@ -30,7 +30,7 @@ async function parseFeedUrl(url) {
 
 const CONCURRENCY = 8
 
-// rsshub.app 本體擋伺服器端抓取（Cloudflare 驗證），可用環境變數改指到自架或公共實例
+// rsshub.app 本體擋伺服器端抓取，用環境變數改指到自架實例
 const RSSHUB_BASE = (process.env.RSSHUB_BASE ?? '').replace(/\/$/, '')
 // 自架實例設定 ACCESS_KEY 時，這裡填同一把 key，抓取時自動帶上 ?key=
 const RSSHUB_ACCESS_KEY = process.env.RSSHUB_ACCESS_KEY ?? ''
@@ -123,7 +123,7 @@ function textOf(html) {
     .trim()
 }
 
-// 從 sanitize 過的 HTML 抽出的網址帶有 HTML entity（&amp; 等），需解碼回原始網址
+// 從 HTML 屬性抽出的網址帶有 HTML entity（&amp; 等），需解碼回原始網址
 // （Twitter 圖片網址帶 query string，不解碼會 404）
 const decodeEntities = (s) =>
   s.replace(/&amp;/g, '&').replace(/&#38;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")

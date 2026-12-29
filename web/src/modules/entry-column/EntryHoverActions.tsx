@@ -1,8 +1,6 @@
-// 對應 Folo EntryItemWrapper 的浮動 ActionBar：hover 出現的迷你工具列
-// （收藏 / 已讀 / 原網站 / ⋯ 更多操作）。列表與圖片瀑布牆共用。
+// 對應 Folo EntryItemWrapper 的浮動 ActionBar：hover 出現的迷你工具列。列表與圖片瀑布牆共用。
 // 按鈕組成依 settings.toolbarMain 排序渲染（對應 Folo 的自訂工具欄）；
-// 進出動畫用 motion/react（宿主需以 AnimatePresence 包住條件渲染才有退場動畫）。
-// 外層容器需掛 group/wrapper class 才會觸發顯示。
+// 進出動畫用 motion/react（宿主需以 AnimatePresence 包住條件渲染才有退場動畫）
 import { useTranslation } from 'react-i18next'
 import { motion } from 'motion/react'
 import type { EntrySummary } from '@/api'
@@ -121,9 +119,8 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
     }
   }).filter(Boolean)
 
-  // 照 Folo EntryItemWrapper 的 ActionBar：本元件由宿主「hover 才掛載」（showAction state），
-  // 平時 DOM 裡完全不存在。切勿改回常駐＋CSS 隱藏——幾十個隱形 backdrop-blur 層會把 GPU 撐爆（整頁黑屏）
-  // 定位放外層 div（motion 會覆寫 inline transform，-translate-y-1/2 不能跟動畫同層）
+  // 本元件由宿主「hover 才掛載」（showAction state），平時 DOM 裡完全不存在。
+  // 切勿改回常駐＋CSS 隱藏——幾十個隱形 backdrop-blur 層會把 GPU 撐爆（整頁黑屏）
   return (
     <div
       className={cn(

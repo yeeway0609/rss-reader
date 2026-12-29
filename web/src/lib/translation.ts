@@ -70,7 +70,7 @@ export const translationQueryOptions = (
   }
 }
 
-/* ---- 把譯文插進 DOM（跟後端原本組雙語 HTML 的規則相同） ---- */
+/* ---- 把譯文插進 DOM ---- */
 
 /** 這些區塊在後面插一個同名兄弟會破壞結構（多一個項目符號、多一格），譯文改插在元素內部 */
 const INNER_TAGS = new Set(['LI', 'DT', 'DD', 'TD', 'TH', 'SUMMARY'])

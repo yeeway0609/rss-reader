@@ -1,5 +1,4 @@
-// Folo components/ui/media/VideoPlayer.tsx 的精簡版：
-// 只實作 SwipeMedia / Media 用到的 thumbnail/preview 變體（muted、無控制列、hover 播放），
+// Folo components/ui/media/VideoPlayer.tsx 的精簡版：只實作 Media 的 hover 預覽用到的部分，
 // 保留相同的 VideoPlayerRef 介面（getState().paused + controls.play/pause）
 import { useImperativeHandle, useRef, type VideoHTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'

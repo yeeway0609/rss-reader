@@ -35,9 +35,7 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
     }
   }, [queryClient, t])
 
-  /* 照 Folo useFeedActions 的 feed 選單（選項/順序/樣式一致；列表功能為雲端限定故略過）：
-   * 全部標記為已讀 ／ --- ／ 重新命名 (E)、取消跟隨 (⌘⌫) ／ --- ／ 移動到資料夾 ▸ ／ --- ／
-   * 在新分頁開啟 Feed、在新分頁開啟網站、複製 Feed ID (⌘⇧C) */
+  /* 照 Folo useFeedActions 的 feed 選單（列表功能為雲端限定故略過） */
   const buildFeedMenu = (feed: Feed): MenuItem[] => {
     const whichTab = t('words.newTab', { ns: 'common' })
     return [

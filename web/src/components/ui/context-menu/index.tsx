@@ -229,7 +229,7 @@ const MOVE_TOLERANCE = 10
 
 function LongPressMenu({ items, children }: { items: MenuItems; children: ReactNode }) {
   const [open, setOpen] = useState(false)
-  // 長按觸發時才建選單；關閉動畫期間沿用同一份，sheet 不會先變空
+  // 長按觸發時才建選單
   const [resolved, setResolved] = useState<MenuItem[]>([])
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const startRef = useRef<{ x: number; y: number } | null>(null)

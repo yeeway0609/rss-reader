@@ -1,6 +1,5 @@
-// 快捷鍵總覽（? 呼出），版型照 Folo modules/modal/ShortcutModalContent.tsx＋SettingShortcuts.tsx：
-// w-[60ch] 視窗、每分類一張 rounded-md border 卡片、h-9 列 + 奇數列斑馬紋。
-// 清單內容對照實際行為（modules/app-layout/index.tsx 的 onKey），文案取自 Folo shortcuts ns（缺的用 defaultValue）
+// 快捷鍵總覽（? 呼出），版型照 Folo modules/modal/ShortcutModalContent.tsx＋SettingShortcuts.tsx。
+// 清單要跟 modules/app-layout/useGlobalShortcuts.ts 的實際行為一致
 import { useTranslation } from 'react-i18next'
 import { DialogShell } from '@/components/ui/modal'
 import { Kbd } from '@/components/ui/kbd'
@@ -22,7 +21,7 @@ const GROUPS: { titleKey: string; items: { keys: string[]; labelKey: string }[] 
     items: [
       { keys: ['S'], labelKey: 'lite.shortcuts.toggle_starred' },
       { keys: ['M'], labelKey: 'lite.shortcuts.toggle_read' },
-      // V／O／B 實際行為相同：都是在新分頁打開原文（app-layout onKey 的 'b' 與 'v'/'o' 分支）
+      // V／O／B 行為相同：都是在新分頁打開原文
       { keys: ['V', 'O', 'B'], labelKey: 'lite.shortcuts.open_in_new_tab' },
       { keys: ['E'], labelKey: 'lite.shortcuts.rename_feed' },
       { keys: ['Esc'], labelKey: 'lite.shortcuts.close_entry' },

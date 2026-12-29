@@ -11,8 +11,7 @@ RUN pnpm --filter web build
 
 FROM node:24-alpine
 ENV NODE_ENV=production COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-# tzdata：alpine 沒有時區資料，少了它 TZ=Asia/Taipei 會默默退回 UTC，備份排程會晚 8 小時
-RUN apk add --no-cache tzdata && corepack enable
+RUN corepack enable
 WORKDIR /app
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY server/package.json server/

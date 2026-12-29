@@ -241,7 +241,7 @@ function likePattern(keyword) {
 }
 
 /* 貼整條網址搜尋時，同一則內容存進 DB 的網域未必和使用者手上的一致
- * （Twitter 是最明顯的例子：feed 給的是 twitter.com，使用者複製到的是 x.com），
+ * （例如 feed 給的是 twitter.com，使用者複製到的是 x.com），
  * 所以網址欄位改用 path 去比對；不是網址就退回原字串。 */
 function urlPattern(keyword) {
   try {

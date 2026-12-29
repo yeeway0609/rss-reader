@@ -26,7 +26,7 @@ interface Props {
   onSelect: (sel: Selection) => void
   onOpenDiscover: () => void
   width: number
-  /** 就地改名中的 feed（狀態放 app-layout，文章欄選單與 E 快捷鍵也會觸發） */
+  /** 就地改名中的 feed（狀態放 app-layout，E 快捷鍵也會觸發） */
   renamingFeedId: number | null
   onRenamingFeedIdChange: React.Dispatch<React.SetStateAction<number | null>>
   /** 訂閱源還沒抓到第一筆資料 */
@@ -59,8 +59,7 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
   const feedsByView = useMemo(() => {
     const hideRead = settings.hideAllReadSubscriptions && settings.unreadOnly
     return Object.fromEntries(views.map((v) => [v.view, feeds.filter((f) => f.group === v.view && f.kind === 'rss'
-      // Folo useHideAllReadSubscriptions：hideAllReadSubscriptions && unreadOnly
-      // 改名中的 feed 即使已讀完也要留著，否則從文章欄觸發改名會找不到列
+      // 改名中的 feed 即使已讀完也要留著，否則按 E 改名會找不到列
       && (!hideRead || f.unread > 0 || f.id === renamingFeedId))])) as Record<ViewName, Feed[]>
   }, [feeds, settings.hideAllReadSubscriptions, settings.unreadOnly, renamingFeedId])
   const feedsOfView = useCallback((view: ViewName) => feedsByView[view], [feedsByView])

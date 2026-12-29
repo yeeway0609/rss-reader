@@ -13,7 +13,7 @@ import { AppearanceTab } from './tabs/appearance'
 import { TranslationTab } from './tabs/translation'
 import { DataTab } from './tabs/data'
 
-/* label 為 settings ns 的 titles.* key（一般 / 外觀） */
+/* label 為 settings ns 的 titles.* key */
 const TABS = [
   { key: 'general', labelKey: 'titles.general', icon: <SettingsGearIcon className="shrink-0 text-[19px] text-accent" /> },
   { key: 'appearance', labelKey: 'titles.appearance', icon: <PaletteIcon className="shrink-0 text-[19px] text-accent" /> },

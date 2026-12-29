@@ -69,7 +69,7 @@ export function MobileLayout({
    * 底下的列表不受影響，iOS 邊緣滑動返回／瀏覽器返回鍵也能關掉設定、退回上一層 */
   const settingsParam = searchParams.get('settings')
   const showSettings = settingsParam !== null
-  /* 從 app 裡點進去的頁面帶 pushed 標記：返回鍵就用上一頁，跟系統返回手勢走同一條歷史紀錄；
+  /* 從 app 裡點進去的設定頁帶 pushed 標記：返回鈕就用上一頁，跟系統返回手勢走同一條歷史紀錄；
    * 直接開網址或重新整理進來的沒有上一頁可退，改成就地換掉網址 */
   const pushed = !!(location.state as { pushed?: boolean } | null)?.pushed
   const goBack = (fallback: To) => {

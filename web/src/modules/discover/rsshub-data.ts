@@ -85,7 +85,7 @@ export function parseRouteParams(route: RSSHubRoute, namespace: string): ParsedP
 /** 把參數帶入 path，回傳 rsshub:// 完整位址（對應 regexpPathToPath 的簡化版） */
 export function buildRouteUrl(namespace: string, route: RSSHubRoute, values: Record<string, string>): string {
   let path = routePath(route)
-  // 未填的功能型 optional 參數直接移除
+  // 沒填的參數直接移除
   for (const seg of path.split('/').filter((s) => s.startsWith(':'))) {
     const optional = seg.endsWith('?')
     const key = seg.slice(1, optional ? -1 : undefined)

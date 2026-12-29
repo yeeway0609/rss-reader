@@ -40,7 +40,7 @@ function SheetBody({ onOpenChange, items, title }: {
 
   const run = (fn: () => void) => {
     onOpenChange(false)
-    // 等 sheet 關掉、focus 還原後再執行，接著要開確認框或輸入框的項目才不會被搶 focus
+    // 等 sheet 關掉再執行：接著要開確認框或輸入框的項目，焦點才不會被關閉中的 sheet 搶走
     setTimeout(fn)
   }
 

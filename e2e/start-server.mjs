@@ -81,7 +81,5 @@ importOpml(`<?xml version="1.0"?><opml version="2.0"><body>
 await refreshFeeds({})
 saveSettings({ translation: { baseUrl: `${fixtureBase}/v1`, model: 'fake-model', apiKey: '', targetLang: 'zh-TW' } })
 
-// 讓測試知道假服務的位址（稍後閱讀要存的網頁）
-process.env.E2E_FIXTURE_BASE = fixtureBase
 await import('../server/src/index.js')
 console.log(`[e2e] fixtures: ${fixtureBase}  data: ${dataDir}`)

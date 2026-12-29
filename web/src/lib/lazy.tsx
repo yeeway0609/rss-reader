@@ -1,6 +1,6 @@
 // 按需載入的大元件：不在首屏的 modal、頁面、燈箱，還有只有桌面用得到的側欄（拖拉、框選）。
 // 主 chunk 只留首屏需要的東西；這些 chunk 在首屏畫完、瀏覽器閒下來時預先抓，
-// 真的打開時多半已經在快取裡，不會有等待
+// 真的打開時多半已經在快取裡
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 
 const loaders: (() => Promise<unknown>)[] = []

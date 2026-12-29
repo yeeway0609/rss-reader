@@ -36,7 +36,7 @@ export function useSidebarSelection({
   useEffect(() => {
     setSelectedFeedIds([])
     setRenamingFolder(null)
-    // 文章欄觸發改名時會先切到該 feed 的視圖，這種情況要保留改名狀態
+    // 按 E 改名時會先切到該 feed 的視圖，這種情況要保留改名狀態
     onRenamingFeedIdChange((id) => (feedsRef.current.find((f) => f.id === id)?.group === selection.view ? id : null))
   }, [selection.view, onRenamingFeedIdChange, setRenamingFolder])
 
@@ -53,9 +53,8 @@ export function useSidebarSelection({
       prev.length && !(selection.feedId != null && prev.includes(selection.feedId)) ? [] : prev)
   }, [selection.feedId])
 
-  /* 右鍵選單開啟時保持該列高亮（對應 Folo FeedItem.tsx:229-233 的 isContextMenuOpen）：
-   * lite 的 ContextMenu 封裝沒暴露 onOpenChange，改用列上的 contextmenu 事件記錄最近被右鍵的列，
-   * 任何 pointerdown 或 Escape（Radix 關閉選單的時機）就清除，效果等價 */
+  /* 右鍵選單開啟時保持該列高亮：用列上的 contextmenu 事件記錄最近被右鍵的列，
+   * 任何 pointerdown 或 Escape（Radix 關閉選單的時機）就清除 */
   useEffect(() => {
     if (!ctxMenuKey) return
     const clear = () => setCtxMenuKey(null)

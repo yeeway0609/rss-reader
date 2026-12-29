@@ -1,5 +1,5 @@
 // 對應 Folo MainDestopLayout + AIEnhancedTimelineLayout 的三欄組合
-// 路由照 Folo：/timeline/:timelineId/:feedId?/:entryId? 與 /discover（見 lib/route.ts）
+// 路由照 Folo：/timeline/:timelineId/:feedId?/:entryId? 與 /discover（見 hooks/biz/useRouteParams.ts）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -39,7 +39,7 @@ export default function App() {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [moveFeed, setMoveFeed] = useState<Feed | null>(null)
-  // sidebar 就地改名中的 feed（sidebar 右鍵、文章選單、E 快捷鍵共用）
+  // sidebar 就地改名中的 feed（sidebar 右鍵、E 快捷鍵共用）
   const [renamingFeedId, setRenamingFeedId] = useState<number | null>(null)
   const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
   const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('folo-lite:entryColWidth', ENTRY_COL_DEFAULT))
@@ -202,7 +202,7 @@ export default function App() {
           <DiscoverPage feeds={feeds} onClose={closeDiscover} />
         ) : (
         <div className="flex h-full min-w-0 flex-1">
-          {/* 第二欄：entry list（非寬模式時固定 450px，第三欄常駐） */}
+          {/* 第二欄：entry list（非寬模式時寬度可拖，第三欄常駐） */}
           <div
             className={
               showRightColumn

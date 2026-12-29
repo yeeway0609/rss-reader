@@ -1,7 +1,3 @@
 packages:
   - server
   - web
-
-# esbuild 需要跑 postinstall 安裝平台二進位檔
-onlyBuiltDependencies:
-  - esbuild

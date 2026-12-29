@@ -454,7 +454,7 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
                 {!p.optional && <sup className="ml-1 align-sub text-red-500">*</sup>}
               </label>
               {p.options?.length ? (
-                /* 自家 Select 對齊 Folo DiscoverFeedForm（Radix Select 不接受空字串 value，用 sentinel 表示預設） */
+                /* 自家 Select 對齊 Folo DiscoverFeedForm（Radix 的 SelectItem 不接受空字串 value，用 sentinel 表示預設） */
                 <Select
                   value={(values[p.key] ?? p.defaultValue) || '__default__'}
                   options={[

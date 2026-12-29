@@ -429,11 +429,8 @@ function toBatches(texts) {
   return batches
 }
 
-/**
- * 翻譯每段文字，每段一有結果（或結果變了）就呼叫 onSegment(i, text|null)。
- * signal：前端斷線時中斷，不再消耗額度
- */
-async function translateTexts(cfg, texts, onSegment, signal, concurrency = CONCURRENCY) {
+/** 翻譯每段文字，每段一有結果（或結果變了）就呼叫 onSegment(i, text|null) */
+async function translateTexts(cfg, texts, onSegment, concurrency = CONCURRENCY) {
   const queue = toBatches(texts)
   const last = new Map()
   const emitFor = (batch) => (k, text) => {
@@ -445,11 +442,11 @@ async function translateTexts(cfg, texts, onSegment, signal, concurrency = CONCU
   }
   // 任一批 API 回錯（例如上限重試後仍失敗）就整篇停下：中斷另一個還在跑的請求，佇列剩下的也不送，免得繼續消耗額度
   const controller = new AbortController()
-  const combined = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
+  const { signal } = controller
   const worker = async () => {
-    while (queue.length && !combined.aborted) {
+    while (queue.length && !signal.aborted) {
       const batch = queue.shift()
-      await translateBatch(cfg, batch.map((i) => texts[i]), combined, emitFor(batch))
+      await translateBatch(cfg, batch.map((i) => texts[i]), signal, emitFor(batch))
     }
   }
   try {
@@ -551,11 +548,9 @@ function replayCached(cached, send) {
   send({ type: 'done', translated })
 }
 
-/**
- * 把幾篇文章的段落合在一起翻（背景預翻把短文章、社群貼文併成一批，少打幾次 API），
- * 每篇翻完就存快取並結束它的工作。回傳 API 層級的錯誤（例如撞到上限），沒有就回 null
- * items：[{ entryId, source, lang, hash, skeleton, encoded, job }]
- */
+/** 把幾篇文章的段落合在一起翻（背景預翻把短文章、社群貼文併成一批，少打幾次 API）。
+ *  全部翻完才逐篇存快取並結束工作；API 層級的錯誤（例如撞到上限）會讓整批都不存，並回傳該錯誤，沒有就回 null
+ *  items：[{ entryId, source, lang, hash, skeleton, encoded, job }] */
 async function translateItems(cfg, items, concurrency) {
   const texts = []
   const owners = []
@@ -580,7 +575,7 @@ async function translateItems(cfg, items, concurrency) {
       else if (!item.done.delete(i)) return
       item.segments[i] = fragment || null
       item.job.emit({ type: 'seg', i, html: fragment || null })
-    }, undefined, concurrency)
+    }, concurrency)
   } catch (err) {
     failure = err
   }

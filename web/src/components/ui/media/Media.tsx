@@ -1,7 +1,7 @@
 // 照抄 Folo components/ui/media/Media.tsx，去除單機版用不到的部分：
-// img-proxy（無代理直連原圖）、blurhash（feed 資料沒有 hash，占位改 bg-border）、
+// Folo 的圖片 proxy、blurhash（feed 資料沒有 hash，占位改 bg-border）、
 // popper 預覽（由外層 lightbox 處理）、IndexedDB 尺寸快取（改由 onLoad 回報）
-// 有 width/height 時用 AspectRatio 佔位防版面跳動（對應 Folo Media.tsx:394-421）
+// 有 width/height 時用 AspectRatio 佔位防版面跳動
 import { memo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import { thumbnailImage } from '@/api'

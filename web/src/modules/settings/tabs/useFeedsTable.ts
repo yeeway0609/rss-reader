@@ -159,7 +159,7 @@ export function useFeedsTable() {
         setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'))
         return prev
       }
-      // 未讀數、最後更新第一次點就由多到少、由新到舊
+      // 未讀數第一次點就由多到少
       setSortDirection(field === 'unread' ? 'desc' : 'asc')
       return field
     })

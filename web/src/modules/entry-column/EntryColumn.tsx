@@ -21,7 +21,7 @@ import { FooterMarkItem } from './FooterMarkItem'
 import { useEntriesFeed } from './useEntriesFeed'
 import { useEntryHeaderActions } from './useEntryHeaderActions'
 
-/* 捲動位置記憶（對應 Folo list.tsx 的 scroll offset LRU 快取） */
+/* 捲動位置記憶：最多記 50 個列表，超過就丟最早加入的 */
 const scrollMemory = new Map<string, number>()
 
 interface Props {

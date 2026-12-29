@@ -140,12 +140,13 @@ docker compose up -d web
 幾件值得知道的事：
 
 - **金鑰不會進備份檔。** 備份檔含 `settings` 表，而它本身要送上同一個 bucket——
-  金鑰跟著走等於把鑰匙鎖在它保護的箱子裡。上傳前會把 secret 抽掉，用備份還原後
-  要重新填一次金鑰。
+  金鑰跟著走等於把鑰匙鎖在它保護的箱子裡。上傳前會把 S3 secret 與翻譯 API key 抽掉，
+  用備份還原後要重新填一次。
 - **金鑰也不會隨 `GET /api/settings` 回傳**，前端只拿得到 `hasSecret`。存設定時
   留空表示沿用舊金鑰，要移除請按欄位旁的「清除」。
-- **上傳失敗會把該次備份留在 `BACKUP_DIR`**，不會因為物件儲存出問題就變成當天
-  完全沒有備份。錯誤訊息會帶上 S3 回的原因（`AccessDenied`、簽章不符等）。
+- **上傳失敗會把該次備份留在 `BACKUP_DIR`**，連不上物件儲存（例如金鑰失效）時也一樣，
+  不會變成當天完全沒有備份。同一天只留最新的一份，不會擠掉前幾天的。
+  錯誤訊息會帶上 S3 回的原因（`AccessDenied`、簽章不符等）。
 - **上傳前的暫存放在容器內的 `/tmp`**，不是 `BACKUP_DIR`，上傳成功後 host 上不留副本。
 - S3 客戶端是自己簽 SigV4（`server/src/s3.js`，約 100 行，只用 `node:crypto` 與
   `fetch`），沒有引入 AWS SDK。
@@ -164,9 +165,6 @@ docker compose up -d web
   順便壓實檔案；直接複製 bind mount 上的檔案則可能拿到寫到一半的撕裂檔。
 - **備份前先 `PRAGMA integrity_check`。** 來源已損毀就中止，免得壞檔把輪替視窗內僅存的好備份擠掉。
   這很要緊：資料庫損毀往往好幾天後才被發現，沒有這道驗傷，你手上會是一整排壞檔。
-- **排程跑在容器內，不是 host 的 cron。** repo 所在的目錄受 macOS TCC 保護，
-  `/usr/sbin/cron` 沒有「完全取硬碟存取權」會直接 `Operation not permitted`，而且是靜默失敗。
-  容器不受 TCC 管轄，排程放這裡才不會哪天默默停擺。
 - **每小時檢查「今天備份了沒」，而不是固定 24 小時計時。** Mac 半夜會睡、容器也可能重啟，
   固定計時碰上這些就整天空窗；檢查式的做法錯過 00:00 也能在下次醒來補上。
 
@@ -256,7 +254,6 @@ web/src/
   網站擋伺服器抓取的話，文章會留著，打開時會自動再用全文模式試一次
 - 列表依「加入清單的時間」排序；原文發布時間（抓得到的話）顯示在閱讀頁標頭的日曆圖示旁
 - 同一個網址重複存（追蹤參數如 `utm_*` 會先去掉）只會移回最上面並標回未讀
-- 不是目標語言的文章打開時自動翻譯，可以在「設定 → 翻譯 → 稍後閱讀自動翻譯」關掉
 - 在列表上按右鍵（手機長按）可以「從稍後閱讀移除」
 
 API：`POST /api/read-later { "url": "...", "html": "（選填，自己帶網頁原始碼）" }`、
@@ -271,9 +268,9 @@ API：`POST /api/read-later { "url": "...", "html": "（選填，自己帶網頁
 ### Chrome 擴充功能
 
 `extension/` 是一個 Chrome 擴充功能（Manifest V3）。`sh scripts/build-extension.sh` 會把 `.env` 的
-`READ_LATER_API_BASE` 注入，輸出到 `build/extension`，在 chrome://extensions「載入未封裝項目」選它。
+`READ_LATER_API_BASE` 與 Cloudflare Access service token 注入，輸出到 `build/extension`，在 chrome://extensions「載入未封裝項目」選它。
 工具列按鈕或 `Alt+Shift+S` 存目前的網頁，右鍵選單可以存連結。它打 `POST /api/service/read-later`（跟 iOS 捷徑同一支），
-用 `.env` 的 Cloudflare Access service token 驗證，不靠瀏覽器的登入 cookie（Search 等瀏覽器不會替擴充功能帶 cookie）；build 出來的資料夾內含 token，不要分享；存目前網頁時會一併帶上網頁原始碼，
+用注入的 service token 驗證，不靠瀏覽器的登入 cookie（Search 等瀏覽器不會替擴充功能帶 cookie）；build 出來的資料夾內含 token，不要分享；存目前網頁時會一併帶上網頁原始碼，
 要登入才看得到的文章也存得到全文。
 
 ## 本地自架 RSSHub（docker compose）
@@ -285,6 +282,9 @@ API：`POST /api/read-later { "url": "...", "html": "（選填，自己帶網頁
 `pnpm dev` 時，`.env` 要設 `RSSHUB_BASE=http://localhost:1200`。實測：Twitter / Threads
 路由**不需要憑證**就能動（自架版走訪客 API）；只有 Pixiv 需要 refresh token。
 若 Twitter 之後被限流，再填 `TWITTER_AUTH_TOKEN`（x.com cookie 的 auth_token）。
+
+資料庫裡的訂閱網址一律存成 `https://rsshub.app/...`，抓取時才依 `RSSHUB_BASE` 改導到自架實例
+（官方站擋伺服器端抓取），所以換實例只要改環境變數，訂閱網址不用動。
 
 ### 取得 / 重新產生 Pixiv refresh token
 
@@ -305,22 +305,6 @@ docker compose up -d   # 重建容器讓新 token 生效
 
 背景知識：RSSHub 的 Pixiv 路由走手機 App 的 OAuth API，網頁版 cookie 沒有用，
 所以才需要這個流程。腳本裡的 client_id/secret 是 Pixiv 官方 App 的公開常數。
-
-## RSSHub 注意事項
-
-`rsshub.app` 官方站有 Cloudflare 驗證，伺服器端抓不到，所以 `.env` 裡的
-`RSSHUB_BASE` 會把所有 `rsshub.app` 的訂閱改導到指定實例（目前用公共實例
-`hub.slarker.me`，一般路由可用）。
-
-**Twitter / Pixiv / Threads 路由在所有公共實例上都不可用**（需要實例管理者
-的帳號憑證）。要讓這些訂閱活起來，需自架 RSSHub（Zeabur 有一鍵部署）並在其
-環境變數設定：
-
-- Twitter：`TWITTER_AUTH_TOKEN`（從你登入的 twitter.com cookie 取得）
-- Pixiv：`PIXIV_REFRESHTOKEN`
-- Threads 在較新版本的自架 RSSHub 通常可直接用
-
-然後把 `.env` 的 `RSSHUB_BASE` 改成你的實例網址即可，資料庫內的訂閱網址不用改。
 
 ## 部署（Zeabur / Fly.io / 任何能跑 Node 的地方）
 

@@ -1,6 +1,6 @@
 // 最小的 S3 相容客戶端：只用 node:crypto 與 fetch 自己簽 AWS SigV4，零依賴。
-// 只實作備份需要的四個操作（put / list / delete / head），S3 與 R2 都適用。
-// 一律走 path-style（endpoint/bucket/key）：R2 只支援這種，S3 也仍然接受。
+// 只實作備份需要的三個操作（put / list / delete），S3 與 R2 都適用。
+// 一律走 path-style（endpoint/bucket/key），兩邊都接受。
 import { createHash, createHmac } from 'node:crypto'
 
 const sha256hex = (data) => createHash('sha256').update(data).digest('hex')
@@ -10,11 +10,10 @@ const hmac = (key, data) => createHmac('sha256', key).update(data).digest()
 const uriEncode = (s) =>
   encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 
-/** 簽一個請求，回傳要帶上的 headers。date 可注入，供測試比對固定向量 */
-export function sign({ method, endpoint, path, query, payloadHash, region, accessKeyId, secretAccessKey, date }) {
+/** 簽一個請求，回傳要帶上的 headers */
+export function sign({ method, endpoint, path, query, payloadHash, region, accessKeyId, secretAccessKey }) {
   const url = new URL(endpoint)
-  const now = date ?? new Date()
-  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '') // 20260901T033000Z
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '') // 20260901T033000Z
   const dateStamp = amzDate.slice(0, 8)
 
   // path 的每個 segment 各自編碼，'/' 本身保留

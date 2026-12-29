@@ -1,5 +1,5 @@
 // 手機版文章列表 header：左邊漢堡選單、標題，右邊按鈕一字排開。
-// 跟桌面 header 的排版、尺寸、互動（沒有 tooltip）都不同，另外寫；按鈕定義由 EntryColumn 共用
+// 跟桌面 header 的排版、尺寸、互動（沒有 tooltip）都不同，另外寫；按鈕定義共用 useEntryHeaderActions
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'

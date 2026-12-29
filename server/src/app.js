@@ -96,7 +96,7 @@ app.get('/api/entries/:id', (c) => {
  * html 選填：呼叫端自己帶網頁原始碼時就不由 server 抓（Chrome 擴充功能會帶），所以 body 上限放寬。
  * /api/service/read-later 是同一支 API，給 iOS 捷徑和 Chrome 擴充功能用 Access service token 呼叫；分開路徑的話，
  * 想縮小 token 範圍時可以另外開一個只涵蓋 /api/service 的 Access 應用程式。
- * 瀏覽器（桌面加入網址、移除、擴充功能）走 /api/read-later，用登入的 cookie */
+ * app 裡的加入網址與移除走 /api/read-later，用登入的 cookie */
 const saveReadLaterHandler = async (c) => {
   const { url, html } = await jsonBody(c)
   try {

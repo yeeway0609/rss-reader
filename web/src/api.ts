@@ -56,7 +56,7 @@ export interface EntryFull extends EntrySummary {
   content: string
   /** 所屬 feed 是否設定自動抓取完整內容 */
   feedAutoReadability: 0 | 1
-  /** 所屬 feed 是否設定自動翻譯（稍後閱讀的文章由後端依文章語言判斷） */
+  /** 所屬 feed 是否設定自動翻譯 */
   feedAutoTranslate: 0 | 1
   feedKind: Feed['kind']
   /** 稍後閱讀的文章：原文的發布時間（publishedAt 是加入清單的時間） */

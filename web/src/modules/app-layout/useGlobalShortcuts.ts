@@ -47,7 +47,7 @@ export function useGlobalShortcuts({
 
       switch (e.key) {
         case 'Escape':
-          // 有 modal/燈箱開著時交給 Radix 關閉，不要同時退出目前文章
+          // 有 modal/燈箱開著時由它們自己關閉，不要同時退出目前文章
           if (nav.overlayOpen) return
           if (showDiscover) closeDiscover()
           else closeEntry()

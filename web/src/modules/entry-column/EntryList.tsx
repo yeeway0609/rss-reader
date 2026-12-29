@@ -143,7 +143,7 @@ export function EntryList({
   return (
     <div
       className="relative w-full select-none"
-      // 對應 Folo list.tsx:80-84：攔下 ArrowUp/ArrowDown 的原生捲動，方向鍵交給自家 j/k 導航
+      // 攔下 ArrowUp/ArrowDown 的原生捲動，交給 useGlobalShortcuts
       onKeyDown={(e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') e.preventDefault()
       }}

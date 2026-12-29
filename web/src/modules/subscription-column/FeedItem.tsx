@@ -26,7 +26,7 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
   const isSelected = dnd.selectedFeedIds.includes(feed.id)
   const isRenaming = dnd.renamingFeedId === feed.id
   const rowRef = useRef<HTMLDivElement>(null)
-  // 從文章欄觸發時這列可能在畫面外，等資料夾展開動畫跑完再捲進可視範圍
+  // 按 E 改名時這列可能在畫面外，等資料夾展開動畫跑完再捲進可視範圍
   useEffect(() => {
     if (!isRenaming) return
     const timer = setTimeout(() => rowRef.current?.scrollIntoView({ block: 'nearest' }), 300)

@@ -110,7 +110,7 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
       } catch {
         return // 網路暫時不通就等下一輪
       }
-      // 後端排序是 published_at DESC, id DESC（db.js:159），用同一組鍵判斷「更新」
+      // 後端排序是 published_at DESC, id DESC，用同一組鍵判斷「更新」
       const fresh = firstPage.filter((e) =>
         e.publishedAt > head.publishedAt || (e.publishedAt === head.publishedAt && e.id > head.id))
       if (!fresh.length) return

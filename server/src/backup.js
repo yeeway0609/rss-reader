@@ -1,8 +1,5 @@
-// 每日備份：排程跑在容器內，產出成對的 .db 與 .opml。
+// 每日備份：排程跑在容器內，產出成對的 .db 與 .opml，不必在 host 另外設 cron。
 // 設定了物件儲存（S3 / R2）就上傳過去，否則寫在本機 BACKUP_DIR。
-// 排程之所以不放在 host 的 cron：repo 所在的目錄受 macOS TCC 保護，
-// /usr/sbin/cron 沒有「完全取硬碟存取權」會靜默失敗（Operation not permitted）。
-// 容器不受 TCC 管轄，排程放這裡才不會哪天默默停擺。
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'

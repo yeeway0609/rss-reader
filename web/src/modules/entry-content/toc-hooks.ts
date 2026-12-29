@@ -40,7 +40,7 @@ export interface ITocItem {
 /** 被 CSS 藏起來的元素（display: none）沒有 client rect，位置算不出來、也捲不過去 */
 const isRendered = (el: Element | null) => !!el && el.getClientRects().length > 0
 
-/* 翻譯後的內文每個標題後面會多一個譯文標題（.fl-translation，見 server/src/translate.js）。
+/* 翻譯後的內文每個標題後面會多一個譯文標題（.fl-translation，見 lib/translation.ts）。
  * 只收畫面上看得到的：雙語對照時用原文標題（譯文那個略過，免得每個標題出現兩次），
  * 只顯示譯文時原文被藏起來，改用譯文標題 */
 function visibleHeadings(root: HTMLElement): HTMLHeadingElement[] {
@@ -154,7 +154,7 @@ export function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | 
   }, [scrollElement, toc, headingTopsVersion])
 
   const handleScrollTo = useCallback((_i: number, $el: HTMLElement | null) => {
-    // scrollIntoView 交給瀏覽器捲動所有可捲祖先，最可靠；偏移用 scroll-margin-top（見內文 prose-headings:scroll-mt-6；header 在捲動區外，只需留一點空隙）
+    // 偏移用 scroll-margin-top（見內文 prose-headings:scroll-mt-6；header 在捲動區外，只需留一點空隙）
     $el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 

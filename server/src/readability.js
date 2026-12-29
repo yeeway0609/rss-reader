@@ -28,10 +28,8 @@ export async function fetchPage(url) {
   }
 }
 
-/**
- * 從網頁 HTML 抽出正文；document 另外回傳，呼叫端可以再讀 <meta>。
- * Readability 會改動 DOM，meta 要在呼叫之前讀，所以這裡分兩步：先 parse 再 extract
- */
+/** 把網頁 HTML 解析成 document，圖片與連結轉成絕對網址。
+ *  跟 extractArticle 分兩步：Readability 會改動 DOM，要讀 <meta> 的呼叫端得在抽正文之前讀 */
 export function parsePage(html, pageUrl) {
   const { document } = parseHTML(html)
   // 相對路徑轉絕對，圖片才會正常顯示

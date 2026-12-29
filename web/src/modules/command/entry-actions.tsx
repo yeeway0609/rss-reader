@@ -36,7 +36,7 @@ export interface ActionDef {
   run: (entry: EntrySummary) => void
 }
 
-/** 全部可用動作（工具欄與選單共用）。readability 是閱讀面板的本地狀態，由 EntryContent 另行處理 */
+/** 全部可用動作（工具欄與選單共用）。readability、翻譯、字級縮放是閱讀面板的本地狀態，見 reader-actions.tsx */
 export function useEntryActions() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -189,11 +189,10 @@ export function useEntryActions() {
     }
   }, [ctx, queryClient, t])
 
-  /** 右鍵／長按／⋯ 更多選單的項目組合。feed 層級操作（改名、移動、取消跟隨）只放 sidebar。
-   * 分四組，組間加分隔線：看內容（翻譯、影像圖庫）→ 這篇的狀態（收藏、已讀）→ 連結 → 批次標已讀。
-   * mediaCard：媒體牆卡片精簡版——不放以上/以下標為已讀（牆面無線性順序），
-   * 也不放影像圖庫（直接點卡片就是開燈箱）。
-   * translatable：社群貼文在列表裡直接翻，選單放翻譯開關（手機沒有 hover 列，只能從這裡翻） */
+  /** 右鍵／長按／⋯ 更多選單的項目組合，各組之間加分隔線。feed 層級操作（改名、移動、取消跟隨）只放 sidebar。
+   *  mediaCard：媒體牆卡片精簡版——不放以上/以下標為已讀（牆面無線性順序），
+   *  也不放影像圖庫（直接點卡片就是開燈箱）。
+   *  translatable：社群貼文在列表裡直接翻，選單放翻譯開關（手機沒有 hover 列，只能從這裡翻） */
   const buildEntryMenu = (entry: EntrySummary, { mediaCard = false, translatable = false } = {}): MenuItem[] => {
     const item = (id: string): MenuItem | null => {
       const a = getAction(id)
