@@ -1,7 +1,7 @@
 import Parser from 'rss-parser'
 import sanitizeHtml from 'sanitize-html'
 import { parseHTML } from 'linkedom'
-import { allFeedRows, db, insertEntry, setFeedFetchResult } from './db.js'
+import { allFeedRows, insertEntry, setFeedFetchResult } from './db.js'
 import { prefetchImages } from './img-cache.js'
 import { fetchText } from './fetch-text.js'
 
@@ -224,26 +224,6 @@ export function preserveLineBreaks(html) {
     if (!p.childNodes.length) p.remove()
   }
   return root.innerHTML
-}
-
-/** 資料庫裡的 Threads 貼文也還原換行（伺服器啟動時跑）。
- *  也處理先前版本轉成兩個 <br> 的分段（還原成 \n\n 再轉一次）；轉完的不含 \n 也沒有連續 <br>，不會再動 */
-export function migrateThreadsLineBreaks() {
-  const rows = db.prepare(`
-    SELECT e.id, e.content, f.url FROM entries e JOIN feeds f ON f.id = e.feed_id
-    WHERE f.url LIKE '%threads/%' AND (instr(e.content, char(10)) > 0 OR instr(e.content, '<br><br>') > 0)
-  `).all()
-  const update = db.prepare('UPDATE entries SET content = ? WHERE id = ?')
-  let changed = 0
-  for (const row of rows) {
-    if (!isThreadsFeed(row.url)) continue
-    const next = preserveLineBreaks(row.content.replace(/(?:<br>){2,}/g, '\n\n'))
-    if (next !== row.content) {
-      update.run(next, row.id)
-      changed++
-    }
-  }
-  if (changed) console.log(`[threads] 還原換行：${changed} 則貼文`)
 }
 
 function toEntry(feed, item) {

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { db, getFeed, queryEntries } from '../src/db.js'
+import { db, queryEntries } from '../src/db.js'
 import {
-  sanitizeEntryHtml, preserveLineBreaks, fetchFeed, refreshFeeds, migrateThreadsLineBreaks, previewFeed,
+  sanitizeEntryHtml, preserveLineBreaks, fetchFeed, refreshFeeds, previewFeed,
 } from '../src/fetcher.js'
 import { addFeed, resetDb } from './helpers/db.js'
 import { startServer } from './helpers/http.js'
@@ -209,22 +209,5 @@ describe('previewFeed', () => {
   it('網頁裡也找不到 feed 時丟出可讀的錯誤', async () => {
     routes.set('/blog', '<!doctype html><html><head></head></html>')
     await expect(previewFeed(`${server.url}/blog`)).rejects.toThrow(/找不到 feed 連結/)
-  })
-})
-
-describe('migrateThreadsLineBreaks', () => {
-  it('把資料庫裡舊的 Threads 貼文轉成新格式，其他 feed 不動', () => {
-    const threads = addFeed({ url: 'https://rsshub.app/threads/someone' })
-    const other = addFeed({ url: 'https://example.com/feed' })
-    const insert = db.prepare("INSERT INTO entries (feed_id, guid, content, published_at) VALUES (?, ?, ?, 1)")
-    insert.run(threads, 'raw', '<p>a\nb</p>')
-    insert.run(threads, 'old-format', '<p>a<br><br>b</p>')
-    insert.run(other, 'x', '<p>a\nb</p>')
-    migrateThreadsLineBreaks()
-    const content = (guid) => db.prepare('SELECT content FROM entries WHERE guid = ?').get(guid).content
-    expect(content('raw')).toBe('<p>a<br>b</p>')
-    expect(content('old-format')).toBe('<p>a</p><p>b</p>')
-    expect(content('x')).toBe('<p>a\nb</p>')
-    expect(getFeed(threads)).toBeDefined()
   })
 })

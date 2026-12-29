@@ -22,7 +22,15 @@ db.exec(`
     group_name TEXT NOT NULL,
     folder TEXT,
     last_fetched_at INTEGER,
-    last_error TEXT
+    last_error TEXT,
+    -- 頻道圖（Threads/Twitter 等社群 feed 的用戶頭貼）
+    image TEXT,
+    -- 只給摘要的 feed，打開文章時自動用全文模式抓原文
+    auto_readability INTEGER NOT NULL DEFAULT 0,
+    -- 打開這個 feed 的文章時自動翻譯
+    auto_translate INTEGER NOT NULL DEFAULT 0,
+    -- 'rss' 一般訂閱；'read_later' 稍後閱讀（內建、不抓取、不匯出、不清理）
+    kind TEXT NOT NULL DEFAULT 'rss'
   );
 
   CREATE TABLE IF NOT EXISTS entries (
@@ -38,6 +46,14 @@ db.exec(`
     published_at INTEGER NOT NULL,
     read INTEGER NOT NULL DEFAULT 0,
     starred INTEGER NOT NULL DEFAULT 0,
+    -- JSON 陣列 [{url, type}]，供 Pictures 瀑布牆與 SocialMedia 圖片網格使用
+    media TEXT,
+    -- Readability 抓取的原文全文快取（對應 Folo entries.source_content）
+    readability_content TEXT,
+    -- 稍後閱讀的文章來自各個網站，列表的來源名稱用網站名稱而不是 feed 標題
+    site_name TEXT,
+    -- 稍後閱讀的 published_at 是加入清單的時間（列表照它排序），原文發布時間另存
+    original_published_at INTEGER,
     UNIQUE(feed_id, guid)
   );
 
@@ -45,25 +61,6 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_entries_feed ON entries(feed_id, published_at DESC);
   CREATE INDEX IF NOT EXISTS idx_entries_read ON entries(read);
 `)
-
-// media：JSON 陣列 [{url, type}]，供 Pictures 瀑布牆與 SocialMedia 圖片網格使用
-const entryCols = db.prepare("SELECT name FROM pragma_table_info('entries')").all().map((c) => c.name)
-if (!entryCols.includes('media')) db.exec('ALTER TABLE entries ADD COLUMN media TEXT')
-// readability_content：Readability 抓取的原文全文快取（對應 Folo entries.source_content）
-if (!entryCols.includes('readability_content')) db.exec('ALTER TABLE entries ADD COLUMN readability_content TEXT')
-// feeds.image：頻道圖（Threads/Twitter 等社群 feed 的用戶頭貼）
-const feedCols = db.prepare("SELECT name FROM pragma_table_info('feeds')").all().map((c) => c.name)
-if (!feedCols.includes('image')) db.exec('ALTER TABLE feeds ADD COLUMN image TEXT')
-// feeds.auto_readability：只給摘要的 feed，打開文章時自動用全文模式抓原文
-if (!feedCols.includes('auto_readability')) db.exec('ALTER TABLE feeds ADD COLUMN auto_readability INTEGER NOT NULL DEFAULT 0')
-// feeds.auto_translate：打開這個 feed 的文章時自動翻譯
-if (!feedCols.includes('auto_translate')) db.exec('ALTER TABLE feeds ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 0')
-// feeds.kind：'rss' 一般訂閱；'read_later' 稍後閱讀（內建、不抓取、不匯出、不清理）
-if (!feedCols.includes('kind')) db.exec("ALTER TABLE feeds ADD COLUMN kind TEXT NOT NULL DEFAULT 'rss'")
-// 稍後閱讀的文章來自各個網站，列表的來源名稱用網站名稱而不是 feed 標題；
-// published_at 存的是加入清單的時間（列表照它排序），原文發布時間另存
-if (!entryCols.includes('site_name')) db.exec('ALTER TABLE entries ADD COLUMN site_name TEXT')
-if (!entryCols.includes('original_published_at')) db.exec('ALTER TABLE entries ADD COLUMN original_published_at INTEGER')
 
 // translations：條目譯文快取。hash 是原文 HTML 的雜湊，原文變了（例如全文重抓）就當作沒快取
 db.exec(`
