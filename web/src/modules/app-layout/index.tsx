@@ -127,6 +127,7 @@ export default function App() {
 
   nav.selectedId = selectedEntryId
   nav.selectEntry = selectEntry
+  nav.closeEntry = closeEntry
   nav.setView = useCallback((v: ViewName) => changeSelection({ view: v }), [changeSelection])
 
   useTranslationPrefetch(Boolean(settings.translation.baseUrl && settings.translation.model))

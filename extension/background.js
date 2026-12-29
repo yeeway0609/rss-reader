@@ -28,6 +28,8 @@ async function savePage(tab) {
   if (!tab?.url || !/^https?:/i.test(tab.url)) {
     return report(tab, 'error', '這個分頁不是網頁，沒辦法存')
   }
+  // 抓原始碼前就要開始轉：網頁還沒載完時會等它載完，這段沒反應會以為沒按到
+  startSpinner(tab)
   return save({ url: tab.url, html: await captureHtml(tab.id) }, tab)
 }
 
@@ -51,7 +53,7 @@ async function save(body, tab) {
   }
   const server = SERVER
 
-  setBadge(tab, '…', '#6b7280')
+  startSpinner(tab)
   let res
   try {
     res = await fetch(`${server}/api/service/read-later`, {
@@ -81,6 +83,7 @@ async function save(body, tab) {
 
 /** 結果顯示在按鈕的徽章上；失敗另外跳系統通知，免得沒注意到 */
 function report(tab, kind, message) {
+  stopSpinner(tab)
   if (kind === 'error') {
     setBadge(tab, '!', '#dc2626', message)
     chrome.notifications.create({
@@ -94,6 +97,52 @@ function report(tab, kind, message) {
   }
 }
 
+const ICONS = { 16: 'icons/16.png', 32: 'icons/32.png' }
+const SPINNER_SIZE = 32
+const spinners = new Map()
+
+/** 儲存中：按鈕圖示換成轉圈圈，直到 report() 顯示結果 */
+function startSpinner(tab) {
+  const tabId = tab?.id
+  if (tabId == null || spinners.has(tabId)) return
+  clearTimeout(badgeTimers.get(tabId))
+  chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {})
+  chrome.action.setTitle({ tabId, title: '正在存進稍後閱讀…' }).catch(() => {})
+  const ctx = new OffscreenCanvas(SPINNER_SIZE, SPINNER_SIZE).getContext('2d', { willReadFrequently: true })
+  let turn = 0
+  const draw = () => {
+    chrome.action.setIcon({ tabId, imageData: spinnerFrame(ctx, turn) }).catch(() => {})
+    turn = (turn + 1 / 12) % 1
+  }
+  draw()
+  spinners.set(tabId, setInterval(draw, 80))
+}
+
+function stopSpinner(tab) {
+  const tabId = tab?.id
+  if (!spinners.has(tabId)) return
+  clearInterval(spinners.get(tabId))
+  spinners.delete(tabId)
+  chrome.action.setIcon({ tabId, path: ICONS }).catch(() => {})
+}
+
+/** turn：0–1，轉到第幾圈的哪裡 */
+function spinnerFrame(ctx, turn) {
+  const center = SPINNER_SIZE / 2
+  const arc = (color, from, to) => {
+    ctx.beginPath()
+    ctx.strokeStyle = color
+    ctx.arc(center, center, center - 4, from * 2 * Math.PI, to * 2 * Math.PI)
+    ctx.stroke()
+  }
+  ctx.clearRect(0, 0, SPINNER_SIZE, SPINNER_SIZE)
+  ctx.lineWidth = 5
+  ctx.lineCap = 'round'
+  arc('rgba(128, 128, 128, 0.35)', 0, 1)
+  arc('#ff6a1a', turn, turn + 0.3)
+  return ctx.getImageData(0, 0, SPINNER_SIZE, SPINNER_SIZE)
+}
+
 const badgeTimers = new Map()
 
 function setBadge(tab, text, color, title) {
@@ -103,7 +152,6 @@ function setBadge(tab, text, color, title) {
   chrome.action.setBadgeText({ tabId, text })
   chrome.action.setTitle({ tabId, title: title ?? '加入稍後閱讀' })
   clearTimeout(badgeTimers.get(tabId))
-  if (text === '…') return
   // 幾秒後清掉，按鈕回到原樣
   badgeTimers.set(tabId, setTimeout(() => {
     chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {})

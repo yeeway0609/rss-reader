@@ -48,6 +48,8 @@ export interface EntrySummary {
   feedHtmlUrl: string | null
   feedImage: string | null
   content?: string
+  /** 只存在前端快取：已經移除，列表不顯示（見 entry-state.ts 的 removeFromEntriesCache） */
+  removed?: true
 }
 
 export interface EntryFull extends EntrySummary {

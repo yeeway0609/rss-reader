@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, type EntrySummary, type Feed } from '@/api'
 import { nav } from '@/lib/nav'
-import { markEntriesRead, setEntryState } from '@/lib/entry-state'
+import { markEntriesRead, removeFromEntriesCache, setEntryState } from '@/lib/entry-state'
 import { updateFeeds } from '@/lib/feed-mutations'
 import { MenuItem } from '@/components/ui/context-menu'
 import { isEntryTranslationOn, toggleEntryTranslation } from '@/lib/translation'
@@ -140,14 +140,11 @@ export function useEntryActions() {
           confirmText: t('lite.read_later.remove'),
           danger: true,
         })) return
-        // 正在看的這篇被移除，就像刪信一樣跳到下一篇（沒有下一篇就上一篇）
-        const idx = nav.entries.findIndex((e) => e.id === entry.id)
-        const next = nav.selectedId === entry.id ? (nav.entries[idx + 1] ?? nav.entries[idx - 1]) : undefined
         api.deleteReadLater(entry.id)
           .then(() => {
-            if (next) nav.selectEntry(next.id)
-            queryClient.invalidateQueries({ queryKey: ['entries'] })
-            queryClient.invalidateQueries({ queryKey: ['feeds'] })
+            // 正在看的這篇被移除就關掉閱讀頁。不跳到下一篇：打開就會標成已讀，還沒要看的文章會跟著變已讀
+            if (nav.selectedId === entry.id) nav.closeEntry()
+            removeFromEntriesCache(queryClient, entry.id)
             toast.success(t('lite.read_later.removed'))
           })
           .catch((err: Error) => toast.error(err.message))

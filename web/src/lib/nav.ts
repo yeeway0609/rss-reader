@@ -6,6 +6,7 @@ export const nav = {
   entries: [] as EntrySummary[],
   selectedId: null as number | null,
   selectEntry: (_id: number) => {},
+  closeEntry: () => {},
   setView: (_view: ViewName) => {},
   readerEl: null as HTMLElement | null,
   listEl: null as HTMLElement | null,

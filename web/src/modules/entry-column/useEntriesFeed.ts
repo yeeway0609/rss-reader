@@ -157,7 +157,7 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
     }),
   })
 
-  const entries = useMemo(() => entriesQuery.data?.pages.flat() ?? [], [entriesQuery.data])
+  const entries = useMemo(() => entriesQuery.data?.pages.flat().filter((e) => !e.removed) ?? [], [entriesQuery.data])
 
   const readBatcher = useMemo(() => createReadBatcher(api.markReadBatch, () => {
     queryClient.invalidateQueries({ queryKey: ['feeds'] })

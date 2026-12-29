@@ -128,6 +128,43 @@ test('稍後閱讀：用 API 存網址，背景抓到全文後在列表與閱讀
   await expect(page.getByText('Saved paragraph 0 with enough words')).toBeVisible()
 })
 
+test('稍後閱讀：移除正在看的文章後不會跳到下一篇，剛讀過的仍留在列表上', async ({ page, request }) => {
+  const feeds = await (await request.get('/api/feeds')).json() as { id: number; url: string; kind: string }[]
+  const fixtureBase = new URL(feeds.find((f) => f.url.endsWith('/articles.xml'))!.url).origin
+  const readLaterId = feeds.find((f) => f.kind === 'read_later')!.id
+  const settings = await (await request.get('/api/settings')).json() as object
+  await request.put('/api/settings', { data: { ...settings, unreadOnly: true } })
+  try {
+    for (const name of ['third', 'second', 'first']) {
+      await request.post('/api/service/read-later', { data: { url: `${fixtureBase}/page/${name}` } })
+    }
+    const row = (name: string) => page.locator('[data-entry-id]', { hasText: `Saved: ${name}` })
+    await expect(async () => {
+      await page.goto(`/timeline/articles/${readLaterId}`)
+      for (const name of ['first', 'second', 'third']) await expect(row(name)).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
+
+    await row('third').click()
+    await expect(page).toHaveURL(/\/\d+\/\d+$/)
+    await row('first').click()
+    await expect(page.getByRole('link', { name: 'Saved: first' })).toBeVisible()
+    await row('first').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: '從稍後閱讀移除' }).click()
+
+    await expect(row('first')).toHaveCount(0)
+    await expect(page).toHaveURL(new RegExp(`/timeline/articles/${readLaterId}$`))
+    await page.waitForLoadState('networkidle')
+    await expect(row('third')).toBeVisible()
+    const entries = await (await request.get(`/api/entries?feedId=${readLaterId}`)).json() as { title: string; read: number }[]
+    expect(entries.find((e) => e.title === 'Saved: second')!.read).toBe(0)
+    expect(entries.some((e) => e.title === 'Saved: first')).toBe(false)
+  } finally {
+    await request.put('/api/settings', { data: settings })
+    const left = await (await request.get(`/api/entries?feedId=${readLaterId}`)).json() as { id: number; title: string }[]
+    for (const e of left) if (/Saved: (first|second|third)/.test(e.title)) await request.delete(`/api/read-later/${e.id}`)
+  }
+})
+
 test('按需載入的頁面：設定、發現都打得開', async ({ page }) => {
   await sidebar(page).getByRole('button', { name: '設定', exact: true }).click()
   await expect(page.getByText('介面語言')).toBeVisible()

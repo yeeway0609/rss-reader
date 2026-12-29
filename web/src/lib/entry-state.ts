@@ -47,6 +47,20 @@ export const setEntryState = (queryClient: QueryClient, id: number, state: Entry
 export const markEntriesRead = (queryClient: QueryClient, ids: number[]) =>
   api.markReadBatch(ids).then(() => syncAfterChange(queryClient, ids, { read: true }))
 
+/** 文章已從伺服器移除：只從目前的列表拿掉這一篇，其他剛讀過的留在原位（理由同檔案開頭）。
+ *  做記號而不是真的從分頁裡抽掉：useEntriesFeed 靠「最後一頁滿不滿」判斷還有沒有下一頁 */
+export function removeFromEntriesCache(queryClient: QueryClient, id: number) {
+  queryClient.setQueriesData<EntriesData>(
+    { queryKey: ['entries'] },
+    (data) => data && {
+      ...data,
+      pages: data.pages.map((page) => page.map((e) => (e.id === id ? { ...e, removed: true } : e))),
+    },
+  )
+  queryClient.invalidateQueries({ queryKey: ['entries'], refetchType: 'none' })
+  queryClient.invalidateQueries({ queryKey: ['feeds'] })
+}
+
 /** 訂閱源、文章這類「伺服器上的資料變了」時要重抓的快取。
  *  不要用不帶 key 的 invalidateQueries()：它會連翻譯、全文、設定、RSSHub 清單也一起白抓一次 */
 export const FEED_DATA_KEYS = [['feeds'], ['entries'], ['entry'], ['data-stats']] as const
