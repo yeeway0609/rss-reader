@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- 前面有 Cloudflare Access：manifest 預設不帶 cookie 會被導去登入頁，要明確帶上憑證 -->
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <!-- icon 的 PNG 要存成 16-bit：iOS 深色主畫面會把單色底的 8-bit icon 自動改成黑底，16-bit 的不動 -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />

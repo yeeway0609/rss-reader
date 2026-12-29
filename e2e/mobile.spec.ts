@@ -60,3 +60,12 @@ test('手機版：閱讀頁左右滑動換篇，螢幕邊緣起手的滑動不�
   await page.goBack()
   await expect(page).toHaveURL(/\/timeline\/articles\/all$/)
 })
+
+test('主畫面 icon 是 16-bit PNG，iOS 深色模式才不會改成黑底', async ({ request }) => {
+  for (const path of ['/apple-touch-icon.png', '/icon-192.png', '/icon-512.png']) {
+    const res = await request.get(path)
+    expect(res.headers()['content-type'], path).toBe('image/png')
+    // PNG 檔頭第 24 個 byte 是 bit depth
+    expect((await res.body())[24], path).toBe(16)
+  }
+})
