@@ -8,8 +8,8 @@ import { allImageUrls, dataDir } from './db.js'
  * 抓文章時趁網址還有效先存下來，/api/img 優先讀快取。
  * key 用 pathname：重抓時簽章參數會變，同一張圖的路徑不變 */
 
-/** 白名單限定網域，避免 /api/img 變成 SSRF 開放代理 */
-export const IMG_PROXY_ALLOW = /^https:\/\/[^/]+\.(cdninstagram\.com|fbcdn\.net)\//
+/** 要跟 web/src/api.ts 的 CORP_BLOCKED 一致。白名單限定網域，避免 /api/img 變成 SSRF 開放代理 */
+export const IMG_PROXY_ALLOW = /^https:\/\/([^/]+\.(cdninstagram\.com|fbcdn\.net)|claude\.dev)\//
 
 const MAX_BYTES = 200 * 1024 * 1024
 const PREFETCH_CONCURRENCY = 4

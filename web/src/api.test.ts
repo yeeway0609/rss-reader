@@ -6,6 +6,7 @@ const IG = 'https://scontent-tpe1-1.cdninstagram.com/v/a.jpg?oe=1&x=2'
 describe('圖片網址', () => {
   it('IG/FB CDN 的圖走同源代理，其他照舊', () => {
     expect(proxyImage(IG)).toBe(`/api/img?url=${encodeURIComponent(IG)}`)
+    expect(proxyImage('https://claude.dev/media/a.jpg')).toBe(`/api/img?url=${encodeURIComponent('https://claude.dev/media/a.jpg')}`)
     expect(proxyImage('https://a.example/i.jpg')).toBe('https://a.example/i.jpg')
     expect(proxyImage(null)).toBeNull()
     // 網域只是剛好包含字樣的不算

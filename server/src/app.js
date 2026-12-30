@@ -129,7 +129,7 @@ app.post('/api/mark-all-read', async (c) => {
   return c.json({ ok: true, changed: result.changes })
 })
 
-/* 圖片代理：IG/FB CDN（Threads 頭貼與貼圖）回應帶 Cross-Origin-Resource-Policy: same-origin，
+/* 圖片代理：IG/FB CDN（Threads 頭貼與貼圖）與 claude.dev 回應帶 Cross-Origin-Resource-Policy: same-origin，
  * 瀏覽器拒絕跨站嵌入，必須由後端轉一手變成同源。先讀快取（網址過期後只剩快取可用） */
 app.get('/api/img', async (c) => {
   const url = String(c.req.query('url') ?? '')

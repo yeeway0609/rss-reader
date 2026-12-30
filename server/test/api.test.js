@@ -204,7 +204,7 @@ describe('資料管理', () => {
 
 describe('圖片代理', () => {
   it('只代理白名單網域（避免變成 SSRF 開放代理）', async () => {
-    for (const url of ['http://127.0.0.1/a.jpg', 'https://evil.example/a.jpg', 'https://fbcdn.net.evil.example/a.jpg']) {
+    for (const url of ['http://127.0.0.1/a.jpg', 'https://evil.example/a.jpg', 'https://fbcdn.net.evil.example/a.jpg', 'https://claude.dev.evil.example/a.jpg']) {
       expect((await get(`/api/img?url=${encodeURIComponent(url)}`)).statusCode).toBe(400)
     }
   })

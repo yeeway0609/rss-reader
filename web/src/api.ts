@@ -112,9 +112,9 @@ function parseMedia(raw: unknown): MediaItem[] {
   try { return JSON.parse(raw) as MediaItem[] } catch { return [] }
 }
 
-/* IG/FB CDN 的圖帶 CORP: same-origin，瀏覽器拒絕跨站嵌入 → 走後端 /api/img 同源代理。
+/* IG/FB CDN 與 claude.dev 的圖帶 CORP: same-origin，瀏覽器拒絕跨站嵌入 → 走後端 /api/img 同源代理。
  * 影片不代理（後端會整檔緩衝進記憶體，且不支援 range） */
-const CORP_BLOCKED = /^https:\/\/[^/]+\.(cdninstagram\.com|fbcdn\.net)\//
+const CORP_BLOCKED = /^https:\/\/([^/]+\.(cdninstagram\.com|fbcdn\.net)|claude\.dev)\//
 export function proxyImage(url: string): string
 export function proxyImage(url: string | null | undefined): string | null
 export function proxyImage(url: string | null | undefined): string | null {
