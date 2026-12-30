@@ -336,3 +336,8 @@ body {
 .prose a {
   overflow-wrap: anywhere;
 }
+
+/* 寬表格在自己的框裡橫捲（見 lib/wrap-tables.ts）；手機的滑動換篇會讓給可橫捲的元素 */
+.table-scroll {
+  overflow-x: auto;
+}

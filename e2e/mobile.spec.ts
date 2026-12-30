@@ -61,6 +61,25 @@ test('手機版：閱讀頁左右滑動換篇，螢幕邊緣起手的滑動不�
   await expect(page).toHaveURL(/\/timeline\/articles\/all$/)
 })
 
+test('手機版：寬表格在自己的框裡橫捲，不會變成換篇', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('main').getByText('Rust 2026 roadmap').click()
+  await expect(page).toHaveURL(/\/timeline\/articles\/all\/\d+$/)
+  const back = page.getByRole('button', { name: '返回' })
+  await expect.poll(async () => (await back.boundingBox())?.x ?? 999).toBeLessThan(10)
+  const url = page.url()
+  const width = page.viewportSize()!.width
+
+  const box = page.locator('.table-scroll')
+  const rect = (await box.boundingBox())!
+  expect(rect.x + rect.width).toBeLessThanOrEqual(width)
+
+  await swipe(page, width - 60, 60, rect.y + rect.height / 2)
+  await expect.poll(() => box.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await page.waitForTimeout(400)
+  expect(page.url()).toBe(url)
+})
+
 test('主畫面 icon 是 16-bit PNG，iOS 深色模式才不會改成黑底', async ({ request }) => {
   for (const path of ['/apple-touch-icon.png', '/icon-192.png', '/icon-512.png']) {
     const res = await request.get(path)

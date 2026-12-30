@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { api, proxyContentImages } from '@/api'
 import { nav } from '@/lib/nav'
 import { autolink } from '@/lib/autolink'
+import { wrapTables } from '@/lib/wrap-tables'
 import { useSettings } from '@/atoms/settings'
 import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
@@ -124,9 +125,9 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   const entry = entryQuery.data
   const baseContent = showingReadability ? readabilityQuery.data!.content : entry?.content
   const rawContent = translatedContent ?? baseContent
-  // IG/FB CDN 圖片（CORP 擋跨站嵌入）換成 /api/img 同源代理；純文字網址補成可點的 <a>
+  // IG/FB CDN 圖片（CORP 擋跨站嵌入）換成 /api/img 同源代理；純文字網址補成可點的 <a>；寬表格可橫捲
   const displayContent = useMemo(
-    () => (rawContent ? autolink(proxyContentImages(rawContent)) : rawContent),
+    () => (rawContent ? wrapTables(autolink(proxyContentImages(rawContent))) : rawContent),
     [rawContent],
   )
   // 內文實際顯示的字數：去掉 HTML 標籤與空白，只算看得到的文字。用翻譯前的內容算，譯文不重複計

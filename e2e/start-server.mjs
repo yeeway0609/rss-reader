@@ -20,9 +20,12 @@ const item = (base, { guid, title, body, hoursAgo, extra = '' }) => `<item><guid
 const rss = (title, base, items) => `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
 <channel><title>${title}</title><link>${base}</link><description>${title}</description>${items.join('')}</channel></rss>`
 
+// 手機寬度放不下的表格
+const WIDE_TABLE = `<table><tbody><tr>${Array.from({ length: 10 }, (_, i) => `<td>$${i}00,000</td>`).join('')}</tr></tbody></table>`
+
 const feeds = (base) => ({
   '/articles.xml': rss('Dev Blog', base, [
-    item(base, { guid: 'a1', title: 'Rust 2026 roadmap', hoursAgo: 1, body: '<p>The Rust team published a new roadmap.</p><p>Read <a href="https://rust-lang.org">the blog</a> for details.</p>' }),
+    item(base, { guid: 'a1', title: 'Rust 2026 roadmap', hoursAgo: 1, body: '<p>The Rust team published a new roadmap.</p><p>Read <a href="https://rust-lang.org">the blog</a> for details.</p>' + WIDE_TABLE }),
     item(base, { guid: 'a2', title: 'Understanding SQLite WAL', hoursAgo: 2, body: '<p>WAL mode lets readers and writers work together.</p><pre><code>PRAGMA journal_mode = WAL;</code></pre>' }),
     item(base, { guid: 'a3', title: 'CSS anchor positioning', hoursAgo: 3, body: '<p>Anchor positioning is finally here.</p>' }),
   ]),
