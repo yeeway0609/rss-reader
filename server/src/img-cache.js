@@ -20,11 +20,12 @@ mkdirSync(cacheDir, { recursive: true })
 const keyOf = (url) => createHash('sha1').update(new URL(url).pathname).digest('hex')
 
 /* 不另存 Content-Type，從檔頭判斷 */
-function sniffType(buf) {
+export function sniffType(buf) {
   if (buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg'
   if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp'
   if (buf.toString('ascii', 1, 4) === 'PNG') return 'image/png'
   if (buf.toString('ascii', 0, 3) === 'GIF') return 'image/gif'
+  if (buf.length > 4 && buf.readUInt32BE(0) === 0x00000100) return 'image/x-icon'
   if (buf.toString('ascii', 4, 8) === 'ftyp') return buf.toString('ascii', 8, 12) === 'avif' ? 'image/avif' : 'image/heic'
   return 'application/octet-stream'
 }

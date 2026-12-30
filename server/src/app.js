@@ -21,6 +21,7 @@ import { prefetchTranslations, prepareEntryTranslation, testTranslation, Transla
 import { importOpml, buildOpml, OpmlError } from './opml.js'
 import { runBackup, s3Config } from './backup.js'
 import { testConnection, listObjects } from './s3.js'
+import { getFavicon } from './favicon.js'
 import { IMG_PROXY_ALLOW, readCachedImage, fetchAndCacheImage, pruneImageCache } from './img-cache.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -141,6 +142,21 @@ app.get('/api/img', async (c) => {
   } catch (err) {
     return c.json({ error: errorText(err) }, 502)
   }
+})
+
+/** 網站 icon；沒有就回 404（不附圖），前端改顯示字母頭像 */
+app.get('/api/favicon', async (c) => {
+  const host = String(c.req.query('host') ?? '').toLowerCase()
+  if (!/^[a-z\d.-]+(:\d+)?$/.test(host)) return c.json({ error: 'host 格式不對' }, 400)
+  const icon = await getFavicon(host)
+  if (!icon) return c.json({ error: '沒有 icon' }, 404, { 'Cache-Control': 'public, max-age=3600' })
+  return c.body(icon.buf, 200, {
+    'Content-Type': icon.type,
+    'Cache-Control': 'public, max-age=86400',
+    // SVG 可以帶 script：直接開這個網址時不准執行
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    'X-Content-Type-Options': 'nosniff',
+  })
 })
 
 app.get('/api/data/stats', (c) => c.json(getDataStats()))

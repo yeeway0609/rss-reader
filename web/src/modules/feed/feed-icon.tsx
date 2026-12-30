@@ -1,12 +1,12 @@
 import * as AvatarPrimitive from '@radix-ui/react-avatar'
 import { cn } from '@/lib/cn'
 
-// 用 DuckDuckGo 的公開 favicon 服務，失敗時退回字母頭像
+// 後端代抓網站的 icon（server/src/favicon.js），沒有就回 404，退回字母頭像
 export function faviconSrc(siteUrl: string | null | undefined): string | null {
   if (!siteUrl) return null
   try {
     const { host } = new URL(siteUrl)
-    return `https://icons.duckduckgo.com/ip3/${host}.ico`
+    return host ? `/api/favicon?host=${encodeURIComponent(host)}` : null
   } catch {
     return null
   }

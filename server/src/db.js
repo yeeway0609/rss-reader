@@ -375,6 +375,22 @@ export function getDataStats() {
 }
 
 /** 文章媒體與訂閱源頭貼的所有網址；圖片快取清理時，不在這裡的檔案就是沒用的 */
+/** host 屬於某個訂閱源或已存的文章時，回傳那個網站的 origin，否則 null */
+export function originOfHost(host) {
+  const urls = db.prepare(`
+    SELECT html_url AS url FROM feeds WHERE html_url LIKE ?1 OR html_url LIKE ?2
+    UNION ALL SELECT url FROM feeds WHERE url LIKE ?1 OR url LIKE ?2
+    UNION ALL SELECT url FROM entries WHERE url LIKE ?1 OR url LIKE ?2
+  `)
+  for (const { url } of urls.iterate(`https://${host}%`, `http://${host}%`)) {
+    try {
+      const u = new URL(url)
+      if (u.host === host) return u.origin
+    } catch { /* 壞掉的網址略過 */ }
+  }
+  return null
+}
+
 export function allImageUrls() {
   const urls = []
   for (const { media } of db.prepare('SELECT media FROM entries WHERE media IS NOT NULL').all()) {
