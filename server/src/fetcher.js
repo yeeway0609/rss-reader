@@ -52,9 +52,17 @@ export const ENTRY_ID_PREFIX = 'entry-'
 
 const stripHash = (url) => url.split('#')[0]
 
+// 相對路徑補成絕對網址：留著的話瀏覽器會拿閱讀器自己的網域去找，圖片全破。
+// 已經有 scheme 的原樣保留，不讓 new URL() 改寫編碼
+function absoluteUrl(url, base) {
+  if (!url || !base || /^\s*[a-z][a-z\d+.-]*:/i.test(url)) return url
+  try { return new URL(url, base).href } catch { return url }
+}
+
 /**
  * 內文 HTML 的 sanitize（RSS 內文與 Readability 全文共用）
- * pageUrl 是文章網址：寫成絕對網址的同頁錨點（https://blog/post#fn1）也當作頁內連結
+ * pageUrl 是文章網址：相對路徑以它為準補成絕對網址；
+ * 寫成絕對網址的同頁錨點（https://blog/post#fn1）也當作頁內連結
  */
 export function sanitizeEntryHtml(html, pageUrl) {
   html = html ?? ''
@@ -94,6 +102,9 @@ export function sanitizeEntryHtml(html, pageUrl) {
       '*': (tagName, attribs) => {
         const next = { ...attribs }
         if (next.id) next.id = ENTRY_ID_PREFIX + next.id
+        for (const attr of ['src', 'poster']) {
+          if (next[attr]) next[attr] = absoluteUrl(next[attr], pageUrl)
+        }
         if (tagName === 'a') {
           if (next.name) {
             next.name = ENTRY_ID_PREFIX + next.name
@@ -103,6 +114,7 @@ export function sanitizeEntryHtml(html, pageUrl) {
           const fragment = inPageFragment(next.href)
           if (fragment != null) next.href = fragment ? `#${ENTRY_ID_PREFIX}${fragment}` : '#'
           if (next.href && fragment == null) {
+            next.href = absoluteUrl(next.href, pageUrl)
             next.target = '_blank'
             next.rel = 'noopener noreferrer'
           } else {
@@ -234,7 +246,8 @@ function toEntry(feed, item) {
   const feedId = feed.id
   const snippet = textOf(rawContent).slice(0, 240)
   const published = item.isoDate ? Date.parse(item.isoDate) : Date.now()
-  const media = collectMedia(item, rawContent)
+  // 用 sanitize 過的內文：相對路徑的圖已補成絕對網址，才收得到
+  const media = collectMedia(item, sanitized)
   return {
     feedId,
     guid: item.guid ?? item.id ?? item.link ?? `${item.title}-${item.isoDate ?? ''}`,
@@ -278,7 +291,7 @@ export async function fetchFeed(feed) {
 
 function previewItems(items) {
   return (items ?? []).slice(0, 4).map((item) => {
-    const content = item['content:encoded'] ?? item.content ?? ''
+    const content = sanitizeEntryHtml(item['content:encoded'] ?? item.content, item.link)
     return {
       title: item.title ?? null,
       url: item.link ?? null,

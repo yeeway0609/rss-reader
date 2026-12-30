@@ -42,6 +42,22 @@ describe('sanitizeEntryHtml', () => {
     const out = sanitizeEntryHtml('<a href="https://blog.example/other#fn1">x</a><p id="fn1"></p>', 'https://blog.example/post')
     expect(out).toContain('target="_blank"')
   })
+
+  it('相對路徑的圖片、影片與連結以文章網址補成絕對網址', () => {
+    const page = 'https://blog.example/posts/one/'
+    const out = sanitizeEntryHtml(
+      '<img src="/img/a.png"><img src="b.png"><img src="//cdn.example/c.png"><video src="v.mp4" poster="/p.jpg"></video><a href="../two/">x</a>', page)
+    expect(out).toContain('<img src="https://blog.example/img/a.png" />')
+    expect(out).toContain('<img src="https://blog.example/posts/one/b.png" />')
+    expect(out).toContain('<img src="https://cdn.example/c.png" />')
+    expect(out).toContain('src="https://blog.example/posts/one/v.mp4" poster="https://blog.example/p.jpg"')
+    expect(out).toContain('href="https://blog.example/posts/two/"')
+  })
+
+  it('已經是絕對網址的不改寫；沒有文章網址時相對路徑原樣保留', () => {
+    expect(sanitizeEntryHtml('<img src="https://a.example/圖.png">', 'https://blog.example/')).toBe('<img src="https://a.example/圖.png" />')
+    expect(sanitizeEntryHtml('<img src="/a.png">')).toBe('<img src="/a.png" />')
+  })
 })
 
 describe('preserveLineBreaks（Threads 換行）', () => {
@@ -127,6 +143,16 @@ describe('fetchFeed', () => {
     expect(feed.last_fetched_at).toBeGreaterThan(0)
     expect(feed.last_error).toBeNull()
     expect(feed.image).toBe('https://img.example/avatar.jpg')
+  })
+
+  it('內文圖片是相對路徑時，內文、封面與媒體都用絕對網址', async () => {
+    routes.set('/feed.xml', rss([item({ guid: 'a', body: '<img src="/img/a.png">' })]))
+    const id = addFeed({ url: `${server.url}/feed.xml` })
+    await fetchFeed(feedRow(id))
+    const [entry] = entriesOf(id)
+    expect(entry.content).toContain('src="https://site.example/img/a.png"')
+    expect(entry.image).toBe('https://site.example/img/a.png')
+    expect(JSON.parse(entry.media)).toEqual([{ url: 'https://site.example/img/a.png', type: 'photo' }])
   })
 
   it('重抓不會產生重複文章', async () => {
