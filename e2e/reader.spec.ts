@@ -215,3 +215,9 @@ test('程式碼塊：shiki 上色、有複製鈕，不下載 Oniguruma wasm', as
   await expect(page.getByTitle('複製程式碼')).toHaveCount(1)
   expect(wasm).toEqual([])
 })
+
+test('頻道圖載入失敗時改用網站的 icon', async ({ page }) => {
+  await page.goto('/')
+  const row = page.locator('[data-entry-id]', { hasText: 'CSS anchor positioning' })
+  await expect(row.locator('img[src^="/api/favicon?host="]')).toBeVisible()
+})

@@ -17,8 +17,8 @@ const now = Date.now()
 const day = (n) => new Date(now - n * 3600_000).toUTCString()
 const item = (base, { guid, title, body, hoursAgo, extra = '' }) => `<item><guid>${guid}</guid><title>${title}</title>
 <link>${base}/post/${guid}</link><pubDate>${day(hoursAgo)}</pubDate><description><![CDATA[${body}]]></description>${extra}</item>`
-const rss = (title, base, items) => `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
-<channel><title>${title}</title><link>${base}</link><description>${title}</description>${items.join('')}</channel></rss>`
+const rss = (title, base, items, channelImage) => `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel><title>${title}</title><link>${base}</link><description>${title}</description>${channelImage ? `<image><url>${channelImage}</url><title>${title}</title><link>${base}</link></image>` : ''}${items.join('')}</channel></rss>`
 
 // 手機寬度放不下的表格
 const WIDE_TABLE = `<table><tbody><tr>${Array.from({ length: 10 }, (_, i) => `<td>$${i}00,000</td>`).join('')}</tr></tbody></table>`
@@ -28,7 +28,7 @@ const feeds = (base) => ({
     item(base, { guid: 'a1', title: 'Rust 2026 roadmap', hoursAgo: 1, body: '<p>The Rust team published a new roadmap.</p><p>Read <a href="https://rust-lang.org">the blog</a> for details.</p>' + WIDE_TABLE }),
     item(base, { guid: 'a2', title: 'Understanding SQLite WAL', hoursAgo: 2, body: '<p>WAL mode lets readers and writers work together.</p><pre><code>PRAGMA journal_mode = WAL;</code></pre>' }),
     item(base, { guid: 'a3', title: 'CSS anchor positioning', hoursAgo: 3, body: '<p>Anchor positioning is finally here.</p>' }),
-  ]),
+  ], `${base}/broken.png`), // 頻道圖 404，icon 要退回 /favicon.ico
   '/social.xml': rss('Alice', base, [
     item(base, { guid: 's1', title: 'Morning walk', hoursAgo: 1, body: `<p>Beautiful morning in the park</p><img src="${base}/img/s1.png">` }),
     item(base, { guid: 's2', title: 'Coffee', hoursAgo: 4, body: '<p>Second coffee of the day</p>' }),
@@ -48,7 +48,7 @@ const fixture = createServer(async (req, res) => {
   let body = ''
   for await (const chunk of req) body += chunk
   const base = `http://${req.headers.host}`
-  if (req.url.startsWith('/img/')) return res.writeHead(200, { 'Content-Type': 'image/png' }).end(PNG)
+  if (req.url.startsWith('/img/') || req.url === '/favicon.ico') return res.writeHead(200, { 'Content-Type': 'image/png' }).end(PNG)
   const feed = feeds(base)[req.url]
   if (feed) return res.writeHead(200, { 'Content-Type': 'application/rss+xml' }).end(feed)
   if (req.url.startsWith('/page/')) return res.writeHead(200, { 'Content-Type': 'text/html' }).end(articlePage(`Saved: ${req.url.slice(6)}`))

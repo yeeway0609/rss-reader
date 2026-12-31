@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import * as AvatarPrimitive from '@radix-ui/react-avatar'
 import { cn } from '@/lib/cn'
 
@@ -29,7 +30,7 @@ const borderRadius = (size: number) => {
 interface Props {
   title: string
   siteUrl: string | null | undefined
-  /** feed 頻道圖（優先於 favicon） */
+  /** feed 頻道圖（優先於 favicon，載入失敗時改用 favicon） */
   image?: string | null
   size?: number
   className?: string
@@ -37,7 +38,9 @@ interface Props {
 }
 
 export function FeedIcon({ title, siteUrl, image, size = 20, className, noMargin }: Props) {
-  const src = image || faviconSrc(siteUrl)
+  // 記失敗的網址而不是布林值：換了頻道圖就會重新試
+  const [failedImage, setFailedImage] = useState<string | null>(null)
+  const src = image && image !== failedImage ? image : faviconSrc(siteUrl)
   const fallback = (
     <span
       style={{ backgroundImage: gradientFor(title || '?') }}
@@ -56,6 +59,9 @@ export function FeedIcon({ title, siteUrl, image, size = 20, className, noMargin
         <AvatarPrimitive.Image
           src={src}
           loading="lazy"
+          onLoadingStatusChange={(status) => {
+            if (status === 'error' && src === image) setFailedImage(src)
+          }}
           className={cn('size-full object-cover', borderRadius(size))}
         />
       )}
