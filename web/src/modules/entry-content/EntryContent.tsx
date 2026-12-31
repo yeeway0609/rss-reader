@@ -236,7 +236,7 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
             transition={Spring.presets.smooth}
             // 內文寬度跟著 panel 走，上限 70ch（中文約 35 字／行）維持寬螢幕的可讀性
             className="relative mx-auto mt-1 w-full max-w-[70ch] px-4 max-md:pt-[calc(3.25rem+var(--mobile-top-inset))]">
-            <div className="group relative mt-10 block min-w-0">
+            <div className="group relative mt-10 block min-w-0 max-md:mt-3">
               <div className="flex flex-col gap-3">
                 <a
                   href={entry.url ?? undefined}
