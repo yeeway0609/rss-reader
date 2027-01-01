@@ -12,7 +12,9 @@ type EntriesData = { pages: EntrySummary[][]; pageParams: unknown[] }
  * 不然滑鼠還停在那列上，剛還原的狀態馬上又被自動標回已讀 */
 const manuallyUnread = new Set<number>()
 
-export const isManuallyUnread = (id: number) => manuallyUnread.has(id)
+const savingUnread: number[] = []
+
+export const isManuallyUnread = (id: number) => manuallyUnread.has(id) || savingUnread.includes(id)
 
 /** 只改快取的 read／starred 標記，不觸發列表重排 */
 export function patchEntriesCache(queryClient: QueryClient, ids: number[], state: EntryState) {
@@ -41,11 +43,33 @@ function syncAfterChange(queryClient: QueryClient, ids: number[], state: EntrySt
   queryClient.invalidateQueries({ queryKey: ['feeds'] })
 }
 
-export const setEntryState = (queryClient: QueryClient, id: number, state: EntryState) =>
-  api.setState(id, state).then(() => syncAfterChange(queryClient, [id], state))
+let earlierReadWrites: Promise<unknown> = Promise.resolve()
+function afterEarlierReadWrites<T>(write: () => Promise<T>): Promise<T> {
+  const result = earlierReadWrites.then(write)
+  earlierReadWrites = result.catch(() => {})
+  return result
+}
+
+function blockAutoReadWhileSaving(id: number, save: () => Promise<void>) {
+  savingUnread.push(id)
+  return afterEarlierReadWrites(() => save().finally(() => savingUnread.splice(savingUnread.indexOf(id), 1)))
+}
+
+export function setEntryState(queryClient: QueryClient, id: number, state: EntryState) {
+  const save = () => api.setState(id, state).then(() => syncAfterChange(queryClient, [id], state))
+  if (state.read === undefined) return save()
+  return state.read ? afterEarlierReadWrites(save) : blockAutoReadWhileSaving(id, save)
+}
 
 export const markEntriesRead = (queryClient: QueryClient, ids: number[]) =>
-  api.markReadBatch(ids).then(() => syncAfterChange(queryClient, ids, { read: true }))
+  afterEarlierReadWrites(() => api.markReadBatch(ids).then(() => syncAfterChange(queryClient, ids, { read: true })))
+
+async function markReadExceptManuallyUnread(ids: number[]) {
+  const stillWanted = ids.filter((id) => !isManuallyUnread(id))
+  if (stillWanted.length) await api.markReadBatch(stillWanted)
+}
+
+export const sendAutoRead = (ids: number[]) => afterEarlierReadWrites(() => markReadExceptManuallyUnread(ids))
 
 /** 文章已從伺服器移除：只從目前的列表拿掉這一篇，其他剛讀過的留在原位（理由同檔案開頭）。
  *  做記號而不是真的從分頁裡抽掉：useEntriesFeed 靠「最後一頁滿不滿」判斷還有沒有下一頁 */

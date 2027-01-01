@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api, type EntryCursor, type EntrySummary, type Selection } from '@/api'
 import { createReadBatcher } from '@/lib/read-batcher'
-import { isManuallyUnread, patchEntriesCache, invalidateFeedData } from '@/lib/entry-state'
+import { isManuallyUnread, patchEntriesCache, invalidateFeedData, sendAutoRead } from '@/lib/entry-state'
 
 const PAGE_SIZE = 60
 
@@ -159,7 +159,7 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
 
   const entries = useMemo(() => entriesQuery.data?.pages.flat().filter((e) => !e.removed) ?? [], [entriesQuery.data])
 
-  const readBatcher = useMemo(() => createReadBatcher(api.markReadBatch, () => {
+  const readBatcher = useMemo(() => createReadBatcher(sendAutoRead, () => {
     queryClient.invalidateQueries({ queryKey: ['feeds'] })
   }), [queryClient])
 
