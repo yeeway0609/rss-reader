@@ -6,7 +6,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { thumbnailImage } from '@/api'
 import { cn } from '@/lib/cn'
-import { isIPhone, playFullscreen } from './native-video'
+import { isIPhone, playFullscreen, prepareVideo } from './native-video'
+
+/** iPhone：影片在畫面上停留這麼久才預先載入，快速滑過的不載 */
+const PREPARE_DWELL_MS = 300
 
 /** 正在有聲播放的那一部：同時只播一部 */
 let active: HTMLVideoElement | null = null
@@ -30,6 +33,9 @@ export function InlineVideo({ src, poster, className, onStart, onRatio }: {
   const [mode, setMode] = useState<'idle' | 'preview' | 'playing'>('idle')
   const playing = mode === 'playing'
   const videoRef = useRef<HTMLVideoElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  /** iPhone：點了，還在等系統播放器打開 */
+  const [loading, setLoading] = useState(false)
 
   const fail = () => toast.error(t('lite.ui.media_load_failed'))
 
@@ -39,10 +45,16 @@ export function InlineVideo({ src, poster, className, onStart, onRatio }: {
   }
 
   const start = () => {
-    if (playing) return
+    if (playing || loading) return
     onStart?.()
     if (isIPhone()) {
-      playFullscreen(src, fail)
+      playFullscreen({
+        src,
+        anchor: rootRef.current!,
+        onLoading: setLoading,
+        onFail: fail,
+        onFallback: () => setMode('playing'),
+      })
       return
     }
     // 有聲播放要在點擊事件裡同步呼叫 play()，所以先把 <video> 畫出來
@@ -55,6 +67,21 @@ export function InlineVideo({ src, poster, className, onStart, onRatio }: {
     // 載入失敗由 onError 處理；播放前就被暫停或卸載也會 reject，不算錯誤
     video.play().catch(() => {})
   }
+
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || !isIPhone()) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const observer = new IntersectionObserver(([entry]) => {
+      clearTimeout(timer)
+      if (entry.isIntersecting) timer = setTimeout(() => prepareVideo(src), PREPARE_DWELL_MS)
+    }, { threshold: 0.5 })
+    observer.observe(el)
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
+    }
+  }, [src])
 
   // 捲出畫面、輪播滑到別張時暫停。全螢幕與子母畫面時頁面版面會變，不能照位置判斷
   useEffect(() => {
@@ -71,6 +98,7 @@ export function InlineVideo({ src, poster, className, onStart, onRatio }: {
 
   return (
     <div
+      ref={rootRef}
       data-playing={playing || undefined}
       className={cn('@container relative size-full overflow-hidden bg-black', !playing && 'cursor-pointer', className)}
       onClick={(e) => { e.stopPropagation(); start() }}
@@ -100,7 +128,7 @@ export function InlineVideo({ src, poster, className, onStart, onRatio }: {
         />
       )}
       {/* 卡片太窄時（圖片牆）瀏覽器的控制列會藏起全螢幕鈕，自己補一顆 */}
-      {playing && (
+      {playing && document.fullscreenEnabled && (
         <button
           type="button"
           aria-label={t('lite.ui.fullscreen')}
@@ -117,7 +145,7 @@ export function InlineVideo({ src, poster, className, onStart, onRatio }: {
           aria-label={t('lite.ui.play_video')}
           className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2 text-3xl text-white/80"
         >
-          <span className="icon-[mingcute--play-fill]" />
+          <span className={loading ? 'icon-[mingcute--loading-3-line] animate-spin' : 'icon-[mingcute--play-fill]'} />
         </button>
       )}
     </div>
