@@ -34,7 +34,7 @@ pnpm --filter web exec vitest run --config ../.claude/skills/verify-read-state/v
 
 ## 涵蓋的程式
 
-同步 commit：`cb2d3d3`，加上讓已讀寫入依序送出的修正（`afterEarlierReadWrites`、`sendAutoRead`）。
+同步 commit：`c9e2310`。
 
 | 檔案 | 部分 |
 | --- | --- |
@@ -48,7 +48,7 @@ pnpm --filter web exec vitest run --config ../.claude/skills/verify-read-state/v
 看同步之後改了什麼：
 
 ```sh
-git diff cb2d3d3 -- web/src/lib/read-batcher.ts web/src/lib/entry-state.ts web/src/modules/entry-column/useEntriesFeed.ts web/src/api.ts server/src/app.js server/src/db.js
+git diff c9e2310 -- web/src/lib/read-batcher.ts web/src/lib/entry-state.ts web/src/modules/entry-column/useEntriesFeed.ts web/src/api.ts server/src/app.js server/src/db.js
 ```
 
 確認檢查仍然描述新的程式之後，才把同步 commit（上面兩處）往前移。

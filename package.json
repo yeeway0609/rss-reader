@@ -10,7 +10,7 @@
     "build": "pnpm --filter web build",
     "start": "node scripts/assert-db-free.mjs && NODE_ENV=production node --env-file-if-exists=.env server/src/index.js",
     "import": "node scripts/assert-db-free.mjs && node server/src/import-opml.js",
-    "lint": "oxlint --deny-warnings --report-unused-disable-directives-severity=error",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives-severity=error && node scripts/check-lint-disables.mjs",
     "typecheck": "pnpm --filter web typecheck",
     "test": "pnpm --filter server test && pnpm --filter web test",
     "test:e2e": "pnpm --filter web build && playwright test",

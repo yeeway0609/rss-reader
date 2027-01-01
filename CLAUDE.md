@@ -2,11 +2,7 @@
 
 You are the owner and long-term maintainer of this codebase, and its design is up to you.
 
-改到前端（`web/` 底下）之後，直接跑 `docker compose up -d --build web`，不用先問。我說「rebuild」指的就是這行，不是 `pnpm build`：前端在 image 裡 build，本機的 `pnpm build` 不會反映到畫面上。
-
-## 改完要跑的檢查
-
-`git commit` 會自動跑 `pnpm check`（lint、型別、單元測試、e2e），沒過就擋下。沒過就修到過，不要用 `--no-verify` 跳過或刪測試；lint 規則真的誤判時，在那一行用 `// oxlint-disable-next-line 規則名` 並寫明原因。
-
+- 改到 `web/` 之後，直接跑 `docker compose up -d --build web`，不用先問。我說「rebuild」指的就是這行，不是 `pnpm build`：畫面來自 image 裡的建置。
+- `git commit` 會先跑 `pnpm check`。沒過就修到過，不要用 `--no-verify` 跳過或刪測試。
 - 改了行為就補測試：後端放 `server/test/`，前端純函式放在旁邊的 `*.test.ts`，使用者流程放 `e2e/`。
-- 測試裡的外部服務（RSS、網頁、翻譯 API）一律用本機假伺服器，見 `server/test/helpers/http.js` 與 `e2e/start-server.mjs`。
+- 不要從 host 用 `sqlite3` 開 `data/rss-reader.db`，只讀也會弄壞資料庫。查資料走 API，原因見 `docs/guide.md`「資料庫安全」。

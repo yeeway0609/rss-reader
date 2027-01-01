@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import '../server/test/helpers/local-network-only.js'
 
 const APP_PORT = Number(process.env.E2E_PORT) || 4599
 // 固定路徑、啟動時先清空：Playwright 結束時直接砍掉伺服器，來不及自己清
