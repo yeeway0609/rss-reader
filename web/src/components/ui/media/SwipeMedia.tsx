@@ -5,6 +5,7 @@ import useEmblaCarousel from 'embla-carousel-react'
 import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
 import type { MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
+import { InlineVideo } from './InlineVideo'
 import { Media } from './Media'
 import { clampToOneStep } from './swipe-step'
 
@@ -23,7 +24,12 @@ const RELEASE_IDLE_MS = 60
 const WHEEL_GESTURE_MS = 200
 
 /* options 抽出來：embla-react 每次 render 會比對 options，物件固定就不用每次深比對 */
-const EMBLA_OPTIONS = { loop: true, skipSnaps: true } as const
+const EMBLA_OPTIONS: NonNullable<Parameters<typeof useEmblaCarousel>[0]> = {
+  loop: true,
+  skipSnaps: true,
+  // 播放中在影片上拖曳是要拉進度條，不翻頁
+  watchDrag: (_api, evt) => !(evt.target instanceof Element && evt.target.closest('[data-playing]')),
+}
 
 const uniqBy = <T,>(arr: T[], key: keyof T): T[] => {
   const seen = new Set()
@@ -40,6 +46,7 @@ export const SwipeMedia = memo(function SwipeMedia({
   fitContainer,
   onMediaLoad,
   onSlideChange,
+  onVideoStart,
 }: {
   media?: MediaItem[] | null
   className?: string
@@ -49,6 +56,7 @@ export const SwipeMedia = memo(function SwipeMedia({
   onMediaLoad?: (url: string, ratio: number) => void
   /** 目前輪播到第幾張 */
   onSlideChange?: (index: number) => void
+  onVideoStart?: () => void
 }) {
   const uniqMedia = media ? uniqBy(media, 'url') : []
   const slides = uniqMedia
@@ -217,7 +225,6 @@ export const SwipeMedia = memo(function SwipeMedia({
                     mediaContainerClassName={cn('object-cover', imgClassName)}
                     alt="cover"
                     src={med.url}
-                    type="photo"
                     loading="lazy"
                     /* 大圖解碼不擋住這一幀的繪製（embla 的 transform 動畫才不會因此停頓） */
                     decoding="async"
@@ -239,23 +246,7 @@ export const SwipeMedia = memo(function SwipeMedia({
                     fitContainer={fitContainer}
                   />
                 ) : (
-                  <Media
-                    className="size-full rounded-none"
-                    mediaContainerClassName={cn('object-cover', imgClassName)}
-                    src={med.url}
-                    type="video"
-                    previewImageUrl={med.previewImageUrl}
-                    thumbnail
-                    onClick={(e) => {
-                      if (onPreview) {
-                        e.stopPropagation()
-                        onPreview(uniqMedia, i)
-                      }
-                    }}
-                    showFallback
-                    fitContent
-                    fitContainer={fitContainer}
-                  />
+                  <InlineVideo src={med.url} poster={med.previewImageUrl} onStart={onVideoStart} />
                 )}
               </div>
             ))}

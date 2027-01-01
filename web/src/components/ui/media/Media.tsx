@@ -1,95 +1,53 @@
 // 有 width/height 時用 AspectRatio 佔位防版面跳動
-import { memo, useState, type FC, type ImgHTMLAttributes, type VideoHTMLAttributes } from 'react'
+import { memo, useState, type FC, type ImgHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import { thumbnailImage } from '@/api'
 import { cn } from '@/lib/cn'
-import { VideoPlayer, type VideoPlayerRef } from './VideoPlayer'
 
-type BaseProps = {
+const isImageLoadedSet = new Set<string>()
+
+export type MediaProps = ImgHTMLAttributes<HTMLImageElement> & {
   mediaContainerClassName?: string
   showFallback?: boolean
   thumbnail?: boolean
   inline?: boolean
   fitContent?: boolean
   fitContainer?: boolean
-  videoClassName?: string
 }
 
-const isImageLoadedSet = new Set<string>()
-
-export type MediaProps = BaseProps &
-  (
-    | (ImgHTMLAttributes<HTMLImageElement> & {
-        type: 'photo'
-        previewImageUrl?: string
-      })
-    | (VideoHTMLAttributes<HTMLVideoElement> & {
-        type: 'video'
-        previewImageUrl?: string
-      })
-  )
-
 const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbnail, ...props }) => {
-  const {
-    src: rawSrc, style, type, previewImageUrl: rawPreviewImageUrl, showFallback, inline,
-    fitContent, fitContainer, videoClassName, ...rest
-  } = props
-  // 縮圖改抓小尺寸版本（目前只有 Twitter）；影片本身不換
-  const src = thumbnail && type === 'photo' ? thumbnailImage(rawSrc) : rawSrc
-  const previewImageUrl = thumbnail ? thumbnailImage(rawPreviewImageUrl) : rawPreviewImageUrl
+  const { src: rawSrc, style, showFallback, inline, fitContent, fitContainer, ...rest } = props
+  // 縮圖改抓小尺寸版本（目前只有 Twitter）
+  const src = thumbnail ? thumbnailImage(rawSrc) : rawSrc
 
   const [isError, setIsError] = useState(false)
   const [mediaLoadState, setMediaLoadState] = useState<'loading' | 'loaded'>(
     src && isImageLoadedSet.has(src) ? 'loaded' : 'loading',
   )
 
-  // 注意：不能用 useMemo 包（先前版本漏掉 rest 依賴，onClick/onLoad 會抓到過期 closure）
-  const InnerContent = (() => {
-    switch (type) {
-      case 'photo': {
-        return (
-          <img
-            {...(rest as ImgHTMLAttributes<HTMLImageElement>)}
-            onError={() => setIsError(true)}
-            className={cn(
-              'size-full object-contain',
-              inline && 'inline size-auto align-sub',
-              'duration-200',
-              mediaLoadState === 'loaded' ? 'opacity-100' : 'opacity-0',
-              '!my-0',
-              mediaContainerClassName,
-            )}
-            src={src}
-            onLoad={(e) => {
-              setMediaLoadState('loaded')
-              if (src) isImageLoadedSet.add(src)
-              ;(rest as ImgHTMLAttributes<HTMLImageElement>).onLoad?.(e)
-            }}
-          />
-        )
-      }
-      case 'video': {
-        return (
-          <span
-            className={cn('center relative size-full cursor-pointer object-cover', mediaContainerClassName)}
-            onClick={(rest as VideoHTMLAttributes<HTMLVideoElement>).onClick as React.MouseEventHandler}
-          >
-            <VideoPreview
-              src={src!}
-              previewImageUrl={previewImageUrl}
-              thumbnail={thumbnail}
-              videoClassName={videoClassName}
-            />
-          </span>
-        )
-      }
-      default: {
-        return null
-      }
-    }
-  })()
+  if (!src) return null
 
-  if (!type || !src) return null
+  // 注意：不能用 useMemo 包（先前版本漏掉 rest 依賴，onClick/onLoad 會抓到過期 closure）
+  const image = (
+    <img
+      {...rest}
+      onError={() => setIsError(true)}
+      className={cn(
+        'size-full object-contain',
+        inline && 'inline size-auto align-sub',
+        'duration-200',
+        mediaLoadState === 'loaded' ? 'opacity-100' : 'opacity-0',
+        '!my-0',
+        mediaContainerClassName,
+      )}
+      src={src}
+      onLoad={(e) => {
+        setMediaLoadState('loaded')
+        isImageLoadedSet.add(src)
+        rest.onLoad?.(e)
+      }}
+    />
+  )
 
   if (isError) {
     if (showFallback) {
@@ -102,12 +60,12 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
     )
   }
 
-  const numWidth = Number.parseInt((props as { width?: number | string }).width as string)
-  const numHeight = Number.parseInt((props as { height?: number | string }).height as string)
+  const numWidth = Number.parseInt(props.width as string)
+  const numHeight = Number.parseInt(props.height as string)
 
   return (
     <span
-      data-state={type !== 'video' ? mediaLoadState : undefined}
+      data-state={mediaLoadState}
       className={cn('relative overflow-hidden rounded', inline ? 'inline' : 'block', className)}
       style={style}
     >
@@ -120,11 +78,11 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
             )}
           />
           <span className="absolute inset-0 flex items-center justify-center overflow-hidden rounded">
-            {InnerContent}
+            {image}
           </span>
         </AspectRatio>
       ) : (
-        InnerContent
+        image
       )}
     </span>
   )
@@ -187,60 +145,3 @@ const AspectRatio: FC<{
     {children}
   </span>
 )
-
-const VideoPreview: FC<{
-  src: string
-  previewImageUrl?: string
-  thumbnail?: boolean
-  videoClassName?: string
-}> = ({ src, previewImageUrl, thumbnail = false, videoClassName }) => {
-  // <video> 只在 hover 期間存在（進入掛載、離開卸載）：Chrome 全頁約 75 個
-  // 媒體元素/解碼器上限，圖片牆的影片卡常駐的話會把解碼器與 GPU 記憶體吃光（整頁黑屏）
-  const [isInitVideoPlayer, setIsInitVideoPlayer] = useState(false)
-  const [videoRef, setVideoRef] = useState<VideoPlayerRef | null>(null)
-  const [, forceUpdate] = useState(0)
-  const isPaused = videoRef ? videoRef.getState().paused : true
-
-  return (
-    <div
-      className="size-full"
-      onMouseEnter={() => setIsInitVideoPlayer(true)}
-      onMouseLeave={() => {
-        videoRef?.controls.pause()
-        setIsInitVideoPlayer(false)
-        setVideoRef(null)
-        requestAnimationFrame(() => forceUpdate((n) => n + 1))
-      }}
-    >
-      {!isInitVideoPlayer ? (
-        previewImageUrl ? (
-          <img src={previewImageUrl} className={cn('size-full object-cover', videoClassName)} />
-        ) : (
-          <span className={cn('block size-full bg-black/80', videoClassName)} />
-        )
-      ) : (
-        <VideoPlayer
-          variant={thumbnail ? 'thumbnail' : 'preview'}
-          controls={false}
-          src={src}
-          poster={previewImageUrl}
-          ref={setVideoRef}
-          muted
-          autoPlay
-          onPlay={() => forceUpdate((n) => n + 1)}
-          onPause={() => forceUpdate((n) => n + 1)}
-          className={cn('not-prose relative size-full object-cover', videoClassName)}
-        />
-      )}
-
-      <div
-        className={cn(
-          'absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2 text-3xl text-white/80 duration-200',
-          isPaused ? 'opacity-100' : 'opacity-0',
-        )}
-      >
-        <span className="icon-[mingcute--play-fill]" />
-      </div>
-    </div>
-  )
-}

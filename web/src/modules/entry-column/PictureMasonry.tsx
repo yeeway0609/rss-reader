@@ -14,6 +14,7 @@ import { FeedIcon } from '@/modules/feed/feed-icon'
 import { RelativeTime } from '@/components/ui/datetime'
 import { SwipeMedia } from '@/components/ui/media/SwipeMedia'
 import type { LightboxOrigin } from '@/components/ui/media/MediaLightbox'
+import { photosForLightbox } from '@/components/ui/media/lightbox-photos'
 import { MediaLightbox } from '@/lib/lazy'
 import { SadIcon } from '@/components/icons'
 import { useSettings } from '@/atoms/settings'
@@ -151,6 +152,9 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   onRenderedRef.current = onRendered
   const onScrolledPastRef = useRef(onScrolledPast)
   onScrolledPastRef.current = onScrolledPast
+  const onOpenRef = useRef(onOpen)
+  onOpenRef.current = onOpen
+  const onVideoStart = useCallback((id: number) => onScrolledPastRef.current?.([id]), [])
   const renderedIds = useRef(new Set<number>())
 
   const hasViewport = viewportHeight > 0
@@ -213,6 +217,11 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   }, [intersectionObserver])
 
   const openLightbox = useCallback((entry: EntrySummary, index = 0) => {
+    // 燈箱只放圖片；整則都是影片（點標題會走到這）就直接打開貼文
+    if (entry.media.length && !entry.media.some((m) => m.type === 'photo')) {
+      onOpenRef.current(entry.id)
+      return
+    }
     const el = itemRefs.current.get(entry.id)
     const rect = el?.getBoundingClientRect()
     setLightbox({
@@ -247,6 +256,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       ratio={ratios.get(entry.media.find((m) => m.type === 'photo')?.url ?? entry.image ?? '')}
       onReportRatio={reportRatio}
       onOpenLightbox={openLightbox}
+      onVideoStart={onVideoStart}
       imageOnly={imageOnly}
       isActive={entry.id === selectedEntryId}
       selectMode={selectMode}
@@ -255,7 +265,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       className={cn(firstScreenReady ? 'opacity-100' : 'opacity-0', 'transition-opacity duration-200')}
       registerRef={registerRef(entry.id)}
     />
-  ), [ratios, reportRatio, openLightbox, imageOnly, registerRef, selectedEntryId, firstScreenReady, selectMode, selectedIds, onToggleSelect])
+  ), [ratios, reportRatio, openLightbox, onVideoStart, imageOnly, registerRef, selectedEntryId, firstScreenReady, selectMode, selectedIds, onToggleSelect])
 
   const masonryElement = useMasonry<EntrySummary>({
     positioner,
@@ -328,6 +338,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
                   ratio={ratios.get(entry.media.find((m) => m.type === 'photo')?.url ?? entry.image ?? '')}
                   onReportRatio={reportRatio}
                   onOpenLightbox={openLightbox}
+                  onVideoStart={onVideoStart}
                   imageOnly={imageOnly}
                   isActive={entry.id === selectedEntryId}
                   selectMode={selectMode}
@@ -344,8 +355,9 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
       )}
       {lightbox && (
         <MediaLightbox
-          media={lightbox.entry.media.length ? lightbox.entry.media : (lightbox.entry.image ? [{ url: lightbox.entry.image, type: 'photo' }] : [])}
-          initialIndex={lightbox.index}
+          {...(lightbox.entry.media.length
+            ? photosForLightbox(lightbox.entry.media, lightbox.index)
+            : { media: lightbox.entry.image ? [{ url: lightbox.entry.image, type: 'photo' }] : [], initialIndex: 0 })}
           title={lightbox.entry.title}
           entryUrl={lightbox.entry.url}
           origin={lightbox.origin}
@@ -358,13 +370,14 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
 }
 
 /* memo：masonic 每次捲動都會重新 render 可見的格子，props 沒變的卡片就跳過 */
-const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onOpenLightbox, imageOnly, isActive, selectMode, isSelected, onToggleSelect, className, registerRef }: {
+const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onOpenLightbox, onVideoStart, imageOnly, isActive, selectMode, isSelected, onToggleSelect, className, registerRef }: {
   entry: EntrySummary
   itemWidth: number
   masonry: boolean
   ratio: number | undefined
   onReportRatio: (url: string, ratio: number) => void
   onOpenLightbox: (entry: EntrySummary, index: number) => void
+  onVideoStart: (id: number) => void
   imageOnly: boolean
   isActive?: boolean
   selectMode?: boolean
@@ -377,6 +390,7 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
   const firstPhoto = media.find((m) => m.type === 'photo')?.url
   const [slide, setSlide] = useState(0)
   const onPreview = useCallback((_media: MediaItem[], index?: number) => onOpenLightbox(entry, index ?? 0), [onOpenLightbox, entry])
+  const startVideo = useCallback(() => onVideoStart(entry.id), [onVideoStart, entry.id])
   const mediaLink = getMediaPermalink(entry.url, media[slide], slide)
   const mediaHeight = masonry
     ? (firstPhoto || media.length ? itemWidth / (ratio ?? 1) : undefined)
@@ -411,24 +425,26 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
       }}
     >
       {media.length > 0 ? (
-        <div className="relative" style={{ height: mediaHeight }}>
+        <div className="group/media relative" style={{ height: mediaHeight }}>
           <SwipeMedia
             media={media}
             className={cn(
               'size-full rounded-md [&_img]:rounded-md',
-              'after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:rounded-md after:bg-transparent after:transition-colors after:duration-300 group-hover:after:bg-black/20',
+              'after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:rounded-md after:bg-transparent after:transition-colors after:duration-300 group-hover:after:bg-black/20 has-data-playing:after:hidden',
             )}
             imgClassName="object-cover"
             fitContainer
             onPreview={onPreview}
             onMediaLoad={onReportRatio}
             onSlideChange={setSlide}
+            onVideoStart={startVideo}
           />
           {media.length > 1 && (
             // 一律放左下角：右上角是 hover 工具列（EntryHoverActions），左上角是選取模式的勾選鈕，
             // 位置固定，進出選取模式時不會跳來跳去。
             // 單張媒體不顯示單張連結鈕：那時單張連結跟貼文連結沒有差別
-            <div className="absolute bottom-2 left-2 z-[2] flex items-center gap-1">
+            // 播放影片時收起來，那裡是控制列的播放鈕
+            <div className="absolute bottom-2 left-2 z-[2] flex items-center gap-1 group-has-data-playing/media:hidden">
               <div className="rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
                 {slide + 1}/{media.length}
               </div>

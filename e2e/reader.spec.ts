@@ -1,5 +1,5 @@
 // 桌面版主要流程。資料由 e2e/start-server.mjs 灌入：
-//   文章 Dev Blog（Tech 資料夾）3 篇、社群媒體 Alice 2 則、圖片 Gallery 2 張，翻譯 API 回「【譯】原文」
+//   文章 Dev Blog（Tech 資料夾）3 篇、社群媒體 Alice 4 則、圖片 Gallery 2 張，翻譯 API 回「【譯】原文」
 // 測試共用同一個資料庫、依序執行，每個測試動不同的文章
 import { expect, test, type Page } from '@playwright/test'
 
@@ -220,4 +220,33 @@ test('頻道圖載入失敗時改用網站的 icon', async ({ page }) => {
   await page.goto('/')
   const row = page.locator('[data-entry-id]', { hasText: 'CSS anchor positioning' })
   await expect(row.locator('img[src^="/api/favicon?host="]')).toBeVisible()
+})
+
+test('影片在貼文原位播放，不開燈箱，同時只播一部', async ({ page }) => {
+  await page.goto('/')
+  await viewTab(page, '社群媒體').click()
+  const clip = page.locator('[data-entry-id]', { hasText: 'A portrait clip' })
+  const mixed = page.locator('[data-entry-id]', { hasText: 'Clip with photos' })
+  const state = (row: typeof clip) => row.locator('video[controls]').evaluate((v: HTMLVideoElement) => ({ paused: v.paused, muted: v.muted }))
+
+  await clip.getByRole('button', { name: '播放影片' }).click()
+  await expect.poll(() => state(clip)).toEqual({ paused: false, muted: false })
+  // 直式影片照自己的比例顯示
+  await expect.poll(async () => {
+    const box = (await clip.locator('video').boundingBox())!
+    return box.width / box.height
+  }).toBeCloseTo(36 / 64, 1)
+
+  await expect(clip.locator('video')).toBeInViewport({ ratio: 0.99 })
+
+  await mixed.getByRole('button', { name: '播放影片' }).click()
+  await expect.poll(() => state(mixed)).toEqual({ paused: false, muted: false })
+  expect((await state(clip)).paused).toBe(true)
+
+  // 點圖片照舊開燈箱，裡面只有圖片
+  await mixed.locator('img[src$="/img/m2.png"]').click()
+  const close = page.getByRole('button', { name: '關閉' })
+  await expect(close).toBeVisible()
+  await expect(page.locator('img[src$="/img/m2.png"]')).toHaveCount(3)
+  await expect(page.locator('img[src$="/img/c2.png"]')).toHaveCount(0)
 })

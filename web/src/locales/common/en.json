@@ -30,6 +30,8 @@
   "feed_view_type.social_media": "Social Media",
   "lite.ui.close_esc": "Close (Esc)",
   "lite.ui.dialog_content": "Content",
+  "lite.ui.fullscreen": "Full screen",
+  "lite.ui.play_video": "Play video",
   "lite.ui.media_load_failed": "Failed to load media",
   "lite.ui.next": "Next",
   "lite.ui.open_original": "Open original",

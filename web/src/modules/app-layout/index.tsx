@@ -11,6 +11,7 @@ import { useSettings } from '@/atoms/settings'
 import { EntryColumn } from '@/modules/entry-column/EntryColumn'
 import { EntryContent, EntryContentPlaceholder, EntryModal } from '@/modules/entry-content/EntryContent'
 import { EntryActionsContext } from '@/modules/command/entry-actions'
+import { photosForLightbox } from '@/components/ui/media/lightbox-photos'
 import { DiscoverPage, MediaLightbox, MoveFeedModal, SearchCmdK, ShortcutsModal, SubscriptionColumn } from '@/lib/lazy'
 import { ConfirmDialogHost } from '@/components/ui/modal/confirm'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -253,8 +254,7 @@ export default function App() {
       )}
       {gallery && (
         <MediaLightbox
-          media={gallery.entry.media}
-          initialIndex={gallery.index}
+          {...photosForLightbox(gallery.entry.media, gallery.index)}
           title={gallery.entry.title}
           entryUrl={gallery.entry.url}
           onClose={() => setGallery(null)}

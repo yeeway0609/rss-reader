@@ -1,7 +1,7 @@
 // e2e 用的 rss-reader：暫存資料目錄 + 本機假的外部服務（RSS、網頁、翻譯 API），灌好資料後啟動。
 // 由 playwright.config.ts 的 webServer 啟動；不碰 data/rss-reader.db，也不佔用 3456（容器在用）
 import { createServer } from 'node:http'
-import { mkdirSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -13,6 +13,8 @@ mkdirSync(dataDir, { recursive: true })
 
 // 1×1 PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+// 36×64、4 秒、有聲音
+const CLIP = readFileSync(new URL('./fixtures/portrait.webm', import.meta.url))
 const now = Date.now()
 const day = (n) => new Date(now - n * 3600_000).toUTCString()
 const item = (base, { guid, title, body, hoursAgo, extra = '' }) => `<item><guid>${guid}</guid><title>${title}</title>
@@ -32,6 +34,8 @@ const feeds = (base) => ({
   '/social.xml': rss('Alice', base, [
     item(base, { guid: 's1', title: 'Morning walk', hoursAgo: 1, body: `<p>Beautiful morning in the park</p><img src="${base}/img/s1.png">` }),
     item(base, { guid: 's2', title: 'Coffee', hoursAgo: 4, body: '<p>Second coffee of the day</p>' }),
+    item(base, { guid: 's3', title: 'Clip', hoursAgo: 5, body: `<p>A portrait clip</p><video src="${base}/clip/1.webm" poster="${base}/img/c1.png"></video>` }),
+    item(base, { guid: 's4', title: 'Mixed', hoursAgo: 6, body: `<p>Clip with photos</p><video src="${base}/clip/2.webm" poster="${base}/img/c2.png"></video><img src="${base}/img/m1.png"><img src="${base}/img/m2.png">` }),
   ]),
   '/pictures.xml': rss('Gallery', base, [
     item(base, { guid: 'p1', title: 'Sunset', hoursAgo: 1, body: `<img src="${base}/img/p1.png">` }),
@@ -49,6 +53,7 @@ const fixture = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk
   const base = `http://${req.headers.host}`
   if (req.url.startsWith('/img/') || req.url === '/favicon.ico') return res.writeHead(200, { 'Content-Type': 'image/png' }).end(PNG)
+  if (req.url.startsWith('/clip/')) return res.writeHead(200, { 'Content-Type': 'video/webm' }).end(CLIP)
   const feed = feeds(base)[req.url]
   if (feed) return res.writeHead(200, { 'Content-Type': 'application/rss+xml' }).end(feed)
   if (req.url.startsWith('/page/')) return res.writeHead(200, { 'Content-Type': 'text/html' }).end(articlePage(`Saved: ${req.url.slice(6)}`))

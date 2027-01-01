@@ -1,8 +1,8 @@
-// 媒體燈箱。縮放用 react-zoom-pan-pinch，左右切換用 embla-carousel（拖曳期間不經過 React render），上下拖曳關閉用 motion。
+// 圖片燈箱（影片在原位播放，見 InlineVideo）。縮放用 react-zoom-pan-pinch，左右切換用 embla-carousel（拖曳期間不經過 React render），上下拖曳關閉用 motion。
 // 目前第幾張由燈箱自己管，不回報給上層：上層（整個 App 版面、瀑布牆）每換一張就重 render 會讓動畫卡頓
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-react'
+import useEmblaCarousel from 'embla-carousel-react'
 import type { MediaItem } from '@/api'
 import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
@@ -60,8 +60,8 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
   const [emblaOptions] = useState<NonNullable<Parameters<typeof useEmblaCarousel>[0]>>(() => ({
     startIndex: index,
     duration: 24,
-    // 縮放中交給 TransformWrapper 平移；在影片上拖曳是要拉進度條，不翻頁
-    watchDrag: (_api: UseEmblaCarouselType[1], evt: MouseEvent | TouchEvent) => !zoomedRef.current && !(evt.target instanceof Element && evt.target.closest('video')),
+    // 縮放中交給 TransformWrapper 平移
+    watchDrag: () => !zoomedRef.current,
   }))
   const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions)
 
@@ -121,8 +121,8 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
 
   if (!current) return null
 
-  /* 未縮放時才能拖曳關閉；影片不啟用，免得跟播放控制列搶手勢 */
-  const canDismiss = current.type === 'photo' && !isZoomed
+  /* 未縮放時才能拖曳關閉 */
+  const canDismiss = !isZoomed
 
   const onDismissEnd = async (_: unknown, info: PanInfo) => {
     lastDragEndAt.current = performance.now()
@@ -235,60 +235,45 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
                     className="flex h-full min-w-0 shrink-0 grow-0 basis-full items-center justify-center p-4"
                   >
                     {mounted.current.has(i) && (
-                      m.type === 'video' ? (
-                        i === index ? (
-                          <video
+                      <TransformWrapper
+                        ref={(r) => {
+                          if (r) zoomRefs.current.set(i, r)
+                          else zoomRefs.current.delete(i)
+                        }}
+                        initialScale={1}
+                        minScale={1}
+                        maxScale={4}
+                        /* smooth 開啟時實際幅度是 step × |deltaY|，觸控板兩指縮放的 deltaY 很大，
+                         * step 0.1 會一下就衝到 maxScale。壓到 0.012（略低於套件預設 0.015）才跟得上手感 */
+                        wheel={{ step: 0.012 }}
+                        pinch={{ step: 0.5 }}
+                        doubleClick={{ step: 2, mode: 'toggle', animationTime: 200, animationType: 'easeInOutCubic' }}
+                        limitToBounds
+                        centerOnInit
+                        centerZoomedOut
+                        smooth
+                        disabled={i !== index}
+                        /* 未縮放時停用平移，讓左右切換／拖曳關閉接手 */
+                        panning={{ disabled: !isZoomed }}
+                        onTransform={(_, state) => { if (i === index) setScale(state.scale) }}
+                      >
+                        <TransformComponent
+                          wrapperClass="!size-full"
+                          contentClass="!size-full flex items-center justify-center"
+                        >
+                          <img
                             src={m.url}
-                            poster={m.previewImageUrl}
-                            controls
-                            autoPlay
-                            className="max-h-full max-w-full rounded"
+                            alt=""
+                            draggable={false}
+                            decoding="async"
+                            className={cn(
+                              'max-h-full max-w-full select-none rounded object-contain',
+                              i === index && isZoomed ? 'cursor-grab' : 'cursor-zoom-in',
+                            )}
                             onClick={(e) => e.stopPropagation()}
                           />
-                        ) : (
-                          <img src={m.previewImageUrl ?? m.url} alt="" draggable={false} decoding="async" className="max-h-full max-w-full select-none rounded object-contain" />
-                        )
-                      ) : (
-                        <TransformWrapper
-                          ref={(r) => {
-                            if (r) zoomRefs.current.set(i, r)
-                            else zoomRefs.current.delete(i)
-                          }}
-                          initialScale={1}
-                          minScale={1}
-                          maxScale={4}
-                          /* smooth 開啟時實際幅度是 step × |deltaY|，觸控板兩指縮放的 deltaY 很大，
-                           * step 0.1 會一下就衝到 maxScale。壓到 0.012（略低於套件預設 0.015）才跟得上手感 */
-                          wheel={{ step: 0.012 }}
-                          pinch={{ step: 0.5 }}
-                          doubleClick={{ step: 2, mode: 'toggle', animationTime: 200, animationType: 'easeInOutCubic' }}
-                          limitToBounds
-                          centerOnInit
-                          centerZoomedOut
-                          smooth
-                          disabled={i !== index}
-                          /* 未縮放時停用平移，讓左右切換／拖曳關閉接手 */
-                          panning={{ disabled: !isZoomed }}
-                          onTransform={(_, state) => { if (i === index) setScale(state.scale) }}
-                        >
-                          <TransformComponent
-                            wrapperClass="!size-full"
-                            contentClass="!size-full flex items-center justify-center"
-                          >
-                            <img
-                              src={m.url}
-                              alt=""
-                              draggable={false}
-                              decoding="async"
-                              className={cn(
-                                'max-h-full max-w-full select-none rounded object-contain',
-                                i === index && isZoomed ? 'cursor-grab' : 'cursor-zoom-in',
-                              )}
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                          </TransformComponent>
-                        </TransformWrapper>
-                      )
+                        </TransformComponent>
+                      </TransformWrapper>
                     )}
                   </div>
                 ))}
@@ -320,14 +305,11 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
               )}
             >
               <img
-                src={m.type === 'video' ? (m.previewImageUrl ?? m.url) : m.url}
+                src={m.url}
                 alt=""
                 loading="lazy"
                 className="size-full object-cover"
               />
-              {m.type === 'video' && (
-                <span className="icon-[mingcute--play-fill] absolute left-1/2 top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow" />
-              )}
             </button>
           ))}
         </div>

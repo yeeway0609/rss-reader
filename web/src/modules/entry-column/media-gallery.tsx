@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
 import type { MediaItem } from '@/api'
+import { InlineVideo } from '@/components/ui/media/InlineVideo'
 import { Media } from '@/components/ui/media/Media'
 
 /** 模組級尺寸快取：虛擬列表回收重掛後不用重量，同 url 立即可用 */
@@ -67,23 +68,7 @@ function GalleryLayout({ media, sameRatio, containerWidth, onPreview, reportDims
   onPreview: (index: number) => void
   reportDims: (url: string) => (e: React.SyntheticEvent<HTMLImageElement>) => void
 }) {
-  /* 影片量不到尺寸，單張用 aspect-video 卡 */
-  if (media.length === 1 && media[0].type === 'video') {
-    const m = media[0]
-    return (
-      <div className="aspect-video w-full max-w-md overflow-hidden rounded" onClick={(e) => e.stopPropagation()}>
-        <Media
-          src={m.url}
-          type="video"
-          previewImageUrl={m.previewImageUrl}
-          thumbnail
-          className="size-full"
-          mediaContainerClassName="rounded object-cover"
-          onClick={() => onPreview(0)}
-        />
-      </div>
-    )
-  }
+  if (media.length === 1 && media[0].type === 'video') return <SingleVideo media={media[0]} />
 
   if (sameRatio && containerWidth > 0) {
     return (
@@ -112,7 +97,6 @@ function GalleryLayout({ media, sameRatio, containerWidth, onPreview, reportDims
             <Media
               key={m.url}
               src={m.url}
-              type="photo"
               loading="lazy"
               style={{ width: w, height: h }}
               className="shrink-0 cursor-zoom-in rounded"
@@ -132,7 +116,6 @@ function GalleryLayout({ media, sameRatio, containerWidth, onPreview, reportDims
     return (
       <Media
         src={m.url}
-        type="photo"
         loading="lazy"
         className="block cursor-zoom-in rounded"
         mediaContainerClassName="h-auto max-h-[66vh] w-auto max-w-full rounded"
@@ -156,13 +139,12 @@ function GalleryLayout({ media, sameRatio, containerWidth, onPreview, reportDims
           <div
             key={m.url}
             style={style}
-            className="cursor-zoom-in overflow-hidden rounded"
+            className={cn('overflow-hidden rounded', m.type === 'photo' && 'cursor-zoom-in')}
             onClick={(e) => { e.stopPropagation(); onPreview(i) }}
           >
             {m.type === 'photo' ? (
               <Media
                 src={m.url}
-                type="photo"
                 thumbnail
                 loading="lazy"
                 showFallback
@@ -171,19 +153,37 @@ function GalleryLayout({ media, sameRatio, containerWidth, onPreview, reportDims
                 onLoad={reportDims(m.url)}
               />
             ) : (
-              <Media
+              <InlineVideo
                 src={m.url}
-                type="video"
-                previewImageUrl={m.previewImageUrl}
-                thumbnail
-                showFallback
-                className={cn('w-full', style ? 'h-full' : 'aspect-square')}
-                mediaContainerClassName="size-full rounded object-cover"
+                poster={m.previewImageUrl}
+                className={cn('rounded', style ? 'h-full' : 'aspect-square')}
               />
             )}
           </div>
         )
       })}
+    </div>
+  )
+}
+
+const DEFAULT_VIDEO_RATIO = 16 / 9
+
+/* 單支影片：播放前量不到尺寸，先用 16:9 的卡；開始播放後換成影片的比例，直式影片才不會縮成中間一小條 */
+function SingleVideo({ media }: { media: MediaItem }) {
+  const [ratio, setRatio] = useState(DEFAULT_VIDEO_RATIO)
+  const ref = useRef<HTMLDivElement>(null)
+  // 直式影片會變高：捲到整支都看得到，控制列才不會落在畫面外
+  useEffect(() => {
+    if (ratio !== DEFAULT_VIDEO_RATIO) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [ratio])
+  return (
+    <div
+      ref={ref}
+      className="overflow-hidden rounded"
+      // 高度上限視窗高 2/3，超過就反算寬度
+      style={{ aspectRatio: ratio, width: `min(100%, 28rem, ${(ratio * 200) / 3}vh)` }}
+    >
+      <InlineVideo src={media.url} poster={media.previewImageUrl} onRatio={setRatio} />
     </div>
   )
 }

@@ -116,7 +116,7 @@ export function useEntryActions() {
       id: 'imageGallery',
       label: t('entry_actions.image_gallery'),
       icon: 'icon-[mingcute--pic-line]',
-      available: (entry) => entry.media.length > 0,
+      available: (entry) => entry.media.some((m) => m.type === 'photo'),
       run: (entry) => ctx.openGallery(entry, 0),
     },
     {

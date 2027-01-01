@@ -88,3 +88,18 @@ test('主畫面 icon 是 16-bit PNG，iOS 深色模式才不會改成黑底', as
     expect((await res.body())[24], path).toBe(16)
   }
 })
+
+test.describe('iPhone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' })
+
+  // 真正的系統播放器只有實機才有；這裡確認點一下就開始播，離開全螢幕後收乾淨
+  test('影片點一下就用系統播放器播放，關掉後移除', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('navigation').getByRole('button', { name: '社群媒體' }).click()
+    await page.locator('[data-entry-id]', { hasText: 'A portrait clip' }).getByRole('button', { name: '播放影片' }).tap()
+    const video = page.locator('body > video')
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && !v.muted && !v.playsInline)).toBe(true)
+    await video.evaluate((v) => v.dispatchEvent(new Event('webkitendfullscreen')))
+    await expect(video).toHaveCount(0)
+  })
+})

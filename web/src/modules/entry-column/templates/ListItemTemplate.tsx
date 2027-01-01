@@ -60,7 +60,6 @@ export function ListItem({ entry, simple }: Props) {
         <Media
           thumbnail
           src={entry.image}
-          type="photo"
           loading="lazy"
           showFallback
           className={cn(
