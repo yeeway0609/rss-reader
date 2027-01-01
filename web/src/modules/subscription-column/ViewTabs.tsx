@@ -5,7 +5,6 @@ import type { Selection } from '@/api'
 import { views, type ViewName } from '@/constants/views'
 import { useSettings } from '@/atoms/settings'
 
-/* 視圖切換器，也是拖放目標：把 feed 拖到 tab 上＝改視圖 */
 export function ViewTabs({ activeView, unreadByView, onSelect, dropTarget, setDropTarget, isDraggingFeeds, dropToView }: {
   activeView: ViewName
   unreadByView: Map<ViewName, number>
@@ -30,7 +29,6 @@ export function ViewTabs({ activeView, unreadByView, onSelect, dropTarget, setDr
               key={v.view}
               type="button"
               aria-pressed={isActive}
-              // 按鈕內的文字只有未讀數，不掛 aria-label 報讀器會把它唸成「3」
               aria-label={label}
               title={label}
               onClick={() => onSelect({ view: v.view })}

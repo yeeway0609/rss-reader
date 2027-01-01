@@ -5,7 +5,6 @@ const PORT = 4599
 
 export default defineConfig({
   testDir: 'e2e',
-  // 所有測試共用同一個伺服器與資料庫：依序跑，彼此用不同的文章避免互相影響
   workers: 1,
   fullyParallel: false,
   retries: 0,
@@ -24,7 +23,6 @@ export default defineConfig({
     command: 'node e2e/start-server.mjs',
     url: `http://localhost:${PORT}/api/feeds`,
     env: { E2E_PORT: String(PORT) },
-    // 每次都用全新的資料
     reuseExistingServer: false,
     timeout: 30_000,
   },

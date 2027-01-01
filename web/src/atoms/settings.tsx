@@ -1,4 +1,3 @@
-// 設定系統：閱讀行為/外觀存後端 SQLite（跨裝置同一份），主題、欄寬、字級與「標為已讀」行為存 localStorage（裝置各自）
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -8,9 +7,7 @@ import type { ViewName } from '@/constants/views'
 
 export interface Settings {
   unreadOnly: boolean
-  /** 列表從舊文章排到新文章（每視圖獨立，列表 header 的排序鈕切換） */
   oldestFirst: Record<ViewName, boolean>
-  /** 標為已讀行為：每視圖獨立設定 */
   scrollMarkUnread: Record<ViewName, boolean>
   hoverMarkUnread: Record<ViewName, boolean>
   renderMarkUnread: Record<ViewName, boolean>
@@ -26,9 +23,7 @@ export interface Settings {
   sidebarSort: 'alphabet' | 'unread'
   thumbnailRatio: 'square' | 'original'
   pictureViewMasonry: boolean
-  /** 桌面版圖片視圖欄數（'2'～'8'）；列表 toolbar 的放大／縮小鈕也會改這個 */
   pictureViewColumns: 'auto' | `${number}`
-  /** 手機版圖片視圖欄數（1～3），由列表 toolbar 的放大／縮小鈕調整 */
   pictureViewColumnsMobile: number
   pictureViewImageOnly: boolean
   uiTextSize: number
@@ -39,23 +34,17 @@ export interface Settings {
   codeHighlightThemeLight: string
   codeHighlightThemeDark: string
   guessCodeLanguage: boolean
-  /** 稍後閱讀的文章混在視圖時間軸裡（後端在 GET /api/entries 判斷；關掉後只在稍後閱讀自己的列表看得到） */
   readLaterInTimeline: boolean
-  /** 閱讀面板工具欄順序（id 見 entry-actions.tsx） */
   toolbarMain: string[]
   toolbarMore: string[]
-  /** 物件儲存備份（S3 / R2）。secretAccessKey 不會隨 GET 回傳，只有 hasSecret 表示設過沒 */
   s3: S3Settings
-  /** 條目翻譯（OpenAI 相容 API）。apiKey 不會隨 GET 回傳，只有 hasApiKey 表示設過沒 */
   translation: TranslationSettings
 }
 
 export type TranslationDisplayMode = 'bilingual' | 'translation-only'
 
 export interface TranslationSettings {
-  /** OpenAI 相容 API 的位址，例如 https://api.openai.com/v1/ */
   baseUrl: string
-  /** 空字串＝不變更（沿用後端既有的 key）；null＝明確清除 */
   apiKey: string | null
   hasApiKey?: boolean
   model: string
@@ -77,7 +66,6 @@ export interface S3Settings {
   region: string
   bucket: string
   accessKeyId: string
-  /** 空字串＝不變更（沿用後端既有的金鑰）；null＝明確清除 */
   secretAccessKey: string | null
   hasSecret?: boolean
 }
@@ -163,10 +151,6 @@ export function initTheme() {
   })
 }
 
-/* ---- 裝置各自的設定（localStorage） ----
- * 「標為已讀」行為與字級手機和電腦的習慣不一樣（例如電腦會滑過即標已讀、手機沒有滑鼠；
- * 螢幕大小與觀看距離不同，適合的字級也不同），所以不跟著後端同步。
- * 這台裝置還沒設定過的 key 沿用後端那份，升級後行為不會突然改變 */
 const DEVICE_KEYS = [
   'scrollMarkUnread', 'hoverMarkUnread', 'renderMarkUnread',
   'uiTextSize', 'contentFontSize', 'socialMediaFontSize',
@@ -185,12 +169,10 @@ function loadDeviceSettings(): DeviceSettings {
   }
 }
 
-/** 後端設定＋裝置設定 → 完整設定，沒存過的 key 補預設值 */
 export function resolveSettings(serverData: Partial<Settings> | undefined, deviceSettings: DeviceSettings): Settings {
   const raw = { ...defaultSettings, ...serverData, ...deviceSettings }
   return {
     ...raw,
-    // 後端回的 s3／translation 會缺欄位（金鑰被遮蔽、或只存過一部分），補回預設值避免 undefined 灌進 input
     s3: { ...defaultS3Settings, ...raw.s3 },
     translation: { ...defaultTranslationSettings, ...raw.translation },
   }
@@ -198,7 +180,6 @@ export function resolveSettings(serverData: Partial<Settings> | undefined, devic
 
 interface SettingsContextValue {
   settings: Settings
-  /** 回傳是否已存到後端（只寫 localStorage 的裝置設定一律 true）。失敗會自己跳提示，不會 reject */
   set: <K extends keyof Settings>(key: K, value: Settings[K]) => Promise<boolean>
   setMany: (partial: Partial<Settings>) => Promise<boolean>
 }
@@ -221,13 +202,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   })
 
-  // 每次 render 都重算會讓 settings 永遠是新物件，所有 useSettings() 的元件跟著重繪
   const settings = useMemo(() => resolveSettings(query.data, deviceSettings), [query.data, deviceSettings])
 
-  /* 一次寫入多個 key（單次 PUT）：需要原子更新兩個欄位時用（如自訂工具欄跨容器拖拉），
-   * 避免兩次 set() 產生「項目兩邊都不在」的中間狀態 PUT 亂序覆蓋 */
   const setMany = useCallback((partial: Partial<Settings>) => {
-    // 裝置各自的 key 只寫 localStorage，其餘才送後端
     const devicePart: DeviceSettings = {}
     const serverPart: Partial<Settings> = {}
     for (const [key, value] of Object.entries(partial)) {
@@ -237,14 +214,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (Object.keys(devicePart).length) {
       setDeviceSettings((prev) => {
         const nextDevice = { ...prev, ...devicePart }
-        try { localStorage.setItem(DEVICE_SETTINGS_KEY, JSON.stringify(nextDevice)) } catch { /* 無痕模式等存不了就只留在記憶體 */ }
+        try { localStorage.setItem(DEVICE_SETTINGS_KEY, JSON.stringify(nextDevice)) } catch {}
         return nextDevice
       })
     }
     if (!Object.keys(serverPart).length) return Promise.resolve(true)
     const snapshot = { ...defaultSettings, ...(queryClient.getQueryData(['settings']) as Partial<Settings>), ...serverPart }
     queryClient.setQueryData(['settings'], snapshot)
-    // 每次 PUT 都是整份設定：排隊依序送，避免後送的舊快照比先送的新快照晚到、把它蓋掉
     const saved = saveChainRef.current.then(() => api.saveSettings(snapshot)).then(
       () => true,
       (err: Error) => {

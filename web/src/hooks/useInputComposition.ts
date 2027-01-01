@@ -1,4 +1,3 @@
-// 解決 IME 組字期間 Enter/Esc 誤觸發、以及 Esc 被 Radix 攔截的問題
 import type { CompositionEventHandler } from 'react'
 import { useCallback, useEffect, useRef } from 'react'
 
@@ -78,7 +77,6 @@ export const useInputComposition = <E = HTMLInputElement>(
     onCompositionEnd: handleCompositionEnd,
     onCompositionStart: handleCompositionStart,
     onKeyDown: handleKeyDown,
-    // 呼叫端自己接管 keydown 時（例如 cmdk 面板的 Esc）要能判斷是否在組字中
     isCompositionRef,
   }
 }

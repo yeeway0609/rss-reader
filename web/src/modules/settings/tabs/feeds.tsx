@@ -11,7 +11,6 @@ export function SettingFeedsTab() {
     isAllSelected, toggleAll, toggleOne,
   } = useFeedsTable()
 
-  // 批次浮條 portal 到設定視窗的 Radix Content
   const sectionRef = useRef<HTMLElement>(null)
   const [dialogEl, setDialogEl] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {

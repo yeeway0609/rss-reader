@@ -1,4 +1,3 @@
-// 進出場動畫見 index.css 的 dialog-* keyframes
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { cn } from '@/lib/cn'
@@ -6,7 +5,6 @@ import { nav } from '@/lib/nav'
 import { CloseIcon } from '@/components/icons'
 import { useTranslation } from 'react-i18next'
 
-/** modal 開啟期間掛起全域清單快速鍵（Esc/←→ 等交給 Radix） */
 export function useOverlayFlag() {
   useEffect(() => {
     nav.overlayCount++
@@ -14,8 +12,6 @@ export function useOverlayFlag() {
   }, [])
 }
 
-/** 依開啟當下的浮層數取 z-index：後開的彈窗（overlay＋content 整組）永遠墊在先開的之上，
- *  彼此交接或共存時不會出現「舊彈窗被新 overlay 陰影蓋住」 */
 export function useOverlayZIndex() {
   const [zIndex] = useState(() => 50 + nav.overlayCount * 2)
   return zIndex
@@ -26,15 +22,11 @@ export function Modal({ title, onClose, children, wide, clickOutsideToDismiss = 
   onClose: () => void
   children: ReactNode
   wide?: boolean
-  /** 表單 dirty 時設 false 防誤關（Esc 仍可關） */
   clickOutsideToDismiss?: boolean
-  /** 點外面 / Esc / X 關閉前先問，回 false 就不關。
-   *  只攔使用者的關閉動作，呼叫端自己呼叫 onClose（例如儲存成功）照常直接關 */
   onBeforeClose?: () => boolean | Promise<boolean>
 }) {
   useOverlayFlag()
   const zIndex = useOverlayZIndex()
-  // 確認框開著時再按 Esc / 點外面不要疊出第二個
   const askingRef = useRef(false)
   const requestClose = async () => {
     if (!onBeforeClose) return onClose()

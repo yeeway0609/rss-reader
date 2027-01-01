@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import * as TooltipPrimitive from '@radix-ui/react-tooltip'
 
-export function Tooltip({ label, children }: { label: string; children: ReactNode }) {
+export function Tooltip({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <TooltipPrimitive.Provider delayDuration={200} skipDelayDuration={1000}>
       <TooltipPrimitive.Root>

@@ -166,7 +166,6 @@ describe('insertEntry', () => {
       image: 'https://scontent.cdninstagram.com/a.jpg?oe=2',
       media: [{ url: 'https://scontent.cdninstagram.com/a.jpg?oe=2', type: 'photo' }],
     }
-    // changes 只算新增：呼叫端靠它算新文章數
     expect(insertEntry(fresh).changes).toBe(0)
     const rows = db.prepare('SELECT image, media FROM entries WHERE feed_id = ?').all(feed)
     expect(rows).toHaveLength(1)

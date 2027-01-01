@@ -1,6 +1,3 @@
-// 內文程式碼塊：shiki 上色＋右上角複製鈕。
-// 內文是 dangerouslySetInnerHTML 進來的，所以在掛載後直接改 DOM；
-// 上色完的區塊標 data-highlighted，重跑時跳過（換主題靠呼叫端換 key 重建 DOM）
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { highlightCode } from '@/lib/code-highlight'
@@ -11,7 +8,6 @@ const CHECK_ICON = '<span class="icon-[mingcute--check-line] size-3.5"></span>'
 export function useCodeHighlight(el: HTMLElement | null, html: string | null | undefined, options: {
   themeLight: string
   themeDark: string
-  /** 沒標語言的區塊用 flourite 猜 */
   guessLanguage: boolean
 }) {
   const { t } = useTranslation()
@@ -35,7 +31,7 @@ export function useCodeHighlight(el: HTMLElement | null, html: string | null | u
         try {
           highlighted = await highlightCode(text, lang, { light: themeLight, dark: themeDark })
         } catch {
-          continue // shiki 載入失敗（離線等）：保留原本的區塊
+          continue
         }
         if (cancelled) return
         const wrapper = document.createElement('div')
@@ -50,7 +46,6 @@ export function useCodeHighlight(el: HTMLElement | null, html: string | null | u
         copyBtn.innerHTML = COPY_ICON
         copyBtn.title = t('lite.reader.copy_code')
         copyBtn.addEventListener('click', async () => {
-          // 複製失敗（非安全來源、權限被拒）就不要亮打勾
           try { await navigator.clipboard.writeText(text) } catch { return }
           copyBtn.innerHTML = CHECK_ICON
           setTimeout(() => { copyBtn.innerHTML = COPY_ICON }, 1500)

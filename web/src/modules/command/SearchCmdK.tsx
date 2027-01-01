@@ -1,4 +1,3 @@
-// 跟 Folo 用 Fuse.js 查瀏覽器端本地 DB 不同，這裡打後端 /api/search
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { Command } from 'cmdk'
 import { useTranslation } from 'react-i18next'
@@ -16,7 +15,6 @@ const EMPTY: SearchResult = { entries: [], feeds: [] }
 const NO_ENTRIES: SearchResult['entries'] = []
 const NO_FEEDS: SearchResult['feeds'] = []
 
-/* 後端已限量 50 筆，仍分頁漸進渲染，避免一次塞滿列表 */
 const PAGE_SIZE = 16
 
 type SearchType = 'all' | 'entry' | 'feed'
@@ -42,7 +40,6 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
-  /* modal 開啟期間掛起全域清單快速鍵（j/k/s/m 等），不然打字會觸發 */
   useEffect(() => {
     nav.overlayCount++
     return () => { nav.overlayCount-- }
@@ -50,7 +47,6 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 
   useEffect(() => { inputRef.current?.focus() }, [])
 
-  /* 送出查詢：debounce 200ms，換字時中止前一個請求（避免舊結果蓋掉新結果） */
   useEffect(() => {
     const q = keyword.trim()
     if (!q) {
@@ -70,7 +66,6 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
         .catch((err) => {
           if (err?.name !== 'AbortError') setResult(EMPTY)
         })
-        // 中止是因為使用者又打了字，下一輪 effect 會自己把 loading 設回 true
         .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     }, 200)
     return () => {
@@ -81,7 +76,6 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
 
   const { onCompositionStart, onCompositionEnd, isCompositionRef } = useInputComposition<HTMLInputElement>({})
 
-  /* 方向鍵與 Enter 交給 cmdk，其餘按鍵一律把焦點搶回輸入框 */
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Escape' && !isCompositionRef.current) {
       onClose()
@@ -91,8 +85,6 @@ export function SearchCmdK({ onClose, onSelectEntry, onSelectFeed }: {
     if (!e.ctrlKey && !e.metaKey && !e.altKey) inputRef.current?.focus()
   }, [isCompositionRef, onClose])
 
-  /* 先填滿文章，剩餘額度才給訂閱源 */
-  // 篩掉的那組用固定的空陣列：每次 render 都 new 一個 [] 的話，下面的 useMemo 每次都會重算
   const entries = type === 'feed' ? NO_ENTRIES : result.entries
   const feeds = type === 'entry' ? NO_FEEDS : result.feeds
   const shown = (page + 1) * PAGE_SIZE
@@ -228,7 +220,6 @@ function GroupHeading({ icon, title }: { icon: React.ReactNode; title: string })
   )
 }
 
-/* 底色走 ::before 疊層，避免蓋掉 content-visibility 的 intrinsic size */
 function SearchItem({ value, title, subtitle, iconTitle, siteUrl, image, onSelect }: {
   value: string
   title: string

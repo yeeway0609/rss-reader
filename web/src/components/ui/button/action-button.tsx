@@ -4,9 +4,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { Kbd } from '@/components/ui/kbd'
 
 export interface ActionButtonProps {
-  /** ReactNode 或 iconify class 字串（字串時自動包成 size-4 的 <span>） */
   icon?: React.ReactNode
-  /** 支援 async：執行中自動顯示 loading spinner */
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void | Promise<void>
   tooltip?: string
   shortcut?: string
@@ -17,7 +15,6 @@ export interface ActionButtonProps {
   children?: React.ReactNode
 }
 
-// 手機版放大成 40px，手指比較點得到
 const sizeStyle = { base: 'size-8 text-xl max-md:size-10', sm: 'size-7 text-lg' } as const
 
 export function ActionButton({
@@ -56,7 +53,6 @@ export function ActionButton({
   )
 
   if (!tooltip) return trigger
-  // Tooltip 的 label 型別是 string，但實際直接渲染，可吃 ReactNode，故經 cast 傳入
   const label = shortcut
     ? (
         <span className="flex items-center gap-1">
@@ -65,5 +61,5 @@ export function ActionButton({
         </span>
       )
     : tooltip
-  return <Tooltip label={label as unknown as string}>{trigger}</Tooltip>
+  return <Tooltip label={label}>{trigger}</Tooltip>
 }

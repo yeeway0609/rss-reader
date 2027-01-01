@@ -26,7 +26,6 @@ export function SubscriptionList({ feeds, selection, onSelect, buildFeedMenu, bu
   const { folders, noFolder } = useGroupedFeeds(feeds)
 
   if (feeds.length === 0) {
-    // 載入中或抓取失敗時還不知道有沒有訂閱源，不能顯示空狀態
     if (isFeedsLoading) return <LoadingCircle size="small" className="py-8 text-text-tertiary" />
     if (feedsLoadError) return <SubscriptionLoadError {...feedsLoadError} />
     return <div className="px-2.5 py-8 text-center text-xs text-text-tertiary">{t('lite.sidebar.feed_list_empty')}</div>

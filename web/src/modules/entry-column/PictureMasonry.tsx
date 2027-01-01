@@ -1,5 +1,3 @@
-// 佈局引擎用 masonic（虛擬化，數千項不掉幀），捲動容器綁自家的 div；
-// pictureViewMasonry off 時走網格模式
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useMasonry, usePositioner, useResizeObserver } from 'masonic'
@@ -30,13 +28,11 @@ const breakpoints: [number, number][] = [
 ]
 const getCurrentColumn = (w: number) => breakpoints.find(([bp]) => w >= bp)?.[1] ?? 2
 
-/** 欄數範圍：列表 toolbar 的放大／縮小鈕用 */
 export const PICTURE_COLUMNS_RANGE = { desktop: [2, 8], mobile: [1, 3] } as const
-/** 目前實際顯示的欄數。欄數設成「自動」時，toolbar 的放大／縮小鈕從這個數字開始加減 */
 export const pictureColumnsNow = { current: 0 }
-/* 手機版欄寬只有 ~170px，24px 間距太浪費 */
 const DESKTOP_GUTTER = 24
 const MOBILE_GUTTER = 8
+const CARD_FOOTER_HEIGHT = 58
 
 /* masonic 把 render 當成「元件類型」用（createElement(render, …)）。
  * 若直接傳會隨 ratios／選取狀態改變身分的 useCallback，每次改變 React 都視為換了元件，
@@ -57,9 +53,6 @@ interface Props {
   selectedEntryId?: number | null
   onScrolledPast?: (ids: number[]) => void
   onRendered?: (ids: number[]) => void
-  /* ---- 多選模式（工具列的「選取」鈕開啟）----
-   * 只加一顆角落勾選鈕，卡片其餘互動一律不動：照樣捲動、照樣左右滑看下一張、
-   * 照樣點開 lightbox。選取不是一個把瀏覽鎖住的模式 */
   selectMode?: boolean
   selectedIds?: Set<number>
   onToggleSelect?: (id: number) => void
@@ -76,14 +69,12 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   const imageOnly = settings.pictureViewImageOnly
   const masonry = settings.pictureViewMasonry
 
-  /* 掛載 150ms 後才把卡片轉為可見 */
   const [firstScreenReady, setFirstScreenReady] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setFirstScreenReady(true), FIRST_SCREEN_READY_COUNTDOWN)
     return () => clearTimeout(timer)
   }, [])
 
-  /* containerTop：容器在捲動內容裡的起點，網格模式的列虛擬化要用它當 scrollMargin */
   const [containerTop, setContainerTop] = useState(0)
   useEffect(() => {
     const el = containerRef.current
@@ -98,14 +89,13 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
 
   const reportRatio = useCallback((url: string, ratio: number) => {
     setRatios((prev) => {
-      if (prev.has(url)) return prev // 比例以第一次量到的為準，避免 reflow 抖動
+      if (prev.has(url)) return prev
       const next = new Map(prev)
       next.set(url, ratio)
       return next
     })
   }, [])
 
-  // 手機的欄數另外存，設定頁的欄數只管桌面
   const columnCount = isMobile ? settings.pictureViewColumnsMobile : settings.pictureViewColumns !== 'auto'
     ? Number(settings.pictureViewColumns)
     : getCurrentColumn(width || window.innerWidth)
@@ -121,7 +111,6 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     let timer: ReturnType<typeof setTimeout> | null = null
     const container = containerRef.current
     const offset = container ? container.offsetTop : 0
-    // 捲動事件一個 frame 可能來好幾次：每個 frame 最多更新一次 scrollTop（每次更新 masonic 都要重排可見卡片）
     let frame = 0
     const onScroll = () => {
       if (!frame) {
@@ -182,15 +171,14 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   useEffect(() => () => intersectionObserver?.disconnect(), [intersectionObserver])
 
   const itemRefs = useRef(new Map<number, HTMLElement>())
-  /* 每個 entry 的 ref callback 快取起來：每次 render 都給新函式的話，React 會先用 null 再用元素
+  /* 每次 render 都給新函式的話，React 會先用 null 再用元素
    * 各呼叫一次，等於每張卡、每個捲動 frame 都對 IntersectionObserver unobserve＋observe 一輪
-   * （observe 還會補發一次回呼）。IO 換掉時快取一起重建 */
+   * （observe 還會補發一次回呼） */
   const registerRef = useMemo(() => {
     const register = (entryId: number, el: HTMLElement | null) => {
       if (el) {
         itemRefs.current.set(entryId, el)
         intersectionObserver?.observe(el)
-        // 渲染即標已讀：項目實際掛載（虛擬化下＝進入視野附近）才標
         if (onRenderedRef.current && !renderedIds.current.has(entryId)) {
           const entry = entriesRef.current.find((e) => e.id === entryId)
           if (entry && !entry.read) {
@@ -199,7 +187,6 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
           }
         }
       } else {
-        // 卸載時解除觀察，否則 IO 會抓著已脫離的節點（記憶體洩漏）
         const prev = itemRefs.current.get(entryId)
         if (prev) intersectionObserver?.unobserve(prev)
         itemRefs.current.delete(entryId)
@@ -217,7 +204,6 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   }, [intersectionObserver])
 
   const openLightbox = useCallback((entry: EntrySummary, index = 0) => {
-    // 燈箱只放圖片；整則都是影片（點標題會走到這）就直接打開貼文
     if (entry.media.length && !entry.media.some((m) => m.type === 'photo')) {
       onOpenRef.current(entry.id)
       return
@@ -232,8 +218,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     onScrolledPastRef.current?.([entry.id])
   }, [])
 
-  /* masonic：positioner 依寬度/欄數重建，resizeObserver 追蹤項目高度變化（圖片載入撐開）。
-   * 列表「非附加式」變動（切換訂閱源、未讀過濾移除項目）時 positioner 的 index→位置快取會失效，
+  /* 列表「非附加式」變動（切換訂閱源、未讀過濾移除項目）時 positioner 的 index→位置快取會失效，
    * 用 resetKey 強制重建；單純往後加頁（無限捲動）不重建 */
   const prevIdsRef = useRef<number[]>([])
   const resetKeyRef = useRef(0)
@@ -279,9 +264,6 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     render: MasonryCard,
   })
 
-  /* 網格模式（pictureViewMasonry off）：固定方形卡片＋列虛擬化。整份 entries 一次渲染的話，
-   * 無限捲動累積下來幾千個 <img> 全在 DOM 裡，會把瀏覽器的圖片記憶體與影片解碼器吃光
-   * （後面的圖就再也解不出來）。欄數少且全在視野內，橫向不用虛擬化，直接用 flex 排 */
   const gridRows = useMemo(() => {
     if (masonry) return []
     const out: EntrySummary[][] = []
@@ -289,8 +271,7 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     return out
   }, [masonry, entries, columnCount])
 
-  // 方形圖 + footer 58px（imageOnly 時沒 footer）
-  const gridRowHeight = (itemWidth || 1) + (imageOnly ? 0 : 58)
+  const gridRowHeight = (itemWidth || 1) + (imageOnly ? 0 : CARD_FOOTER_HEIGHT)
   const gridVirtualizer = useVirtualizer({
     count: gridRows.length,
     getScrollElement: () => scrollElement ?? null,
@@ -300,14 +281,11 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
     scrollMargin: containerTop,
   })
 
-  /* 鍵盤切換文章時，把選中的卡片帶進視野（見 scroll-into-view.ts）。
-   * 瀑布牆／網格都用已掛載的節點量位置：兩種佈局的 overscan 都涵蓋鄰近項目，
-   * 而 masonic 的排版位置只對「已排過版」的項目有效，量 DOM 比較可靠 */
+  /* masonic 的排版位置只對「已排過版」的項目有效，量 DOM 比較可靠 */
   const prevSelectedRef = useRef<number | null | undefined>(undefined)
   useEffect(() => {
     const prev = prevSelectedRef.current
     prevSelectedRef.current = selectedEntryId
-    // 首次掛載不捲：那一刻要留給捲動位置記憶還原
     if (prev === undefined || prev === selectedEntryId || selectedEntryId == null || !scrollElement) return
     const el = itemRefs.current.get(selectedEntryId)
     if (el) scrollElementIntoView(scrollElement, el, GUTTER / 2)
@@ -369,7 +347,6 @@ export function PictureMasonry({ entries, onOpen, scrollElement, selectedEntryId
   )
 }
 
-/* memo：masonic 每次捲動都會重新 render 可見的格子，props 沒變的卡片就跳過 */
 const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWidth, masonry, ratio, onReportRatio, onOpenLightbox, onVideoStart, imageOnly, isActive, selectMode, isSelected, onToggleSelect, className, registerRef }: {
   entry: EntrySummary
   itemWidth: number
@@ -396,7 +373,6 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
     ? (firstPhoto || media.length ? itemWidth / (ratio ?? 1) : undefined)
     : itemWidth
 
-  /* hover 才掛載 ActionBar，理由見 EntryHoverActions */
   const queryClient = useQueryClient()
   const { buildEntryMenu } = useEntryActions()
   const toggleState = (e: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
@@ -412,13 +388,11 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
       data-entry-id={entry.id}
       className={cn(
         'group group/wrapper relative select-none rounded-md',
-        // 多選勾起來的卡片跟目前選取的共用同一套視覺
         (isActive || isSelected) && 'ring-2 ring-accent ring-offset-2 ring-offset-background',
         className,
       )}
       onMouseEnter={() => { if (!isMobile) setShowAction(true) }}
       onMouseLeave={(e) => {
-        // 滑進工具列（是自己的子節點）不算離開
         const { relatedTarget, currentTarget } = e
         if (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)) return
         setShowAction(false)
@@ -440,10 +414,6 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
             onVideoStart={startVideo}
           />
           {media.length > 1 && (
-            // 一律放左下角：右上角是 hover 工具列（EntryHoverActions），左上角是選取模式的勾選鈕，
-            // 位置固定，進出選取模式時不會跳來跳去。
-            // 單張媒體不顯示單張連結鈕：那時單張連結跟貼文連結沒有差別
-            // 播放影片時收起來，那裡是控制列的播放鈕
             <div className="absolute bottom-2 left-2 z-[2] flex items-center gap-1 group-has-data-playing/media:hidden">
               <div className="rounded-md bg-black/50 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
                 {slide + 1}/{media.length}
@@ -496,7 +466,7 @@ const PictureWaterFallItem = memo(function PictureWaterFallItem({ entry, itemWid
 })
 
 /* 單張媒體的永久連結：目前只有 X 的貼文網址有這種格式（<status>/photo/N、<status>/video/N，
- * N 從 1 起算、照貼文內的媒體順序）。其他來源回 null，不顯示按鈕 */
+ * N 從 1 起算、照貼文內的媒體順序） */
 function getMediaPermalink(entryUrl: string | null | undefined, media: MediaItem | undefined, index: number) {
   if (!entryUrl || !media) return null
   const status = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([^/?#]+\/status\/\d+)/.exec(entryUrl)
@@ -504,7 +474,6 @@ function getMediaPermalink(entryUrl: string | null | undefined, media: MediaItem
   return `https://x.com/${status[1]}/${media.type}/${index + 1}`
 }
 
-/* 張數標示旁的複製連結鈕：複製「目前這一張」的連結（右鍵選單的複製連結是整篇貼文） */
 function CopyMediaLinkButton({ url }: { url: string }) {
   const { t } = useTranslation()
   return (
@@ -513,7 +482,6 @@ function CopyMediaLinkButton({ url }: { url: string }) {
       title={t('lite.entry.copy_media_link')}
       aria-label={t('lite.entry.copy_media_link')}
       onClick={(e) => {
-        // 同勾選鈕：不讓事件冒到卡片開 lightbox，也不讓 embla 當成拖曳起手式
         e.stopPropagation()
         e.preventDefault()
         navigator.clipboard.writeText(url)
@@ -527,15 +495,12 @@ function CopyMediaLinkButton({ url }: { url: string }) {
   )
 }
 
-/* 卡片左上角的勾選鈕。刻意只佔角落一小塊：底下的 SwipeMedia 要能繼續左右滑，
- * 所以不能把整張卡片變成一個大的「點擊即選取」熱區 */
 function SelectCheckbox({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
       aria-pressed={checked}
       onClick={(e) => {
-        // 不讓事件冒到卡片（會開 lightbox），也不讓 embla 當成拖曳起手式
         e.stopPropagation()
         e.preventDefault()
         onToggle()

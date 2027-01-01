@@ -34,7 +34,6 @@ createRoot(document.getElementById('root')!).render(
 )
 preloadLazyComponents()
 
-/* 手機版通知改從上方出現，避免蓋住底部 tab bar */
 function AppToaster() {
   const isMobile = useMobile()
   return (

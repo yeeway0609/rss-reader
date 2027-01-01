@@ -2,7 +2,6 @@ import { useState } from 'react'
 import * as AvatarPrimitive from '@radix-ui/react-avatar'
 import { cn } from '@/lib/cn'
 
-// 後端代抓網站的 icon（server/src/favicon.js），沒有就回 404，退回字母頭像
 export function faviconSrc(siteUrl: string | null | undefined): string | null {
   if (!siteUrl) return null
   try {
@@ -30,7 +29,6 @@ const borderRadius = (size: number) => {
 interface Props {
   title: string
   siteUrl: string | null | undefined
-  /** feed 頻道圖（優先於 favicon，載入失敗時改用 favicon） */
   image?: string | null
   size?: number
   className?: string
@@ -38,7 +36,6 @@ interface Props {
 }
 
 export function FeedIcon({ title, siteUrl, image, size = 20, className, noMargin }: Props) {
-  // 記失敗的網址而不是布林值：換了頻道圖就會重新試
   const [failedImage, setFailedImage] = useState<string | null>(null)
   const src = image && image !== failedImage ? image : faviconSrc(siteUrl)
   const fallback = (

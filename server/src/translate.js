@@ -1,9 +1,3 @@
-// 條目內文翻譯：把內文拆成段落交給 OpenAI 相容的 chat completions API。
-// 回應是串流：先送「骨架」（原文，每個要翻的段落標上 data-fl-seg="i"），
-// 再一段一段送譯文，前端收到就插到對應段落後面（雙語對照，見 web/src/lib/translation.ts）。
-// 模型那邊也用 stream: true，批次切法跟不串流時一樣，所以請求數與 token 用量不變。
-// 翻好的結果存在 translations 表，下次打開直接重播，不再打 API。
-// 開了自動翻譯的 feed，app 開著時會在背景把未讀文章先翻好（prefetchTranslations）。
 import { createHash } from 'node:crypto'
 import { parseHTML } from 'linkedom'
 import sanitizeHtml from 'sanitize-html'
@@ -12,7 +6,6 @@ import {
 } from './db.js'
 import { fetchReadability } from './readability.js'
 
-// 不綁定特定服務：任何 OpenAI 相容的 chat completions API 都能用（Gemini、OpenAI、DeepSeek、OpenRouter、Ollama…）
 export const TRANSLATION_DEFAULTS = {
   baseUrl: '',
   apiKey: '',
@@ -43,23 +36,18 @@ const BLOCK_TAGS = new Set([
   'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
   'details', 'summary', 'pre', 'hr', 'video', 'audio', 'iframe',
 ])
-/** 要翻的區塊：本身沒有區塊子元素（是葉節點）、裡面有文字 */
 const CANDIDATE_TAGS = new Set([
   'p', 'div', 'section', 'article', 'aside', 'header', 'footer', 'main',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'figcaption', 'li', 'dt', 'dd', 'td', 'th', 'summary',
 ])
-/** 整棵子樹都不翻 */
 const SKIP_TAGS = new Set(['pre', 'script', 'style', 'svg', 'math', 'video', 'audio', 'iframe', 'noscript'])
-/** 原樣保留在譯文裡、不送去翻的行內元素 */
 const VERBATIM_TAGS = new Set(['code', 'kbd', 'samp', 'br', 'math'])
-/** 譯文裡不要重複出現的媒體 */
 const MEDIA_TAGS = new Set(['img', 'picture', 'video', 'audio', 'iframe', 'svg', 'source'])
 
 const tagOf = (el) => el.tagName.toLowerCase()
 const isBlock = (node) => node.nodeType === 1 && BLOCK_TAGS.has(tagOf(node))
 const hasBlockChild = (el) => Array.from(el.childNodes).some(isBlock)
 
-/** 只算會送去翻的文字（排除程式碼、媒體） */
 function translatableText(node) {
   if (node.nodeType === 3) return node.textContent
   if (node.nodeType !== 1) return ''
@@ -69,10 +57,6 @@ function translatableText(node) {
 }
 const hasLetters = (node) => /\p{L}/u.test(translatableText(node))
 
-/**
- * 區塊裡混著文字和子區塊時（例如 `<li>文字<ul>…</ul></li>`、或內文最外層直接是文字），
- * 把連續的行內內容包成 div，讓每段文字都落在某個葉節點區塊裡。
- */
 function normalize(container, doc, isRoot) {
   const children = Array.from(container.childNodes)
   if (isRoot || children.some(isBlock)) {
@@ -109,15 +93,9 @@ function collectBlocks(container, out) {
   }
 }
 
-/* ---- 行內標記換成代號 ---- */
-
 const escapeText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const escapeAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 
-/**
- * 把區塊內容轉成 `文字 <t1>連結</t1> <t2/>` 這種格式送給模型：
- * 屬性（href 等）留在本地，模型改不到；程式碼整段換成自閉合代號，原樣放回
- */
 function encodeBlock(el) {
   const map = new Map()
   let n = 0
@@ -182,10 +160,6 @@ function errorMessage(body) {
   }
 }
 
-/**
- * 從模型串流回來的文字裡，邊收邊抓 {"translations": ["…", "…"]} 陣列中已經寫完的字串。
- * 模型照順序輸出，所以第 k 個寫完的字串就是第 k 段的譯文
- */
 function createTranslationsScanner(onString) {
   let buf = ''
   let pos = -1
@@ -200,7 +174,6 @@ function createTranslationsScanner(onString) {
     }
     for (;;) {
       while (pos < buf.length && /[\s,]/.test(buf[pos])) pos++
-      // 不是字串開頭：陣列結束（]），或還沒收到
       if (pos >= buf.length || buf[pos] !== '"') return
       let end = pos + 1
       let escaped = false
@@ -227,7 +200,6 @@ function createTranslationsScanner(onString) {
   }
 }
 
-/** 讀 OpenAI 相容的 SSE 串流（data: {...choices[0].delta.content}），把文字片段交給 onText，回傳完整內容 */
 async function readEventStream(res, onText, signal) {
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
@@ -269,10 +241,6 @@ async function readEventStream(res, onText, signal) {
   return content
 }
 
-/**
- * signal：同一篇其他批次撞到上限時用來中斷還在跑的請求
- * onPartial(k, text)：有給就用串流，第 k 段的譯文一寫完就先回報（最後還是會整批驗證段數）
- */
 async function callModel(cfg, segments, signal, onPartial) {
   const started = Date.now()
   const log = (result) => console.log(`[translate] model call: ${segments.length} segments, ${segments.reduce((n, t) => n + t.length, 0)} chars, ${onPartial ? 'stream' : 'no-stream'} → ${result} (${Date.now() - started}ms)`)
@@ -355,8 +323,6 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
   }, { once: true })
 })
 
-/* 撞到每分鐘上限（RPM／TPM）通常等幾秒就恢復：先等再重試，最多兩次。
- * 每日上限、或服務要求等太久的就直接停，免得畫面卡著不動 */
 const RATE_LIMIT_BACKOFF_MS = [2000, 5000]
 const RATE_LIMIT_MAX_WAIT_MS = 20_000
 
@@ -378,12 +344,6 @@ async function callModelWithRetry(cfg, segments, signal, onPartial) {
   }
 }
 
-/**
- * 一批翻不好（段數不對、JSON 壞掉）就重試一次；還是不行就逐段翻，個別失敗的段落留原文。
- * API 本身回錯（key 無效、上限重試後仍失敗…）直接往上丟。
- * emit(k, text|null)：第 k 段的譯文。串流時先送出的段落，若整批最後驗證失敗（模型可能合併了段落，
- * 導致後面全部錯位），重試後會再 emit 一次覆蓋；最後仍翻不出來的送 null，前端會把先前插的譯文拿掉
- */
 async function translateBatch(cfg, segments, signal, emit) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -425,7 +385,6 @@ function toBatches(texts) {
   return batches
 }
 
-/** 翻譯每段文字，每段一有結果（或結果變了）就呼叫 onSegment(i, text|null) */
 async function translateTexts(cfg, texts, onSegment, concurrency = CONCURRENCY) {
   const queue = toBatches(texts)
   const last = new Map()
@@ -436,7 +395,6 @@ async function translateTexts(cfg, texts, onSegment, concurrency = CONCURRENCY) 
     last.set(i, text)
     onSegment(i, text)
   }
-  // 任一批 API 回錯（例如上限重試後仍失敗）就整篇停下：中斷另一個還在跑的請求，佇列剩下的也不送，免得繼續消耗額度
   const controller = new AbortController()
   const { signal } = controller
   const worker = async () => {
@@ -453,7 +411,6 @@ async function translateTexts(cfg, texts, onSegment, concurrency = CONCURRENCY) 
   }
 }
 
-/** 拆段落：回傳骨架 HTML（要翻的段落標上 data-fl-seg="i"）與每段要送去翻的文字 */
 function prepareHtml(html) {
   const { document } = parseHTML(`<!doctype html><html><body><div id="fl-root">${html}</div></body></html>`)
   const root = document.getElementById('fl-root')
@@ -466,7 +423,6 @@ function prepareHtml(html) {
   return { skeleton: root.innerHTML, encoded }
 }
 
-/** 要翻的原文。source：'content' 是 RSS 原本的內容；'readability' 是全文模式抓回來的全文 */
 function sourceHtml(entryId, source) {
   let html
   if (source === 'readability') {
@@ -485,11 +441,6 @@ function sourceHtml(entryId, source) {
 
 const hashHtml = (html) => createHash('sha1').update(html).digest('hex')
 
-/* ---- 翻譯工作 ----
- * 一篇（entry + source + 語言）同時只會有一個工作在跑：使用者打開的、背景預翻的共用同一份，
- * 不會為同一篇重複打 API。工作把送出過的事件全記下來，中途才接上的請求先重播再接著收。
- * 前端斷線不中斷工作：翻完會存進快取，下次打開就不用再翻 */
-
 class TranslationJob {
   events = []
   listeners = new Set()
@@ -506,7 +457,6 @@ class TranslationJob {
     this.listeners.clear()
   }
 
-  /** 重播已送出的事件，再接著收新的，直到工作結束或 signal 中斷 */
   pipe(send, signal) {
     for (const e of this.events) send(e)
     if (this.finished || signal?.aborted) return Promise.resolve()
@@ -526,10 +476,8 @@ class TranslationJob {
 
 const jobs = new Map()
 const jobKey = (entryId, source, lang) => `${entryId}:${source}:${lang}`
-/** 使用者自己打開而在跑的工作數：大於 0 時背景預翻先讓路，別跟它搶每分鐘的額度 */
 let userJobs = 0
 
-/** 快取的譯文照串流的格式重播一次 */
 function replayCached(cached, send) {
   const total = cached.skeleton.match(/data-fl-seg="/g)?.length ?? 0
   send({ type: 'skeleton', html: cached.skeleton, total })
@@ -542,9 +490,6 @@ function replayCached(cached, send) {
   send({ type: 'done', translated })
 }
 
-/** 把幾篇文章的段落合在一起翻（背景預翻把短文章、社群貼文併成一批，少打幾次 API）。
- *  全部翻完才逐篇存快取並結束工作；API 層級的錯誤（例如撞到上限）會讓整批都不存，並回傳該錯誤，沒有就回 null
- *  items：[{ entryId, source, lang, hash, skeleton, encoded, job }] */
 async function translateItems(cfg, items, concurrency) {
   const texts = []
   const owners = []
@@ -583,7 +528,6 @@ async function translateItems(cfg, items, concurrency) {
       try {
         saveTranslation(item.entryId, item.source, item.lang, { hash: item.hash, skeleton: item.skeleton, segments: item.segments })
       } catch (err) {
-        // 例如翻譯期間文章被清理掉了：譯文照樣送給正在看的人，只是不留快取
         console.log(`[translate] entry ${item.entryId}: cache not saved (${err.message})`)
       }
       item.job.emit({ type: 'done', translated: item.done.size })
@@ -602,8 +546,6 @@ export function translationConfig() {
 }
 
 /**
- * 準備好要翻的內容（找不到條目、沒設定等錯誤會在這裡直接丟，還來得及回一般的錯誤狀態碼）。
- * 有快取就重播快取；同一篇已經在翻（例如背景預翻剛好翻到）就接上那個工作；都沒有才開始翻。
  * 回傳的 run(send, signal) 透過 send 依序送出：
  *   { type: 'skeleton', html, total }
  *   { type: 'seg', i, html }      html 為 null 表示這段翻不出來，拿掉先前送過的譯文
@@ -635,20 +577,10 @@ export function prepareEntryTranslation(entryId, source) {
   return (send, signal) => job.pipe(send, signal)
 }
 
-/* ---- 背景預翻 ----
- * 前端在 app 開著時定期呼叫：把開了自動翻譯的 feed 裡最近的未讀文章先翻好存起來，
- * 之後打開就直接讀快取，連續讀好幾篇也不會在當下擠爆每分鐘的請求上限。
- * 跟使用者的請求錯開：一次只送一個請求、每批之間空一段時間、使用者正在翻時先等；
- * 撞到上限就整個停下並冷卻一陣子 */
-
 export const PREFETCH = {
-  /** 只翻這段時間內發布的文章 */
   maxAgeMs: 3 * 86_400_000,
-  /** 每輪最多翻幾篇 */
   maxEntries: 30,
-  /** 每批之間至少間隔 */
   gapMs: 5000,
-  /** 撞到每分鐘／每日上限後多久內不再預翻 */
   cooldownMs: 10 * 60_000,
   dailyCooldownMs: 6 * 3_600_000,
 }
@@ -656,14 +588,12 @@ export const PREFETCH = {
 let prefetchRunning = false
 let prefetchCooldownUntil = 0
 
-/** 測試用：清掉冷卻狀態 */
 export function resetTranslationPrefetch() {
   prefetchCooldownUntil = 0
 }
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** 預翻的來源：跟前端打開文章時的判斷相同（沒內文、或 feed 設了自動全文 → 全文） */
 async function prefetchItem(cfg, row) {
   const source = !row.hasContent || (row.autoReadability && row.url) ? 'readability' : 'content'
   if (source === 'readability') {
@@ -688,10 +618,6 @@ async function prefetchItem(cfg, row) {
   }
 }
 
-/**
- * 跑一輪背景預翻，回傳 { status, translated }。
- * status：'done'、'running'（上一輪還沒跑完）、'cooldown'、'not-configured'、'stopped'（中途撞到上限或設定錯誤）
- */
 export async function prefetchTranslations() {
   if (prefetchRunning) return { status: 'running', translated: 0 }
   if (Date.now() < prefetchCooldownUntil) return { status: 'cooldown', translated: 0 }
@@ -718,7 +644,6 @@ export async function prefetchTranslations() {
       first = false
       // oxlint-disable-next-line eslint/no-unmodified-loop-condition -- 其他請求會在 await 期間改它
       while (userJobs > 0) await sleepMs(500)
-      // 等的期間使用者可能已經打開其中幾篇：那幾篇交給使用者的工作
       const ready = items.filter((it) => !jobs.has(jobKey(it.entryId, it.source, it.lang)))
       if (!ready.length) return null
       for (const it of ready) {
@@ -759,7 +684,6 @@ function stopPrefetch(failure, translated) {
   return { status: 'stopped', translated }
 }
 
-/** 快取保留天數（見 db.js pruneCaches） */
 export const CACHE_RETENTION_DAYS = 30
 
 export function pruneTranslationCaches(now = Date.now()) {
@@ -771,7 +695,6 @@ export function pruneTranslationCaches(now = Date.now()) {
   return result
 }
 
-/** 啟動時清一次，之後每天一次 */
 export function startCacheCleanup() {
   const run = () => {
     try {
@@ -784,7 +707,6 @@ export function startCacheCleanup() {
   setInterval(run, 24 * 3_600_000)
 }
 
-/** 設定頁的「測試連線」：翻一句話 */
 export async function testTranslation() {
   const cfg = translationConfig()
   const [sample] = await callModel(cfg, ['Hello! This is a translation test.']).catch((err) => {

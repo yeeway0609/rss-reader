@@ -1,6 +1,3 @@
-// 手機版訂閱列表（放在漢堡選單打開的側欄）。手機只拿來閱讀，所以跟桌面側欄分開寫：
-// 不要多選框選、拖放、右鍵管理選單、就地改名、視圖橫向滑動，只留「點了看那個 feed／資料夾」。
-// 分組與排序跟桌面共用 useGroupedFeeds
 import { useMemo } from 'react'
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
@@ -18,7 +15,6 @@ const rowStyle = 'flex min-h-11 w-full items-center gap-2 px-4 text-left text-[1
 
 export function MobileSubscriptionList({ feeds, view, selection, isLoading, onSelect }: {
   feeds: Feed[]
-  /** 列出哪個視圖的訂閱源（跟著底部列目前的視圖） */
   view: ViewName
   selection: Selection
   isLoading: boolean
@@ -28,7 +24,6 @@ export function MobileSubscriptionList({ feeds, view, selection, isLoading, onSe
   const { settings } = useSettings()
   const viewFeeds = useMemo(() => {
     let list = feeds.filter((f) => f.group === view && f.kind === 'rss')
-    // 同桌面側欄：「隱藏全部已讀的訂閱源」只在只看未讀時生效
     if (settings.hideAllReadSubscriptions && settings.unreadOnly) list = list.filter((f) => f.unread > 0)
     return list
   }, [feeds, view, settings.hideAllReadSubscriptions, settings.unreadOnly])
@@ -83,7 +78,6 @@ export function MobileSubscriptionList({ feeds, view, selection, isLoading, onSe
   )
 }
 
-/* 點名稱看整個資料夾的文章，點左邊箭頭展開／收合 */
 function Folder({ name, feeds, view, selection, onSelect }: {
   name: string
   feeds: Feed[]
@@ -112,7 +106,6 @@ function Folder({ name, feeds, view, selection, onSelect }: {
           onClick={() => onSelect({
             view,
             folder: name,
-            // autoGroup 的網域組在 DB 沒有 folder 欄位，改帶 feed id 清單查詢（同桌面側欄）
             feedIds: feeds.some((f) => f.folder === name) ? undefined : feeds.map((f) => f.id),
           })}
         >

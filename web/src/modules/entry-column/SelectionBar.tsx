@@ -1,5 +1,3 @@
-// 選取模式的浮動工具列：停在列表底部中央，顯示已選篇數並提供複製原始貼文連結。
-// 複製出來的是一行一個 URL 的純文字，給 opencli 那條流程直接吃。
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import { motion } from 'motion/react'
@@ -7,7 +5,7 @@ import { toast } from 'sonner'
 import type { EntrySummary } from '@/api'
 import { cn } from '@/lib/cn'
 
-/** 複製到剪貼簿。navigator.clipboard 需要安全內容（https 或 localhost），
+/** navigator.clipboard 需要安全內容（https 或 localhost），
  * 反向代理走純 http 的情況下不存在，退回 execCommand 才不會整個功能失效 */
 async function writeClipboard(text: string) {
   if (navigator.clipboard?.writeText) {
@@ -28,7 +26,6 @@ async function writeClipboard(text: string) {
 }
 
 export function SelectionBar({ entries, selectedIds, onSelectAll, onClear, onExit }: {
-  /** 目前列表的全部文章，依顯示順序；用來決定全選範圍與複製順序 */
   entries: EntrySummary[]
   selectedIds: Set<number>
   onSelectAll: () => void
@@ -40,7 +37,6 @@ export function SelectionBar({ entries, selectedIds, onSelectAll, onClear, onExi
   const allSelected = entries.length > 0 && entries.every((e) => selectedIds.has(e.id))
 
   const copyLinks = async () => {
-    // 依列表順序取，不是依點選順序——貼到別處時和畫面上看到的一致
     const picked = entries.filter((e) => selectedIds.has(e.id))
     const urls = picked.map((e) => e.url).filter((u): u is string => !!u)
     if (!urls.length) {

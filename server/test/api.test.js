@@ -1,4 +1,3 @@
-// HTTP 層：路由、參數轉換、狀態碼、敏感資料遮蔽。用 app.request()，不開真的 port
 import { beforeEach, describe, expect, it } from 'vitest'
 import { app } from '../src/app.js'
 import { getEntry, getFeed, getSettings, listFeeds, readLaterFeedId, saveSettings, setEntryState } from '../src/db.js'
@@ -7,7 +6,6 @@ import { startServer } from './helpers/http.js'
 
 beforeEach(resetDb)
 
-/** 打 API 並把回應讀完：statusCode、headers、body（文字）、json()、raw（Buffer） */
 async function call(url, init) {
   const res = await app.request(url, init)
   const raw = Buffer.from(await res.arrayBuffer())
@@ -146,7 +144,6 @@ describe('設定：金鑰不外流', () => {
     expect(masked.s3).toMatchObject({ hasSecret: true, bucket: 'b' })
     expect(masked.translation).toMatchObject({ hasApiKey: true, model: 'm' })
 
-    // 前端把拿到的設定原樣送回（含 hasSecret、空字串的金鑰）
     await send('PUT', '/api/settings', { ...masked, s3: { ...masked.s3, secretAccessKey: '' }, translation: { ...masked.translation, apiKey: '' } })
     expect(getSettings().s3.secretAccessKey).toBe('SECRET')
     expect(getSettings().translation.apiKey).toBe('APIKEY')

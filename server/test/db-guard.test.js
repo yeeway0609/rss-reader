@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
-// 用 db.js 的副本測：預設的 data/ 會落在暫存目錄裡，保護失效時也碰不到正式資料庫
 let root
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'rss-reader-guard-')))

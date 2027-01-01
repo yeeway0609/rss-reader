@@ -1,4 +1,3 @@
-// 最小的 S3 相容客戶端：只用 node:crypto 與 fetch 自己簽 AWS SigV4，零依賴。
 // 只實作備份需要的三個操作（put / list / delete），S3 與 R2 都適用。
 // 一律走 path-style（endpoint/bucket/key），兩邊都接受。
 import { createHash, createHmac } from 'node:crypto'
@@ -10,13 +9,11 @@ const hmac = (key, data) => createHmac('sha256', key).update(data).digest()
 const uriEncode = (s) =>
   encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 
-/** 簽一個請求，回傳要帶上的 headers */
 export function sign({ method, endpoint, path, query, payloadHash, region, accessKeyId, secretAccessKey }) {
   const url = new URL(endpoint)
-  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '') // 20260901T033000Z
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '')
   const dateStamp = amzDate.slice(0, 8)
 
-  // path 的每個 segment 各自編碼，'/' 本身保留
   const canonicalUri = path.split('/').map(uriEncode).join('/')
   const canonicalQuery = Object.keys(query ?? {})
     .sort()
@@ -62,7 +59,6 @@ async function request(cfg, { method, key = '', query, body, extraHeaders }) {
   const res = await fetch(url, { method, headers: { ...headers, ...extraHeaders }, body })
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    // S3 的錯誤訊息包在 XML 裡，抽出來比看 HTTP 狀態碼有用得多
     const msg = /<Message>([^<]*)<\/Message>/.exec(text)?.[1] ?? text.slice(0, 200)
     throw new Error(`S3 ${method} ${key || bucket} 失敗（${res.status}）：${msg || res.statusText}`)
   }
@@ -75,7 +71,6 @@ export const putObject = (cfg, key, body, contentType) =>
 
 export const deleteObject = (cfg, key) => request(cfg, { method: 'DELETE', key })
 
-/** 列出某前綴下的物件，回傳 [{key, size, lastModified}]，已處理分頁 */
 export async function listObjects(cfg, prefix = '') {
   const out = []
   let token
@@ -92,7 +87,6 @@ export async function listObjects(cfg, prefix = '') {
   return out
 }
 
-/** 測試連線：能列出就算通，回傳 bucket 目前的物件數 */
 export async function testConnection(cfg) {
   const objects = await listObjects(cfg)
   return { ok: true, objects: objects.length }

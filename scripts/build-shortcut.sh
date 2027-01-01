@@ -15,7 +15,6 @@ API_BASE=$(read_env READ_LATER_API_BASE)
 CF_ID=$(read_env CF_ACCESS_CLIENT_ID)
 CF_SECRET=$(read_env CF_ACCESS_CLIENT_SECRET)
 
-# 網址結尾的 / 拿掉，捷徑裡是 {API_BASE}/api/service/read-later
 API_BASE=${API_BASE%/}
 
 if [ -z "$API_BASE" ] || [ -z "$CF_ID" ] || [ -z "$CF_SECRET" ]; then
@@ -28,7 +27,6 @@ mkdir -p "$BUILD"
 echo "→ 編譯捷徑（注入 API 設定）"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-# 用 | 當 sed 分隔字元，避免和網址裡的 / 衝突
 sed -e "s|__API_BASE__|$API_BASE|" \
     -e "s|__CF_ACCESS_CLIENT_ID__|$CF_ID|" \
     -e "s|__CF_ACCESS_CLIENT_SECRET__|$CF_SECRET|" \

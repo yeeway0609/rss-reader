@@ -43,7 +43,6 @@ export function GeneralTab() {
         <Switch
           checked={settings.readLaterInTimeline}
           onChange={async (v) => {
-            // 過濾在後端做：等設定存好再重抓列表，不然重抓可能比 PUT 先到、拿舊設定過濾
             if (await set('readLaterInTimeline', v)) queryClient.invalidateQueries({ queryKey: ['entries'] })
           }}
         />
@@ -73,7 +72,6 @@ function MarkReadMatrix() {
     { key: 'scrollMarkUnread', label: t('lite.mark_read.scroll.label'), description: t('lite.mark_read.scroll.description') },
     { key: 'hoverMarkUnread', label: t('lite.mark_read.hover.label'), description: t('lite.mark_read.hover.description') },
     { key: 'renderMarkUnread', label: t('lite.mark_read.render.label'), description: t('lite.mark_read.render.description') },
-  // 手機沒有滑鼠，「滑過標已讀」在手機上不會發生，不顯示
   ] as const).filter((b) => !(isMobile && b.key === 'hoverMarkUnread'))
 
   return (

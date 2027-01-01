@@ -7,7 +7,6 @@ const spring: Transition = {
   damping: 250,
 }
 
-/** 用 spring 動畫把 scroller 捲到 targetY；使用者滾輪/觸控介入時立即中止 */
 export const springScrollTo = (targetY: number, scrollerElement: HTMLElement) => {
   const { scrollTop } = scrollerElement
 

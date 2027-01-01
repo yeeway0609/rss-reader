@@ -11,8 +11,6 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { isRSSHubFeed, type SortDirection, type SortField } from './useFeedsTable'
 
-// 名稱欄吃掉剩下的寬度。手機版只留勾選、名稱、未讀三欄，其他欄位（視圖、分類、自動全文／翻譯）掛 max-md:hidden；
-// 管理訂閱源以桌面為主，手機上只求看得清楚、不爆版
 const GRID_COLS_CLASSNAME = 'grid-cols-[30px_minmax(0,1fr)_90px_72px_50px_80px_80px] max-md:grid-cols-[30px_minmax(0,1fr)_44px]'
 const DESKTOP_ONLY = 'max-md:hidden'
 
@@ -134,7 +132,6 @@ export function FeedsTableBody({ feeds, selectedFeeds, onSelect, onToggleFlag }:
   )
 }
 
-/* 放在元件外：定義在 render 裡的話每次重繪都是新的元件型別，按鈕會整個重掛 */
 function HeaderButton({ field, sortField, sortDirection, onSort, className, children }: {
   field: SortField
   sortField: SortField
@@ -175,7 +172,6 @@ function FeedRow({ feed, selected, onSelect, onToggleAutoReadability, onToggleAu
         selected && 'bg-item-active',
       )}
     >
-      {/* checkbox 自己會切換，stopPropagation 避免跟列點擊互相抵銷 */}
       <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
         <CheckboxLite checked={selected} onChange={(v) => onSelect(feed.id, v)} />
       </div>

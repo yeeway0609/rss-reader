@@ -11,7 +11,6 @@ export function HeaderIconButton({ title, onClick, children }: { title: string; 
     <Tooltip label={title}>
       <button
         type="button"
-        // 只有圖示，tooltip 的文字報讀器讀不到，名稱得另外掛上
         aria-label={title}
         onClick={onClick}
         className="flex size-8 items-center justify-center rounded-md text-text-secondary hover:bg-item-hover"
@@ -68,7 +67,6 @@ export function ReadLaterItem({ unread, active, onClick, onAdd }: { unread: numb
   )
 }
 
-/* 設定關閉數字時顯示小圓點 */
 export function UnreadNumber({ unread, className }: { unread?: number; className?: string }) {
   const { settings } = useSettings()
   if (!unread) return null

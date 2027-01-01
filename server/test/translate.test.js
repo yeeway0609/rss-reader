@@ -6,7 +6,6 @@ import {
 import { addEntry, addFeed, resetDb } from './helpers/db.js'
 import { startServer, waitFor } from './helpers/http.js'
 
-/* 假的 OpenAI 相容 API：預設把每段加上「譯:」前綴；個別測試可以換掉 respond */
 let server
 let respond
 const defaultRespond = (segments) => ({ translations: segments.map((s) => `譯:${s}`) })
@@ -17,7 +16,6 @@ function sendCompletion(res, content, stream) {
     return res.end(JSON.stringify({ choices: [{ message: { content } }] }))
   }
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-  // 故意切成小片段：字串會被切在中間，考驗串流解析
   for (let i = 0; i < content.length; i += 7) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: content.slice(i, i + 7) } }] })}\n\n`)
   }
@@ -43,7 +41,6 @@ beforeEach(() => {
   saveSettings({ translation: { baseUrl: `${server.url}/v1`, apiKey: 'sk-test', model: 'test-model', targetLang: 'zh-TW' } })
 })
 
-/** 跑完整個翻譯，回傳送出的事件 */
 async function translate(entryId, source = 'content') {
   const run = prepareEntryTranslation(entryId, source)
   const events = []
@@ -126,7 +123,6 @@ describe('prepareEntryTranslation', () => {
   it('段數對不上時重試，再不行就逐段翻；個別翻不出來的留原文', async () => {
     const id = entryWith('<p>ok</p><p>bad</p>')
     respond = (segments) => {
-      // 整批送來時永遠少一段；逐段送時 bad 那段回壞掉的 JSON
       if (segments.length > 1) return { translations: ['只有一段'] }
       if (segments[0] === 'bad') return 'not json'
       return defaultRespond(segments)
@@ -135,7 +131,6 @@ describe('prepareEntryTranslation', () => {
     const final = new Map()
     for (const e of events.filter((x) => x.type === 'seg')) final.set(e.i, e.html)
     expect(final.get(0)).toBe('譯:ok')
-    // 串流時先送的錯位譯文要被收回（null）
     expect(final.get(1) ?? null).toBeNull()
     expect(events.at(-1)).toEqual({ type: 'done', translated: 1 })
   })
@@ -269,7 +264,6 @@ describe('prefetchTranslations', () => {
     updateFeed(id, { autoTranslate: true, ...opts })
     return id
   }
-  // 照建立順序越來越新（候選是新的在前）
   let seq = 0
   const recent = (feedId, content) => addEntry(feedId, { content, publishedAt: Date.now() + ++seq })
   const cachedIds = () => db.prepare('SELECT entry_id AS id FROM translations ORDER BY entry_id').all().map((r) => r.id)
@@ -284,7 +278,6 @@ describe('prefetchTranslations', () => {
     recent(plain, '<p>not auto</p>')
     expect(await prefetchTranslations()).toEqual({ status: 'done', translated: 1 })
     expect(cachedIds()).toEqual([unread])
-    // 之後打開直接讀快取
     const before = server.requests.length
     expect((await translate(unread)).at(-1)).toEqual({ type: 'done', translated: 1 })
     expect(server.requests.length).toBe(before)

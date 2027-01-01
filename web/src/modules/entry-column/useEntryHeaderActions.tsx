@@ -31,9 +31,7 @@ export function useEntryHeaderActions({
   const unreadOnly = settings.unreadOnly
   const oldestFirst = settings.oldestFirst[selection.view]
 
-  /* header 的按鈕：定義共用，桌面（EntryListHeader）與手機（MobileEntryListHeader）各自排版 */
   return [
-    // 社群媒體在列表內閱讀，字級縮放放這裡（獨立於閱讀面板的 contentFontSize）
     ...(selection.view === 'SocialMedia' ? (['zoomOut', 'zoomIn'] as const).map((id): HeaderAction => ({
       key: id,
       title: t(id === 'zoomIn' ? 'lite.entry.post_zoom_in_size' : 'lite.entry.post_zoom_out_size', { size: settings.socialMediaFontSize }),
@@ -41,7 +39,6 @@ export function useEntryHeaderActions({
       onClick: () => set('socialMediaFontSize',
         Math.min(24, Math.max(12, settings.socialMediaFontSize + (id === 'zoomIn' ? 2 : -2)))),
     })) : []),
-    // 圖片視圖的放大／縮小：調整瀑布牆欄數（放大＝欄數變少、圖變大）。手機與桌面各存一份
     ...(view.gridMode ? (['zoomOut', 'zoomIn'] as const).map((id): HeaderAction => ({
       key: `picture-${id}`,
       title: t(id === 'zoomIn' ? 'lite.entry.picture_zoom_in' : 'lite.entry.picture_zoom_out'),
@@ -56,7 +53,6 @@ export function useEntryHeaderActions({
         else set('pictureViewColumns', `${next}`)
       },
     })) : []),
-    // 選取：只在圖片視圖出現（其他視圖沒有可挑的圖卡）
     ...(view.gridMode ? [{
       key: 'select',
       title: selectMode

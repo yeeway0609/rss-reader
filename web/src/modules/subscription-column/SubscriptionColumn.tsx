@@ -25,44 +25,36 @@ interface Props {
   onSelect: (sel: Selection) => void
   onOpenDiscover: () => void
   width: number
-  /** 就地改名中的 feed（狀態放 app-layout，E 快捷鍵也會觸發） */
   renamingFeedId: number | null
   onRenamingFeedIdChange: React.Dispatch<React.SetStateAction<number | null>>
   isFeedsLoading: boolean
-  /** 訂閱源抓取失敗且手上沒有舊資料：這時列表是「未知」而不是「空的」 */
   feedsLoadError?: FeedsLoadError
 }
 
-/* memo：App 每換一次網址（點一篇文章）都會重繪，側欄的 props 都已經穩定，沒變就跳過 */
 export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, selection, onSelect, onOpenDiscover, width, renamingFeedId, onRenamingFeedIdChange, isFeedsLoading, feedsLoadError }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { settings } = useSettings()
   const [showSettings, setShowSettings] = useState(false)
   const [showAddReadLater, setShowAddReadLater] = useState(false)
-  // 稍後閱讀是內建 feed，固定顯示在文章視圖的收藏下面，不混在訂閱列表裡
   const readLaterFeed = useMemo(() => feeds.find((f) => f.kind === 'read_later'), [feeds])
 
   const unreadByView = useMemo(() => {
     const map = new Map<ViewName, number>()
     for (const f of feeds) {
-      // 時間軸不顯示稍後閱讀時，視圖的未讀數也不算它（它自己那列還是有未讀數）
       if (f.kind === 'read_later' && !settings.readLaterInTimeline) continue
       map.set(f.group, (map.get(f.group) ?? 0) + f.unread)
     }
     return map
   }, [feeds, settings.readLaterInTimeline])
 
-  // 每個視圖的 feed 清單先算好：每次 render 都 filter 出新陣列的話，下游 useGroupedFeeds 的 memo 永遠失效
   const feedsByView = useMemo(() => {
     const hideRead = settings.hideAllReadSubscriptions && settings.unreadOnly
     return Object.fromEntries(views.map((v) => [v.view, feeds.filter((f) => f.group === v.view && f.kind === 'rss'
-      // 改名中的 feed 即使已讀完也要留著，否則按 E 改名會找不到列
       && (!hideRead || f.unread > 0 || f.id === renamingFeedId))])) as Record<ViewName, Feed[]>
   }, [feeds, settings.hideAllReadSubscriptions, settings.unreadOnly, renamingFeedId])
   const feedsOfView = useCallback((view: ViewName) => feedsByView[view], [feedsByView])
 
-  // 資料夾就地改名（資料夾右鍵選單觸發，經 SidebarDndContext 給資料夾列用）
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null)
   const { moveFeedsBatch, buildFeedMenu, buildFolderMenu } = useFeedMenus({
     selectionView: selection.view,
@@ -81,8 +73,6 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
     onRenamingFeedIdChange,
   })
 
-  /* 橫向滾輪／觸控板橫掃切換視圖：累積閾值＋冷卻時間；
-   * 只攔截「橫向意圖」的事件，不干擾垂直捲動 */
   const viewRef = useRef(selection.view)
   viewRef.current = selection.view
   const onSelectRef = useRef(onSelect)
@@ -98,7 +88,7 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
       // 側欄沒有橫向捲動，攔下避免觸發瀏覽器的上一頁／下一頁手勢
       e.preventDefault()
       const now = Date.now()
-      if (now - lastAt > 300) acc = 0 // 停頓一陣就重新累積，避免慣性殘量誤觸
+      if (now - lastAt > 300) acc = 0
       lastAt = now
       if (now < cooldownUntil) return
       acc += e.deltaX
@@ -106,7 +96,7 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
       const idx = views.findIndex((v) => v.view === viewRef.current)
       const next = views[Math.max(0, Math.min(views.length - 1, idx + (acc > 0 ? 1 : -1)))]
       acc = 0
-      cooldownUntil = now + 600 // 冷卻，防止一次橫掃連跳多個視圖
+      cooldownUntil = now + 600
       if (next && next.view !== viewRef.current) onSelectRef.current({ view: next.view })
     }
     el.addEventListener('wheel', onWheel, { passive: false })
@@ -196,7 +186,6 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
         </SwipeWrapper>
       </div>
 
-      {/* 框選多選（⌘/Ctrl 加選、Shift 連續選） */}
       <Selecto
         className="!border-accent !bg-accent/10"
         rootContainer={document.body}
@@ -205,8 +194,6 @@ export const SubscriptionColumn = memo(function SubscriptionColumn({ feeds, sele
         continueSelect
         hitRate={1}
         dragCondition={(e) => {
-          // 沒按修飾鍵時，落在 feed 列上的 mousedown 讓給 HTML5 拖曳與單擊選取；
-          // 框選從空白處開始，或按住 ⌘/Ctrl/Shift 點擊列做加選
           const ie = e.inputEvent as MouseEvent
           const target = ie.target as HTMLElement
           if (target.closest?.('[data-feed-id]') && !(ie.metaKey || ie.ctrlKey || ie.shiftKey)) return false

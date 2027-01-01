@@ -43,7 +43,6 @@ export function DataTab() {
     mutationFn: api.dataClearTranslations,
     onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: ['data-stats'] })
-      // 前端也有一份記憶體快取，一起清掉才會真的重翻
       queryClient.removeQueries({ queryKey: ['translation'] })
       toast.success(t('lite.data.clear_translations.done', { count: r.cleared }))
     },
@@ -117,8 +116,6 @@ export function DataTab() {
   )
 }
 
-/* 物件儲存備份（S3 / R2）。設定是多欄位且含金鑰，用本地草稿 + 明確「儲存」，
- * 不像其他設定那樣改一個字就 PUT 一次 */
 function S3BackupSection() {
   const { t } = useTranslation('settings')
   const { settings, set } = useSettings()

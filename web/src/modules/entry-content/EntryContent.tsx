@@ -30,26 +30,22 @@ import { EntryHeader } from './entry-header'
 import { MobileEntryHeader, useEntrySwipe } from './mobile-reader'
 import type { ReaderControls } from './reader-actions'
 
-/** 顯示文字少於這個字數就當成摘要，在內文底部提示可以取得完整內容 */
 const SHORT_CONTENT_CHARS = 300
 
 export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   entryId: number
   onClose: () => void
-  /** 是否在短條目底部提示取得完整內容。社群貼文、圖片本來就短，覆蓋層閱讀器不提示 */
   detectShortContent?: boolean
 }) {
   const { t } = useTranslation()
   const { settings } = useSettings()
   const isMobile = useMobile()
   const scrollElRef = useRef<HTMLDivElement | null>(null)
-  // TOC / 閱讀進度需要在元素掛載後重新渲染，故同時存進 state（callback-ref 模式）
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
   const attachScrollEl = useCallback((el: HTMLDivElement | null) => {
     scrollElRef.current = el
     setScrollEl(el)
   }, [])
-  // 手機：左右滑動換篇（取代原本左下角的上一篇／下一篇按鈕）
   useEntrySwipe(scrollEl, entryId, isMobile)
   const [readabilityOn, setReadabilityOn] = useState(false)
 
@@ -64,7 +60,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     staleTime: Infinity,
     retry: false,
   })
-  /* 翻譯：跟全文模式一樣每篇重設。畫面顯示哪一份內容（RSS／全文）就翻哪一份 */
   const [translateOn, setTranslateOn] = useState(false)
   const defaultTranslationOnly = settings.translation.displayMode === 'translation-only'
   const [translationOnly, setTranslationOnly] = useState(defaultTranslationOnly)
@@ -74,14 +69,11 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   const translationOptions = translationQueryOptions(queryClient, entryId, translationSource, settings.translation.targetLang)
   const translationQuery = useQuery({
     ...translationOptions,
-    // 全文還在抓或抓失敗時先不翻，不然會先翻一次 RSS 內容
     enabled: translateOn && (!readabilityOn || showingReadability),
   })
   const translating = translateOn && translationQuery.isFetching
-  // 翻譯是串流：先拿到骨架（原文，段落標了 data-fl-seg），譯文陸續進 translation.segments，由下面的 layout effect 插進 DOM
   const translation = translateOn ? translationQuery.data : undefined
   const translatedContent = translation?.skeleton
-  // 失敗就關掉翻譯，並清掉這筆快取：留著錯誤狀態的話，下次再按會立刻又被這裡關掉，沒機會重試
   const onTranslateError = useEventCallback((err: Error) => {
     toast.error(t('lite.reader.translate_failed', { message: err.message }))
     setTranslateOn(false)
@@ -92,7 +84,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
   }, [translateOn, translationQuery.error, onTranslateError])
 
   const [isAtTop, setIsAtTop] = useState(true)
-  /* 手機版：往下捲時把 header 收起來、往上捲再叫回來 */
   const [chromeHidden, setChromeHidden] = useState(false)
   const lastScrollTopRef = useRef(0)
   useEffect(() => { setChromeHidden(false) }, [entryId])
@@ -103,7 +94,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     nav.readerEl = scrollElRef.current
     return () => { nav.readerEl = null }
   })
-  // 換條目時重設全文模式與翻譯；改設定時不要把正在看的這篇關掉
   const resetReader = useEventCallback(() => {
     setReadabilityOn(false)
     setTranslateOn(false)
@@ -114,51 +104,40 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
     const el = scrollElRef.current
     if (el) el.scrollTop = 0
   }, [entryId])
-  // 來源沒給全文、或 feed 設定了自動抓取時，自動開全文模式
   useEffect(() => {
     const e = entryQuery.data
     if (e && (!e.content || (e.feedAutoReadability && e.url))) setReadabilityOn(true)
-    // feed 設定了自動翻譯就直接開翻譯；全文模式還在抓時，翻譯 query 會等全文到了才送
     if (e?.feedAutoTranslate) setTranslateOn(true)
   }, [entryQuery.data])
 
   const entry = entryQuery.data
   const baseContent = showingReadability ? readabilityQuery.data!.content : entry?.content
   const rawContent = translatedContent ?? baseContent
-  // IG/FB CDN 圖片（CORP 擋跨站嵌入）換成 /api/img 同源代理；純文字網址補成可點的 <a>；寬表格可橫捲
   const displayContent = useMemo(
     () => (rawContent ? wrapTables(autolink(proxyContentImages(rawContent))) : rawContent),
     [rawContent],
   )
-  // 內文實際顯示的字數：去掉 HTML 標籤與空白，只算看得到的文字。用翻譯前的內容算，譯文不重複計
   const textLength = useMemo(() => {
     if (!baseContent) return 0
     // 用 DOMParser 不用 div.innerHTML：後者會真的去載入內文每一張圖（還沒經過代理、追蹤像素也會觸發）
     const doc = new DOMParser().parseFromString(baseContent, 'text/html')
     return (doc.body.textContent ?? '').replace(/\s+/g, '').length
   }, [baseContent])
-  // 預估閱讀時間（中文每分鐘 500 字），<200 字不顯示
   const readingMinutes = textLength < 200 ? 0 : Math.max(1, Math.round(textLength / 500))
-  // 有些 Feed 只給摘要，要讀者回原網站；這種短條目在底部提示可以用 Readability 抓全文。
-  // 內容完全空白時上面的 effect 已經自動抓了，不用提示
   const isShortContent = detectShortContent && !readabilityOn && !!entry?.url
     && textLength > 0 && textLength < SHORT_CONTENT_CHARS
 
   const contentElRef = useRef<HTMLDivElement | null>(null)
-  // 內文元素也存進 state：TOC 要在內文掛載後掃描 h1–h6
   const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null)
   const attachContentEl = useCallback((el: HTMLDivElement | null) => {
     contentElRef.current = el
     setContentEl(el)
   }, [])
   const tocLayout = useTocLayout(scrollEl, contentEl)
-  // 串流進來的譯文直接插進已顯示的內文，不重設 innerHTML（圖片、程式碼高亮、捲動位置都不受影響）。
-  // displayContent／contentEl 也列為依賴：內文重新掛載（例如換程式碼主題）後要整批重插
   useLayoutEffect(() => {
     const el = contentElRef.current
     if (el && translation) applyTranslations(el, translation.segments, autolink)
   }, [translation, displayContent, contentEl])
-  // contentEl 是 state：換主題時內文以新 key 重掛，元素換了 effect 才會重跑
   useCodeHighlight(contentEl, displayContent, {
     themeLight: settings.codeHighlightThemeLight,
     themeDark: settings.codeHighlightThemeDark,
@@ -193,7 +172,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
           if (!isMobile) return
           const delta = top - lastScrollTopRef.current
           lastScrollTopRef.current = top
-          // 靠近頂端一律顯示；其他時候依捲動方向，忽略慣性尾巴的小抖動
           if (top < 60) setChromeHidden(false)
           else if (delta > 6) setChromeHidden(true)
           else if (delta < -6) setChromeHidden(false)
@@ -209,19 +187,16 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
               setImageZoom(img.src)
               return
             }
-            // 文內錨點（後端把 href 改寫成 #entry-<id>）：路由用的是 path，
-            // 不能讓瀏覽器改 hash，自己在內文裡找目標捲過去
             const anchor = target.closest<HTMLAnchorElement>('a[href^="#"]')
             if (anchor && contentEl?.contains(anchor)) {
               e.preventDefault()
               const raw = anchor.getAttribute('href')!.slice(1)
               let id = raw
-              try { id = decodeURIComponent(raw) } catch { /* 編碼壞掉就照原字串找 */ }
+              try { id = decodeURIComponent(raw) } catch {}
               const dest = id ? contentEl.querySelector(`#${CSS.escape(id)}`) : null
               const scroller = scrollElRef.current
               if (!dest || !scroller) return
               // 不用 scrollIntoView：它也會捲動外層 overflow-hidden 的容器，把版面推歪
-              // 跟 TOC 跳轉一樣在上方留 24px（prose-headings:scroll-mt-6）
               const top = dest.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 24
               scroller.scrollTo({ top, behavior: 'smooth' })
             }
@@ -234,7 +209,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={Spring.presets.smooth}
-            // 內文寬度跟著 panel 走，上限 70ch（中文約 35 字／行）維持寬螢幕的可讀性
             className="relative mx-auto mt-1 w-full max-w-[70ch] px-4 max-md:pt-[calc(3.25rem+var(--mobile-top-inset))]">
             <div className="group relative mt-10 block min-w-0 max-md:mt-3">
               <div className="flex flex-col gap-3">
@@ -260,7 +234,6 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                     )}
                     {entry.feedKind === 'read_later' ? (
                       <>
-                        {/* 稍後閱讀：publishedAt 是加入清單的時間，原文發布時間另外顯示（抓不到就不顯示） */}
                         {entry.originalPublishedAt != null && (
                           <div className="flex items-center gap-1.5" title={t('lite.read_later.original_published')}>
                             <CalendarIcon className="size-4" />
@@ -316,11 +289,8 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
               ) : displayContent ? (
                 <>
                 <div
-                  // key 含 readability 狀態與程式碼主題：切換時重掛，讓 TOC 重掃、shiki 重新上色
-                  // （shiki 高亮後的區塊標了 data-highlighted 不會重跑，換主題需要重建 DOM）
                   key={`${showingReadability ? 'readability' : 'raw'}-${translatedContent ? 'translated' : 'original'}-${settings.codeHighlightThemeLight}-${settings.codeHighlightThemeDark}`}
                   ref={attachContentEl}
-                  // 譯文的顯示方式只靠 class 切換，不重新翻；TOC 會監聽 class 變化重新抓標題
                   className={cn(
                     'prose prose-zinc max-w-none dark:prose-invert prose-a:text-accent prose-img:rounded-lg prose-headings:scroll-mt-6',
                     translatedContent && (translationOnly ? 'fl-translation-only' : 'fl-bilingual'),
@@ -352,20 +322,16 @@ export function EntryContent({ entryId, onClose, detectShortContent = true }: {
                 </p>
               )}
             </div>
-            {/* 內文右側放得下才顯示，貼在內文右外側；手機不顯示目錄 */}
             {!isMobile && <ContainerToc contentEl={contentEl} scrollEl={scrollEl} layout={tocLayout} />}
           </motion.div>
         )}
         </div>
       </ScrollArea>
 
-      {/* 放不下目錄時改成滑鼠移到右緣浮出 */}
       {!isMobile && tocLayout === 'edge' && <EdgeToc contentEl={contentEl} scrollEl={scrollEl} />}
 
 
       {imageZoom && entry && (() => {
-        // media / initialIndex 必須用同一份清單，否則點到不在 entry.media 裡的內文圖時
-        // （清單多墊了一張）換頁索引會對不上、跳過第一張
         const photos = entry.media.filter((m) => m.type === 'photo')
         const list = photos.some((m) => m.url === imageZoom)
           ? photos

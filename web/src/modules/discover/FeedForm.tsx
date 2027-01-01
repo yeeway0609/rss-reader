@@ -27,7 +27,6 @@ interface FormValues {
 
 export function FeedFormModal({ feeds, url, defaultView = 'Articles', onClose }: {
   feeds: Feed[]
-  /** feed / 網站 / rsshub:// 網址（後端 preview 會正規化） */
   url: string
   defaultView?: ViewName
   onClose: () => void
@@ -45,7 +44,6 @@ export function FeedFormModal({ feeds, url, defaultView = 'Articles', onClose }:
     ? feeds.find((f) => f.url === feedQuery.data.feedUrl)
     : undefined
 
-  // 表單在 FeedInnerForm 裡，dirty 狀態用 ref 帶上來給關閉前確認讀
   const isDirtyRef = useRef(false)
   const onDirtyChange = useCallback((dirty: boolean) => { isDirtyRef.current = dirty }, [])
 
@@ -106,7 +104,6 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
   const isSubscribed = !!existing
 
   const form = useForm<FormValues>({
-    // 已跟隨時帶入現有訂閱值
     defaultValues: {
       view: existing?.group ?? defaultView,
       category: existing?.folder ?? '',
@@ -114,7 +111,6 @@ function FeedInnerForm({ feed, sourceUrl, feeds, existing, defaultView, onClose,
     },
   })
 
-  // isDirty 跟 defaultValues 深比較，改了又改回原值不算變更
   const { isDirty } = form.formState
   useEffect(() => {
     onDirtyChange(isDirty)
@@ -284,7 +280,6 @@ function ViewSelectorRadioGroup({ register, view, feed, entries }: {
           </div>
         ))}
       </div>
-      {/* 預覽版型跟著選中的視圖切換 */}
       {entries.length > 0 && (
         <div
           className={cn(

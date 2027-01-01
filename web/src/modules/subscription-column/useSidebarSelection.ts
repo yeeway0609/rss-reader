@@ -28,31 +28,24 @@ export function useSidebarSelection({
     setSelectedFeedIds((prev) => (prev.length ? [] : prev))
   }, [])
 
-  /* 切換視圖時清掉多選 */
   const feedsRef = useRef(feeds)
   feedsRef.current = feeds
   useEffect(() => {
     setSelectedFeedIds([])
     setRenamingFolder(null)
-    // 按 E 改名時會先切到該 feed 的視圖，這種情況要保留改名狀態
     onRenamingFeedIdChange((id) => (feedsRef.current.find((f) => f.id === id)?.group === selection.view ? id : null))
   }, [selection.view, onRenamingFeedIdChange, setRenamingFolder])
 
-  /* 取消跟隨／刪除後把已不存在的 id 剔掉，否則之後拖放批次更新會打到不存在的 feed 而失敗 */
   useEffect(() => {
     const ids = new Set(feeds.map((f) => f.id))
     setSelectedFeedIds((prev) => (prev.every((id) => ids.has(id)) ? prev : prev.filter((id) => ids.has(id))))
   }, [feeds])
 
-  /* 從 ⌘K、文章欄或鍵盤開了多選以外的 feed，多選就不再適用，留著會讓舊的列一直高亮
-   * （點列本身已會 clearSelection） */
   useEffect(() => {
     setSelectedFeedIds((prev) =>
       prev.length && !(selection.feedId != null && prev.includes(selection.feedId)) ? [] : prev)
   }, [selection.feedId])
 
-  /* 右鍵選單開啟時保持該列高亮：用列上的 contextmenu 事件記錄最近被右鍵的列，
-   * 任何 pointerdown 或 Escape（Radix 關閉選單的時機）就清除 */
   useEffect(() => {
     if (!ctxMenuKey) return
     const clear = () => setCtxMenuKey(null)
@@ -67,7 +60,6 @@ export function useSidebarSelection({
     }
   }, [ctxMenuKey])
 
-  /* HTML5 拖曳：拖的是已多選的 feed 就整批帶走，否則只拖單顆 */
   const onFeedDragStart = useCallback((e: React.DragEvent, feedId: number) => {
     const ids = selectedFeedIds.includes(feedId) ? selectedFeedIds : [feedId]
     draggingIdsRef.current = ids
@@ -117,7 +109,6 @@ export function useSidebarSelection({
   }), [selectedFeedIds, clearSelection, ctxMenuKey, dropTarget, onFeedDragStart, onFeedDragEnd, dropToFolder, renamingFolder, setRenamingFolder, renamingFeedId, onRenamingFeedIdChange])
 
   const onSelectoDragStart = (e: Pick<OnDragStart, 'inputEvent'>) => {
-    // 點空白處（無修飾鍵）清除多選
     const ie = e.inputEvent as MouseEvent
     if (!(ie.metaKey || ie.ctrlKey || ie.shiftKey)) setSelectedFeedIds([])
   }
@@ -129,7 +120,6 @@ export function useSidebarSelection({
     const added = changed.filter((id) => !selectedFeedIds.includes(id))
     const removed = changed.filter((id) => selectedFeedIds.includes(id))
 
-    // Shift 連續選：以最後一次 ⌘/Ctrl 點擊的列為錨點，取 DOM 順序中間的全部列
     if (ie.shiftKey) {
       const current = added[0] ?? removed[0]
       const anchor = shiftAnchorRef.current ?? selectedFeedIds[0]
@@ -146,7 +136,6 @@ export function useSidebarSelection({
         }
       }
     }
-    // ⌘/Ctrl 點擊更新 Shift 錨點
     if (!ie.shiftKey && added.length === 1) shiftAnchorRef.current = added[0]!
 
     setSelectedFeedIds((prev) => [...prev.filter((id) => !removed.includes(id)), ...added])

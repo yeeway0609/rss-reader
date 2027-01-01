@@ -1,5 +1,3 @@
-// e2e 用的 rss-reader：暫存資料目錄 + 本機假的外部服務（RSS、網頁、翻譯 API），灌好資料後啟動。
-// 由 playwright.config.ts 的 webServer 啟動；不碰 data/rss-reader.db，也不佔用 3456（容器在用）
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,9 +9,7 @@ const dataDir = join(tmpdir(), 'rss-reader-e2e')
 rmSync(dataDir, { recursive: true, force: true })
 mkdirSync(dataDir, { recursive: true })
 
-// 1×1 PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
-// 36×64、4 秒、有聲音
 const CLIP = readFileSync(new URL('./fixtures/portrait.webm', import.meta.url))
 const now = Date.now()
 const day = (n) => new Date(now - n * 3600_000).toUTCString()
@@ -22,7 +18,6 @@ const item = (base, { guid, title, body, hoursAgo, extra = '' }) => `<item><guid
 const rss = (title, base, items, channelImage) => `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
 <channel><title>${title}</title><link>${base}</link><description>${title}</description>${channelImage ? `<image><url>${channelImage}</url><title>${title}</title><link>${base}</link></image>` : ''}${items.join('')}</channel></rss>`
 
-// 手機寬度放不下的表格
 const WIDE_TABLE = `<table><tbody><tr>${Array.from({ length: 10 }, (_, i) => `<td>$${i}00,000</td>`).join('')}</tr></tbody></table>`
 
 const feeds = (base) => ({
@@ -30,7 +25,7 @@ const feeds = (base) => ({
     item(base, { guid: 'a1', title: 'Rust 2026 roadmap', hoursAgo: 1, body: '<p>The Rust team published a new roadmap.</p><p>Read <a href="https://rust-lang.org">the blog</a> for details.</p>' + WIDE_TABLE }),
     item(base, { guid: 'a2', title: 'Understanding SQLite WAL', hoursAgo: 2, body: '<p>WAL mode lets readers and writers work together.</p><pre><code>PRAGMA journal_mode = WAL;</code></pre>' }),
     item(base, { guid: 'a3', title: 'CSS anchor positioning', hoursAgo: 3, body: '<p>Anchor positioning is finally here.</p>' }),
-  ], `${base}/broken.png`), // 頻道圖 404，icon 要退回 /favicon.ico
+  ], `${base}/broken.png`),
   '/social.xml': rss('Alice', base, [
     item(base, { guid: 's1', title: 'Morning walk', hoursAgo: 1, body: `<p>Beautiful morning in the park</p><img src="${base}/img/s1.png">` }),
     item(base, { guid: 's2', title: 'Coffee', hoursAgo: 4, body: '<p>Second coffee of the day</p>' }),
@@ -57,7 +52,6 @@ const fixture = createServer(async (req, res) => {
   const feed = feeds(base)[req.url]
   if (feed) return res.writeHead(200, { 'Content-Type': 'application/rss+xml' }).end(feed)
   if (req.url.startsWith('/page/')) return res.writeHead(200, { 'Content-Type': 'text/html' }).end(articlePage(`Saved: ${req.url.slice(6)}`))
-  // OpenAI 相容的翻譯 API：每段加上「【譯】」前綴
   if (req.url === '/v1/chat/completions') {
     const payload = JSON.parse(body)
     const { segments } = JSON.parse(payload.messages[1].content)
@@ -69,7 +63,6 @@ const fixture = createServer(async (req, res) => {
 await new Promise((resolve) => fixture.listen(0, '127.0.0.1', resolve))
 const fixtureBase = `http://127.0.0.1:${fixture.address().port}`
 
-/* ---- 灌資料：環境變數要在 import server 模組之前設好 ---- */
 process.env.DATA_DIR = dataDir
 process.env.BACKUP_DIR = join(dataDir, 'backups')
 process.env.RSSHUB_BASE = ''

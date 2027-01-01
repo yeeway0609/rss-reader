@@ -1,4 +1,3 @@
-// 表單走 react-hook-form 只用來追 isDirty；欄位都是自由字串，不需要 schema 驗證
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -66,7 +65,6 @@ export function MoveFeedModal({ feed, feeds, onClose }: {
   )
 }
 
-/* 稍後閱讀：貼網址加入（手機走 iOS 捷徑，這個是桌面用的） */
 export function AddReadLaterModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()

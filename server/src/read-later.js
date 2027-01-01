@@ -1,6 +1,3 @@
-// 稍後閱讀：從 iOS 捷徑或 app 內貼上的網址，存成內建 read_later feed 底下的文章。
-// 先建一筆只有網址的佔位文章就回應（捷徑不用等抓取），全文在背景抓好再補上；
-// 抓不到的話佔位文章留著，打開時前端看到沒有 content 會自動開全文模式再試一次
 import {
   findReadLaterEntry, insertReadLaterEntry, bumpReadLaterEntry, updateReadLaterEntry,
 } from './db.js'
@@ -13,7 +10,6 @@ export class ReadLaterError extends Error {
   }
 }
 
-// 只是追蹤用、不影響內容的 query 參數，去掉之後同一篇文章才認得出是重複
 const TRACKING_PARAM = /^(utm_\w+|fbclid|gclid|dclid|msclkid|igshid|igsh|mc_cid|mc_eid|_hsenc|_hsmi|ref_src|ref_url)$/i
 
 /** 從分享進來的文字取出網址（有些 app 分享的是「標題 + 網址」的文字）並去掉追蹤參數 */
@@ -24,8 +20,7 @@ export function normalizeUrl(raw) {
   let url
   try { url = new URL(candidate) } catch { throw new ReadLaterError('網址格式不正確') }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new ReadLaterError('只支援 http／https 網址')
-  // 先複製成陣列再刪：邊走 searchParams 的 iterator 邊 delete，會跳過緊接在被刪參數後面的那一個
-  // oxlint-disable-next-line unicorn/no-useless-spread
+  // oxlint-disable-next-line unicorn/no-useless-spread -- 邊走 searchParams 的 iterator 邊 delete，會跳過緊接在被刪參數後面的那一個
   for (const key of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(key)) url.searchParams.delete(key)
   url.hash = ''
   return url.href
@@ -63,7 +58,6 @@ function absolute(url, base) {
   try { return new URL(url, base).href } catch { return null }
 }
 
-/** 把網頁整理成要寫進 entries 的欄位 */
 export function articleFromHtml(html, pageUrl) {
   const document = parsePage(html, pageUrl)
   // Readability 會改動 DOM，metadata 要先讀
@@ -89,7 +83,6 @@ export function articleFromHtml(html, pageUrl) {
   }
 }
 
-// 同一篇正在背景抓的話不要重複抓
 const inFlight = new Set()
 
 async function fillEntry(id, url, html) {
@@ -106,16 +99,11 @@ async function fillEntry(id, url, html) {
   }
 }
 
-/**
- * 存一個網址。html 是呼叫端自己帶的網頁原始碼（登入後才看得到的頁面用），沒帶就由 server 抓。
- * 回傳 { id, created }；created 為 false 表示原本就存過，這次只是移回最上面
- */
 export function saveReadLater({ url: rawUrl, html }) {
   const url = normalizeUrl(rawUrl)
   const existing = findReadLaterEntry(url)
   if (existing) {
     bumpReadLaterEntry(existing.id)
-    // 上次沒抓到內容，或這次有帶網頁原始碼，就再抓一次
     if (!existing.content || html) fillEntry(existing.id, url, html)
     return { id: existing.id, created: false }
   }

@@ -10,7 +10,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
 const ddg = (host) => `https://icons.duckduckgo.com/ip3/${host}.ico`
 
-// 網域要像真的（IP 不會送去 DuckDuckGo），所以換掉 fetch 而不是開本機伺服器
 let sites
 let fetched
 beforeEach(() => {
@@ -37,7 +36,6 @@ describe('網站 icon', () => {
     const res = await icon('blog.example')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('image/svg+xml')
-    // SVG 可以帶 script，直接開網址時不能在閱讀器的網域執行
     expect(res.headers.get('content-security-policy')).toContain('sandbox')
     expect(await res.text()).toBe(SVG)
 
@@ -57,7 +55,6 @@ describe('網站 icon', () => {
   it('DuckDuckGo 的 404 附圖也當作沒有，回 404 讓前端顯示字母頭像', async () => {
     sites[ddg('none.example')] = [404, PNG]
     expect((await icon('none.example')).status).toBe(404)
-    // 沒有 icon 的結果也快取
     const before = fetched.length
     expect((await icon('none.example')).status).toBe(404)
     expect(fetched).toHaveLength(before)

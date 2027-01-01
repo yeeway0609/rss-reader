@@ -1,4 +1,3 @@
-// 清單要跟 modules/app-layout/useGlobalShortcuts.ts 的實際行為一致
 import { useTranslation } from 'react-i18next'
 import { DialogShell } from '@/components/ui/modal'
 import { Kbd } from '@/components/ui/kbd'
@@ -20,7 +19,6 @@ const GROUPS: { titleKey: string; items: { keys: string[]; labelKey: string }[] 
     items: [
       { keys: ['S'], labelKey: 'lite.shortcuts.toggle_starred' },
       { keys: ['M'], labelKey: 'lite.shortcuts.toggle_read' },
-      // V／O／B 行為相同：都是在新分頁打開原文
       { keys: ['V', 'O', 'B'], labelKey: 'lite.shortcuts.open_in_new_tab' },
       { keys: ['E'], labelKey: 'lite.shortcuts.rename_feed' },
       { keys: ['Esc'], labelKey: 'lite.shortcuts.close_entry' },

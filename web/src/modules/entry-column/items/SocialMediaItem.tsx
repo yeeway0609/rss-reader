@@ -19,14 +19,12 @@ import {
 
 const COLLAPSED_HEIGHT = 300
 
-/** 從 feed 網站連結推出社群平台與 handle（x.com/<handle>、threads.com/@<handle>） */
 interface SocialMeta {
   platform: 'x' | 'threads'
   handle: string
   profileUrl: string
   avatarUrl: string
 }
-/* x.com 第一層路徑裡是站內功能、不是帳號的保留字 */
 const X_RESERVED_PATHS = new Set([
   'explore', 'hashtag', 'home', 'i', 'intent', 'messages', 'notifications', 'search', 'settings', 'share',
 ])
@@ -34,9 +32,7 @@ const X_RESERVED_PATHS = new Set([
 function parseXHandle(source: string): string | null {
   let url: URL
   try { url = new URL(source) } catch { return null }
-  // 比對整個 hostname：只在網址裡找「x.com/」的話 netflix.com/foo 也會中
   if (!/(?:^|\.)(?:x|twitter)\.com$/i.test(url.hostname)) return null
-  // x.com/<handle> 與 x.com/<handle>/status/<id> 都是第一段為帳號
   const handle = url.pathname.split('/').find(Boolean)
   if (!handle || X_RESERVED_PATHS.has(handle.toLowerCase()) || !/^\w{1,15}$/.test(handle)) return null
   return handle
@@ -65,9 +61,7 @@ function getSocialMeta(entry: EntrySummary): SocialMeta | null {
   return null
 }
 
-/** 自動翻譯：貼文在閱讀位置停留這麼久才開始翻 */
 const AUTO_TRANSLATE_DWELL_MS = 600
-/** 「畫面中間」的帶狀區域：捲動區高度的 40%～60% */
 const READING_BAND = [0.4, 0.6] as const
 
 function scrollParentOf(el: HTMLElement): HTMLElement | null {
@@ -78,11 +72,6 @@ function scrollParentOf(el: HTMLElement): HTMLElement | null {
   return null
 }
 
-/**
- * 這則貼文是否在「正在看」的位置：碰到捲動區中間的帶狀區域。
- * 列表頂端、底端那幾則捲不到中間（例如一點進來就看到的第一則短貼文），
- * 所以捲到最頂時完整落在帶狀區上方、捲到最底時完整落在帶狀區下方的也算
- */
 function isInReadingPosition(el: HTMLElement, scroller: HTMLElement | null) {
   const r = el.getBoundingClientRect()
   const area = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight, height: window.innerHeight }
@@ -105,14 +94,10 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   const { openGallery } = useContext(EntryActionsContext)
   const isRead = !!entry.read
   const social = getSocialMeta(entry)
-  // 翻譯：hover 列的翻譯鈕切換，譯文直接插在貼文裡（見 lib/translation.ts）
   const translateOn = useEntryTranslationOn(entry.id)
   const queryClient = useQueryClient()
   const translationOptions = translationQueryOptions(queryClient, entry.id, 'content', settings.translation.targetLang)
   const translationQuery = useQuery({ ...translationOptions, enabled: translateOn })
-  // feed 開了自動翻譯：貼文到了閱讀位置（捲動區中間，見 isInReadingPosition）、停留一下
-  // （代表真的在看，不是快速滑過）才開始翻，免得一路滑過去每則都打一次 API。
-  // feeds 跟側欄共用同一份快取，切換開關會立刻生效
   const feedAutoTranslate = useQuery({
     queryKey: ['feeds'],
     queryFn: api.feeds,
@@ -138,7 +123,6 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
     const schedule = () => { frame ||= requestAnimationFrame(check) }
     schedule()
     target.addEventListener('scroll', schedule, { passive: true })
-    // 圖片載入、列表載入更多都會改變位置與可捲動範圍
     const ro = new ResizeObserver(schedule)
     ro.observe(el)
     if (scroller) ro.observe(scroller)
@@ -149,7 +133,6 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
       ro.disconnect()
     }
   }, [feedAutoTranslate, translateOn, entry.id])
-  // 失敗就關掉並清掉快取，否則留著的錯誤會讓下次一按又立刻被關掉
   const onTranslateError = useEventCallback((err: Error) => {
     toast.error(t('lite.reader.translate_failed', { message: err.message }))
     toggleEntryTranslation(entry.id)
@@ -158,12 +141,10 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   useEffect(() => {
     if (translateOn && translationQuery.error) onTranslateError(translationQuery.error)
   }, [translateOn, translationQuery.error, onTranslateError])
-  // 貼文很短，串流中每收到一段就整段重組重畫即可
   const translation = translateOn ? translationQuery.data : undefined
   const translatedContent = useMemo(() => (translation ? buildTranslatedHtml(translation) : undefined), [translation])
   const translationClass = translatedContent
     && (settings.translation.displayMode === 'translation-only' ? 'fl-translation-only' : 'fl-bilingual')
-  // 列表內容不含圖片（noMedia）：圖片交給 MediaGallery
   const textContent = useMemo(
     () => autolink((translatedContent ?? entry.content ?? entry.snippet ?? '')
       .replace(/<img[^>]*>/gi, '')
@@ -205,7 +186,6 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
           </div>
           <div
             className={cn('relative mt-1 text-base', !!entry.starred && 'pr-5', isRead && settings.dimRead && 'opacity-60')}
-            // 內文連結（含自動轉出的網址）點下去只開連結，不要順便展開這篇
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('a')) e.stopPropagation()
             }}
@@ -220,7 +200,6 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
               <CollapsedContent entryId={entry.id}>
                 <div
                   className={cn('prose prose-sm prose-zinc select-text align-middle leading-relaxed dark:prose-invert prose-a:text-accent prose-blockquote:mt-0 prose-p:my-[0.6em]', translationClass)}
-                  // 摺疊與展開兩個分支都要套字級
                   style={{ fontSize: settings.socialMediaFontSize }}
                   dangerouslySetInnerHTML={{ __html: textContent }}
                 />
@@ -244,7 +223,6 @@ export function SocialMediaItem({ entry }: { entry: EntrySummary }) {
   )
 }
 
-/* 社群作者頭像：feed 頻道圖（Threads 的用戶頭貼）→ unavatar（X）→ feed favicon */
 function SocialAvatar({ entry, social }: { entry: EntrySummary; social: SocialMeta | null }) {
   const [failed, setFailed] = useState(false)
   const src = entry.feedImage ?? (social?.avatarUrl || null)
@@ -262,14 +240,12 @@ function SocialAvatar({ entry, social }: { entry: EntrySummary; social: SocialMe
   return <FeedIcon title={entry.author ?? entry.feedTitle} siteUrl={entry.feedHtmlUrl ?? entry.url} size={32} className="mt-1" />
 }
 
-/* 記住「顯示更多」展開狀態，虛擬列表回收重掛後仍保持展開 */
 class SimpleLRU<K, V> {
   private map = new Map<K, V>()
   constructor(private capacity: number) {}
   get(key: K): V | undefined {
     if (!this.map.has(key)) return undefined
     const value = this.map.get(key)!
-    // Map 迭代順序＝插入順序：取用時重插到最後，最舊的自然排最前
     this.map.delete(key)
     this.map.set(key, value)
     return value
@@ -282,7 +258,6 @@ class SimpleLRU<K, V> {
 }
 const collapsedItemCache = new SimpleLRU<number, boolean>(100)
 
-/* 超過 300px 摺疊 */
 function CollapsedContent({ entryId, children }: { entryId: number; children: React.ReactNode }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
@@ -297,7 +272,8 @@ function CollapsedContent({ entryId, children }: { entryId: number; children: Re
     <AutoResizeHeight className="relative">
       <div
         ref={ref}
-        className={cn('relative', !showMore && 'max-h-[300px] overflow-hidden', !showMore && isOverflow && 'mask-b')}
+        style={showMore ? undefined : { maxHeight: COLLAPSED_HEIGHT }}
+        className={cn('relative', !showMore && 'overflow-hidden', !showMore && isOverflow && 'mask-b')}
       >
         {children}
       </div>

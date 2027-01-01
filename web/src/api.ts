@@ -14,12 +14,10 @@ export interface Feed {
   lastError: string | null
   autoReadability: 0 | 1
   autoTranslate: 0 | 1
-  /** rss：一般訂閱；read_later：內建的稍後閱讀（不在訂閱列表裡顯示，不能改名、搬移、刪除） */
   kind: 'rss' | 'read_later'
   unread: number
 }
 
-/** 翻譯串流的事件：先送骨架（要翻的段落標 data-fl-seg="i"），再逐段送譯文；html 為 null 表示拿掉那段譯文 */
 export type TranslationEvent =
   | { type: 'skeleton'; html: string; total: number }
   | { type: 'seg'; i: number; html: string | null }
@@ -48,21 +46,17 @@ export interface EntrySummary {
   feedHtmlUrl: string | null
   feedImage: string | null
   content?: string
-  /** 只存在前端快取：已經移除，列表不顯示（見 entry-state.ts 的 removeFromEntriesCache） */
   removed?: true
 }
 
 export interface EntryFull extends EntrySummary {
   content: string
   feedAutoReadability: 0 | 1
-  /** 所屬 feed 是否設定自動翻譯 */
   feedAutoTranslate: 0 | 1
   feedKind: Feed['kind']
-  /** 稍後閱讀的文章：原文的發布時間（publishedAt 是加入清單的時間） */
   originalPublishedAt: number | null
 }
 
-/** 搜尋結果的文章多帶 group（feed 所屬視圖），才能算出跳轉的路由 */
 export interface SearchEntry extends EntrySummary {
   group: ViewName
 }
@@ -76,14 +70,13 @@ export interface Selection {
   view: ViewName
   folder?: string
   feedId?: number
-  /** autoGroup 自動分組的資料夾沒有 folder 欄位，用 feed id 清單查詢 */
   feedIds?: number[]
   starred?: boolean
 }
 
 /* fetch 連不上（伺服器沒開、斷網）時瀏覽器丟的是 TypeError，訊息隨瀏覽器是
  * 「Failed to fetch」「Load failed」「NetworkError…」，原樣進 toast 看不懂。
- * 這裡統一換成中文；中途取消的 AbortError 不是 TypeError，照原樣往上丟 */
+ * 中途取消的 AbortError 不是 TypeError，照原樣往上丟 */
 function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   return fetch(input, init).catch((err: unknown) => {
     if (err instanceof TypeError) throw new Error(i18next.t('lite.api.connection_failed'), { cause: err })
@@ -91,9 +84,8 @@ function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respons
   })
 }
 
-/** 讀 JSON 回應。失敗時優先用後端回的 error 訊息（S3 的「AccessDenied」「NoSuchBucket」、
- *  抓全文失敗原因都在 body 裡）；成功但不是 JSON 多半是 Cloudflare Access 登入過期、
- *  被導到登入頁，直接 res.json() 只會丟出看不懂的 SyntaxError */
+/* 成功但不是 JSON 多半是 Cloudflare Access 登入過期、
+ * 被導到登入頁，直接 res.json() 只會丟出看不懂的 SyntaxError */
 export async function json<T>(res: Response): Promise<T> {
   const text = await res.text()
   let body: unknown
@@ -112,8 +104,7 @@ function parseMedia(raw: unknown): MediaItem[] {
   try { return JSON.parse(raw) as MediaItem[] } catch { return [] }
 }
 
-/* IG/FB CDN 與 claude.dev 的圖帶 CORP: same-origin，瀏覽器拒絕跨站嵌入 → 走後端 /api/img 同源代理。
- * 影片不代理（後端會整檔緩衝進記憶體，且不支援 range） */
+/* IG/FB CDN 與 claude.dev 的圖帶 CORP: same-origin，瀏覽器拒絕跨站嵌入 → 走後端 /api/img 同源代理 */
 const CORP_BLOCKED = /^https:\/\/([^/]+\.(cdninstagram\.com|fbcdn\.net)|claude\.dev)\//
 export function proxyImage(url: string): string
 export function proxyImage(url: string | null | undefined): string | null
@@ -123,7 +114,7 @@ export function proxyImage(url: string | null | undefined): string | null {
 }
 
 /* Twitter 圖片網址帶 name=orig 是原圖（常見 4096px、近 1MB）。縮圖改抓 name=medium（長邊 1200px，
- * 約原圖 1/7 大小）：瀑布牆一頁幾十張，全抓原圖會塞爆頻寬，捲到下面要等十幾秒。燈箱與內文仍用原圖 */
+ * 約原圖 1/7 大小） */
 const TWITTER_IMG = /^https:\/\/pbs\.twimg\.com\/(media|amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)\//
 export function thumbnailImage(url: string): string
 export function thumbnailImage(url: string | undefined): string | undefined
@@ -142,7 +133,6 @@ export function proxyContentImages(html: string): string {
   return html.replace(/<img\b[^>]*>/gi, (tag) => {
     let out = tag.replace(/(\bsrc=")([^"]+)(")/i, (_m, pre, src, post) =>
       `${pre}${CORP_BLOCKED.test(src) ? `/api/img?url=${encodeURIComponent(src)}` : src}${post}`)
-    // 長文常有幾十張圖：捲到附近才載入、解碼不卡主執行緒
     if (!/\bloading=/i.test(out)) out = out.replace(/^<img\b/i, '<img loading="lazy"')
     if (!/\bdecoding=/i.test(out)) out = out.replace(/^<img\b/i, '<img decoding="async"')
     return out
@@ -160,7 +150,6 @@ const normalizeEntry = <T extends { media: unknown; image: string | null; feedIm
   feedImage: proxyImage(e.feedImage),
 })
 
-/** 列表分頁 cursor：新到舊往前翻用 before，舊到新往後翻用 after */
 export type EntryCursor = { before: number; beforeId: number } | { after: number; afterId: number }
 
 export const api = {
@@ -223,12 +212,10 @@ export const api = {
         folder: sel.folder,
         feedId: sel.feedId,
         feedIds: sel.feedIds,
-        // 收藏視圖的「全部已讀」只標記收藏的文章
         starred: sel.starred || undefined,
       }),
     }).then((r) => json<{ ok: boolean; changed: number }>(r)),
 
-  /** 存一個網址到稍後閱讀；created 為 false 表示原本就存過，這次只是移回最上面 */
   saveReadLater: (url: string) =>
     apiFetch('/api/read-later', {
       method: 'POST',
@@ -266,8 +253,6 @@ export const api = {
   readability: (id: number) =>
     apiFetch(`/api/entries/${id}/readability`).then((r) => json<{ content: string }>(r)),
 
-  /** source：'content' 翻 RSS 內容，'readability' 翻全文模式抓回來的全文。
-   *  後端串流回 NDJSON，每收到一行就呼叫 onEvent（格式見 server/src/translate.js prepareEntryTranslation） */
   translate: async (id: number, source: 'content' | 'readability', onEvent: (event: TranslationEvent) => void) => {
     const r = await apiFetch(`/api/entries/${id}/translate`, {
       method: 'POST',
@@ -291,7 +276,6 @@ export const api = {
     if (buf.trim()) onEvent(JSON.parse(buf) as TranslationEvent)
   },
 
-  /** 請後端在背景預翻自動翻譯 feed 的未讀文章（馬上回應） */
   translatePrefetch: () =>
     apiFetch('/api/translate/prefetch', { method: 'POST' }).then((r) => json<{ ok: boolean }>(r)),
 

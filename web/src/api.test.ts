@@ -9,7 +9,6 @@ describe('圖片網址', () => {
     expect(proxyImage('https://claude.dev/media/a.jpg')).toBe(`/api/img?url=${encodeURIComponent('https://claude.dev/media/a.jpg')}`)
     expect(proxyImage('https://a.example/i.jpg')).toBe('https://a.example/i.jpg')
     expect(proxyImage(null)).toBeNull()
-    // 網域只是剛好包含字樣的不算
     expect(proxyImage('https://fbcdn.net.evil.example/i.jpg')).toBe('https://fbcdn.net.evil.example/i.jpg')
   })
 

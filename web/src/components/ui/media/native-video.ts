@@ -19,7 +19,6 @@ export const isIPhone = () => /iPhone|iPod/.test(navigator.userAgent)
 const MAX_PREPARED = 4
 const prepared = new Map<string, IPhoneVideo>()
 
-/** 呼叫全螢幕後這麼久還沒進去，就當作進不去 */
 const ENTER_TIMEOUT_MS = 1000
 /** 比 iOS 的退場動畫長 */
 const RELEASE_DELAY_MS = 2000
@@ -31,7 +30,6 @@ function createVideo(src: string) {
   video.preload = 'metadata'
   video.src = src
   video.ariaHidden = 'true'
-  // 不設 controls：系統播放器自己有控制列
   Object.assign(video.style, {
     position: 'fixed', left: '0', top: '0', width: '1px', height: '1px',
     objectFit: 'cover', pointerEvents: 'none',
@@ -52,13 +50,11 @@ function release(video: HTMLVideoElement) {
   }, RELEASE_DELAY_MS)
 }
 
-/** 目前在播的，不能被擠掉 */
 let current: { video: IPhoneVideo; close: () => void } | null = null
 
 export function prepareVideo(src: string): IPhoneVideo {
   let video = prepared.get(src)
   prepared.delete(src)
-  // 載入失敗過的重新來，不然點了也播不了
   if (video?.error) {
     release(video)
     video = undefined
@@ -77,11 +73,9 @@ export function prepareVideo(src: string): IPhoneVideo {
 /** 要在點擊事件裡同步呼叫，否則 iOS 會擋掉有聲播放 */
 export function playFullscreen({ src, anchor, onLoading, onFail, onFallback }: {
   src: string
-  /** 預覽圖：動畫從這裡放大 */
   anchor: HTMLElement
   onLoading: (loading: boolean) => void
   onFail: () => void
-  /** 進不了全螢幕：改在原位播放 */
   onFallback: () => void
 }) {
   current?.close()
@@ -109,13 +103,12 @@ export function playFullscreen({ src, anchor, onLoading, onFail, onFallback }: {
   let entered = false
   const enter = () => {
     if (entered || isOpen()) return
-    // 載入期間可能捲動過
     if (anchor.isConnected) {
       const { left, top, width, height } = anchor.getBoundingClientRect()
       Object.assign(video.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
     }
     video.style.opacity = '1'
-    try { video.webkitEnterFullscreen?.() } catch { /* 下面的計時器會處理 */ }
+    try { video.webkitEnterFullscreen?.() } catch { }
     timer ??= setTimeout(() => {
       if (entered || isOpen()) return
       close()
@@ -139,7 +132,6 @@ export function playFullscreen({ src, anchor, onLoading, onFail, onFallback }: {
   on('playing', enter)
   on('error', () => { close(); onFail() })
 
-  // 上次看到一半或看完的，從頭開始
   if (video.currentTime) video.currentTime = 0
   if (video.readyState >= HTMLMediaElement.HAVE_METADATA) enter()
   else {

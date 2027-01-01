@@ -5,10 +5,8 @@ web/dist/
 .env
 *.tsbuildinfo
 
-# iOS 捷徑編譯產物（內含 Cloudflare Access service token）
 build/
 *.shortcut
 
-# 測試產物
 test-results/
 playwright-report/

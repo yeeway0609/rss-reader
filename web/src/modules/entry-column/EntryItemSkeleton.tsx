@@ -72,7 +72,6 @@ function PictureItemSkeleton({ height }: { height: number }) {
 }
 
 export function EntryItemSkeleton({ view, count = 10 }: { view: ViewName; count?: number }) {
-  /* 瀑布牆的 skeleton 卡用隨機高度，比較像真的圖片牆（掛載時決定一次，不隨重渲染跳動） */
   const pictureHeights = useMemo(
     () => Array.from({ length: count }, () => Math.round(120 + Math.random() * 180)),
     [count],

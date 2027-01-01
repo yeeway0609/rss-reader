@@ -1,5 +1,3 @@
-// 手機版閱讀頁的零件。跟桌面 header 差很多（固定按鈕、捲動時收起、沒有自訂工具列與快捷鍵），
-// 另外寫；動作定義共用 reader-actions
 import { useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSettings } from '@/atoms/settings'
@@ -8,20 +6,15 @@ import { cn } from '@/lib/cn'
 import { nav } from '@/lib/nav'
 import { useReaderActions, type ReaderControls } from './reader-actions'
 
-/** header 上直接顯示的按鈕，其餘收進 ⋯。
- *  translationOnly（只顯示譯文／雙語對照）只在有譯文時出現，緊接在翻譯鈕右邊 */
 const MAIN_ACTIONS = ['markRead', 'star', 'readability', 'translate', 'translationOnly']
-/** markRead 已經是已讀／未讀切換鈕，markUnread 不用再出現在 ⋯ 裡 */
 const HIDDEN_ACTIONS = ['markUnread']
 
-/* 浮在內文上方的 header，往下捲時收起（hidden）；高度含瀏海的 safe area */
 export function MobileEntryHeader({ controls, hidden }: { controls: ReaderControls; hidden: boolean }) {
   const { t } = useTranslation()
   const { settings } = useSettings()
   const resolve = useReaderActions(controls)
   const { entry, onClose } = controls
 
-  // ⋯ 選單：桌面自訂工具列裡排的其他動作全部收進來（手機不提供自訂，也不顯示快捷鍵）
   const moreItems: MenuItem[] = [...new Set([...settings.toolbarMain, ...settings.toolbarMore])]
     .filter((id) => !MAIN_ACTIONS.includes(id) && !HIDDEN_ACTIONS.includes(id))
     .map(resolve)
@@ -79,14 +72,11 @@ export function MobileEntryHeader({ controls, hidden }: { controls: ReaderContro
 
 /** 離螢幕左右邊緣這麼近開始的觸控不接手，留給系統手勢（iOS 邊緣滑動返回／前進） */
 const EDGE_GUARD = 24
-/** 移動超過這個距離才判斷是橫滑還是捲動 */
 const LOCK_DISTANCE = 10
-/** 放開時橫移超過這個距離就換篇；距離不夠但甩得夠快也算 */
 const TRIGGER_DISTANCE = 72
-const FLICK_SPEED = 0.5 // px/ms
+const FLICK_SPEED_PX_PER_MS = 0.5
 const OUT_MS = 180
 
-/** 觸控點底下有可以橫向捲動的元素（程式碼塊、寬表格）時，橫滑讓給它 */
 function inHorizontalScroller(target: EventTarget | null, root: HTMLElement) {
   for (let el = target instanceof Element ? target : null; el && el !== root; el = el.parentElement) {
     if (el.scrollWidth > el.clientWidth + 1) {
@@ -103,9 +93,6 @@ function neighbors() {
   return { prev: idx > 0 ? nav.entries[idx - 1] : undefined, next: nav.entries[idx + 1] }
 }
 
-/* 手機閱讀頁左右滑動換篇：往左滑下一篇、往右滑上一篇，內文跟著手指移動。
- * 文章清單取自鍵盤導航用的 nav.entries（列表在閱讀頁底下仍掛著）。
- * 只在判定為橫滑後才 preventDefault，直向捲動、程式碼塊橫捲、選字都不受影響 */
 export function useEntrySwipe(el: HTMLElement | null, entryId: number, enabled: boolean) {
   useEffect(() => {
     if (!el || !enabled) return
@@ -137,13 +124,11 @@ export function useEntrySwipe(el: HTMLElement | null, entryId: number, enabled: 
       if (!axis) {
         if (Math.hypot(mx, my) < LOCK_DISTANCE) return
         axis = Math.abs(mx) > Math.abs(my) * 1.5 ? 'x' : 'y'
-        // 正在選字（拖選取範圍的把手）也不接手
         if (axis === 'y' || window.getSelection()?.toString()) { start = null; return }
       }
       e.preventDefault()
       dx = mx
       const { prev, next } = neighbors()
-      // 那個方向沒有文章：只給一點阻尼回饋
       setX((mx > 0 ? prev : next) ? mx : mx * 0.2, false)
     }
     const onEnd = (e: TouchEvent) => {
@@ -152,7 +137,7 @@ export function useEntrySwipe(el: HTMLElement | null, entryId: number, enabled: 
       start = null
       const { prev, next } = neighbors()
       const target = dx > 0 ? prev : next
-      if (target && (Math.abs(dx) > TRIGGER_DISTANCE || (Math.abs(dx) > 30 && speed > FLICK_SPEED))) {
+      if (target && (Math.abs(dx) > TRIGGER_DISTANCE || (Math.abs(dx) > 30 && speed > FLICK_SPEED_PX_PER_MS))) {
         setX(Math.sign(dx) * el.clientWidth * 0.5, true, 0)
         timer = setTimeout(() => {
           timer = undefined
@@ -181,7 +166,6 @@ export function useEntrySwipe(el: HTMLElement | null, entryId: number, enabled: 
     }
   }, [el, enabled])
 
-  // 換到新文章時把滑出去的內文歸位（新內文有自己的進場動畫）
   useLayoutEffect(() => {
     if (!el) return
     el.style.transition = ''

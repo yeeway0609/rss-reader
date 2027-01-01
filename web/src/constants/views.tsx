@@ -6,7 +6,6 @@ export type ViewName = 'Articles' | 'SocialMedia' | 'Pictures'
 export interface ViewDef {
   view: ViewName
   label: string
-  /** common ns 的 feed_view_type.* key */
   i18nKey: string
   icon: ReactNode
   className: string

@@ -1,4 +1,3 @@
-// Chrome 擴充功能的 service worker：用假的 chrome API 跑，只看按鈕上顯示什麼
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('../../extension/config.js', () => ({ SERVER: 'http://reader.test', CF_ID: 'id', CF_SECRET: 'secret' }))
@@ -33,7 +32,7 @@ const lastIcon = () => action.setIcon.mock.lastCall[0]
 
 it('一按就開始轉，存好後換回原本的圖示並打勾', async () => {
   const saving = click(tab)
-  expect(frames()).toBe(1) // 還在抓網頁原始碼就已經在轉
+  expect(frames()).toBe(1)
   vi.advanceTimersByTime(400)
   expect(frames()).toBeGreaterThan(3)
 

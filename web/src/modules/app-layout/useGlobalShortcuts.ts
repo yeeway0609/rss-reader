@@ -6,7 +6,6 @@ import { nav } from '@/lib/nav'
 import { setEntryState } from '@/lib/entry-state'
 import type { useSettings } from '@/atoms/settings'
 
-/* 全域鍵盤快捷鍵（j/k、m、s、e、1~3、⌘K…），由 App 掛在 window 上 */
 export function useGlobalShortcuts({
   queryClient,
   set,
@@ -34,7 +33,6 @@ export function useGlobalShortcuts({
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // ⌘K／Ctrl+K 要在輸入框裡也能用，所以擺在下面的守衛之前（含搜尋面板本身，可再按一次關閉）
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setShowSearch((v) => !v)
@@ -47,7 +45,6 @@ export function useGlobalShortcuts({
 
       switch (e.key) {
         case 'Escape':
-          // 有 modal/燈箱開著時由它們自己關閉，不要同時退出目前文章
           if (nav.overlayOpen) return
           if (showDiscover) closeDiscover()
           else closeEntry()
@@ -113,12 +110,11 @@ export function useGlobalShortcuts({
           set('unreadOnly', !unreadOnly)
           return
         case 'e': {
-          // 重新命名目前文章所屬的 feed；沒開文章時用目前選中的 feed
           const entry = nav.entries.find((en) => en.id === nav.selectedId)
           const feedId = entry?.feedId ?? selectionFeedId
           const feed = feedsRef.current?.find((f) => f.id === feedId)
           if (feed) {
-            e.preventDefault() // 不然 e 會被打進剛 focus 的改名輸入框
+            e.preventDefault()
             renameFeedRef.current(feed)
           }
           return

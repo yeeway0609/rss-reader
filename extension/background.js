@@ -1,13 +1,9 @@
-// rss-reader 稍後閱讀擴充功能：點工具列按鈕、按快捷鍵或用右鍵選單，把網頁／連結存進稍後閱讀。
 // 打的是跟 iOS 捷徑同一支 POST /api/service/read-later，用 Cloudflare Access service token 驗證，
 // 不依賴瀏覽器的登入 cookie（Search 這類瀏覽器不會替擴充功能帶 cookie）。
-// 存目前的網頁時會順便帶上網頁原始碼（要登入才看得到的文章，server 自己抓不到）。
-// 網址與 token 寫在 config.js，由 scripts/build-extension.sh 從 .env 注入；載入的是 build/extension
 import { SERVER, CF_ID, CF_SECRET } from './config.js'
 
 const MENU_PAGE = 'save-page'
 const MENU_LINK = 'save-link'
-// 太大的網頁就不帶原始碼了（server 的 body 上限是 20MB），交給 server 自己抓
 const MAX_HTML = 15 * 1024 * 1024
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -81,7 +77,6 @@ async function save(body, tab) {
   return report(tab, data.created ? 'saved' : 'again', data.message)
 }
 
-/** 結果顯示在按鈕的徽章上；失敗另外跳系統通知，免得沒注意到 */
 function report(tab, kind, message) {
   stopSpinner(tab)
   if (kind === 'error') {
@@ -101,7 +96,6 @@ const ICONS = { 16: 'icons/16.png', 32: 'icons/32.png' }
 const SPINNER_SIZE = 32
 const spinners = new Map()
 
-/** 儲存中：按鈕圖示換成轉圈圈，直到 report() 顯示結果 */
 function startSpinner(tab) {
   const tabId = tab?.id
   if (tabId == null || spinners.has(tabId)) return
@@ -126,7 +120,6 @@ function stopSpinner(tab) {
   chrome.action.setIcon({ tabId, path: ICONS }).catch(() => {})
 }
 
-/** turn：0–1，轉到第幾圈的哪裡 */
 function spinnerFrame(ctx, turn) {
   const center = SPINNER_SIZE / 2
   const arc = (color, from, to) => {
@@ -152,7 +145,6 @@ function setBadge(tab, text, color, title) {
   chrome.action.setBadgeText({ tabId, text })
   chrome.action.setTitle({ tabId, title: title ?? '加入稍後閱讀' })
   clearTimeout(badgeTimers.get(tabId))
-  // 幾秒後清掉，按鈕回到原樣
   badgeTimers.set(tabId, setTimeout(() => {
     chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {})
     chrome.action.setTitle({ tabId, title: '加入稍後閱讀' }).catch(() => {})

@@ -25,7 +25,6 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
   const isSelected = dnd.selectedFeedIds.includes(feed.id)
   const isRenaming = dnd.renamingFeedId === feed.id
   const rowRef = useRef<HTMLDivElement>(null)
-  // 按 E 改名時這列可能在畫面外，等資料夾展開動畫跑完再捲進可視範圍
   useEffect(() => {
     if (!isRenaming) return
     const timer = setTimeout(() => rowRef.current?.scrollIntoView({ block: 'nearest' }), 300)
@@ -37,7 +36,6 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
         ref={rowRef}
         data-feed-id={feed.id}
         data-active={selection.feedId === feed.id || dnd.ctxMenuKey === `feed-${feed.id}`}
-        // 改名中關掉拖曳，否則在輸入框內拖選文字會變成拖動整列
         draggable={!isRenaming}
         onDragStart={(e) => dnd.onFeedDragStart(e, feed.id)}
         onDragEnd={dnd.onFeedDragEnd}
@@ -51,7 +49,6 @@ export function FeedItem({ feed, selection, onSelect, menu, indentClass }: {
         )}
         onClick={(e) => {
           if (isRenaming) return
-          // ⌘/Ctrl/Shift 點擊交給 Selecto 做多選，不切換路由
           if (e.metaKey || e.ctrlKey || e.shiftKey) return
           dnd.clearSelection()
           onSelect({ view: selection.view, feedId: feed.id })

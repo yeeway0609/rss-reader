@@ -7,8 +7,6 @@ import { views, type ViewName } from '@/constants/views'
 import { DropdownMenu } from '@/components/ui/context-menu'
 import { confirmDialog } from '@/components/ui/modal/confirm'
 
-/* portal 到設定視窗的 Radix Content，固定貼在視窗可視範圍底部而不隨內容捲動；
- * 拿不到容器時退回 fixed 置中 */
 export function FeedsBatchBar({ selectedCount, dialogEl, onClear, onMoveToView, onUnsubscribe }: {
   selectedCount: number
   dialogEl: HTMLElement | null
@@ -28,7 +26,6 @@ export function FeedsBatchBar({ selectedCount, dialogEl, onClear, onMoveToView, 
           className={cn(
             'z-10 flex justify-center px-3',
             dialogEl ? 'absolute inset-x-0 bottom-3' : 'fixed inset-x-0 bottom-6',
-            // 手機版要浮在底部 tab bar 上面
             !dialogEl && 'max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]',
           )}
         >

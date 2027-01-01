@@ -10,7 +10,6 @@ const files = () => (existsSync(dir) ? readdirSync(dir).sort() : [])
 const dbFiles = () => files().filter((f) => f.endsWith('.db'))
 
 let s3
-/** 各操作要不要拒絕；stored 是 bucket 裡的物件 */
 let deny
 let stored
 beforeAll(async () => {
@@ -69,7 +68,7 @@ describe('backupIfDue', () => {
     useS3()
     deny = new Set(['PUT'])
     await expect(backupIfDue()).rejects.toThrow(/denied/)
-    await new Promise((r) => setTimeout(r, 1100)) // 檔名的時戳只到秒
+    await new Promise((r) => setTimeout(r, 1100))
     await expect(backupIfDue()).rejects.toThrow(/denied/)
     expect(dbFiles()).toHaveLength(1)
   })
@@ -79,7 +78,6 @@ describe('runBackup', () => {
   it('上傳失敗又寫不進本機時，錯誤訊息不能說已經留檔', async () => {
     useS3()
     deny = new Set(['PUT'])
-    // 用同名資料夾佔住目的地，讓複製失敗
     const now = new Date(2026, 0, 2, 3, 4, 5)
     for (const ext of ['db', 'opml']) mkdirSync(`${dir}/rss-reader-2026-01-02T03-04-05.${ext}`, { recursive: true })
     await expect(runBackup(now)).rejects.toThrow(/本機也沒有留成/)

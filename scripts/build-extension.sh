@@ -23,7 +23,6 @@ fi
 mkdir -p "$OUT"
 rm -rf "${OUT:?}"/*
 cp -R extension/ "$OUT/"
-# 用 | 當 sed 分隔字元，避免和網址裡的 / 衝突
 sed -i.bak -e "s|__API_BASE__|$API_BASE|" "$OUT/manifest.json" "$OUT/config.js"
 sed -i.bak -e "s|__CF_ACCESS_CLIENT_ID__|$CF_ID|" -e "s|__CF_ACCESS_CLIENT_SECRET__|$CF_SECRET|" "$OUT/config.js"
 rm -f "$OUT"/*.bak

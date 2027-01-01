@@ -49,7 +49,6 @@ describe('articleFromHtml', () => {
       author: 'Alice',
       publishedAt: Date.parse('2026-01-02T03:04:05Z'),
     })
-    // 內文圖片的相對路徑轉成絕對網址
     expect(a.content).toContain('https://blog.example/img/a.png')
     expect(a.snippet.length).toBeLessThanOrEqual(240)
   })

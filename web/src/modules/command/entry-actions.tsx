@@ -1,4 +1,3 @@
-// 文章操作。動作 id 同時用於工具欄自訂（settings.toolbarMain / toolbarMore）
 import { createContext, useCallback, useContext } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -27,7 +26,6 @@ export interface ActionDef {
   id: string
   label: string
   icon: string
-  /** icon 依 entry 狀態切換時提供（優先於 icon） */
   getIcon?: (entry: EntrySummary) => string
   shortcut?: string
   available?: (entry: EntrySummary) => boolean
@@ -35,7 +33,6 @@ export interface ActionDef {
   run: (entry: EntrySummary) => void
 }
 
-/** 全部可用動作（工具欄與選單共用）。readability、翻譯、字級縮放是閱讀面板的本地狀態，見 reader-actions.tsx */
 export function useEntryActions() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -52,7 +49,6 @@ export function useEntryActions() {
   }, [queryClient, t])
 
   const copy = useCallback(async (text: string, which: string) => {
-    // writeText 會因權限或頁面沒有焦點而失敗，要等結果才知道該報成功還是失敗
     try {
       await navigator.clipboard.writeText(text)
       toast.success(t('entry_actions.copied_notify', { which, defaultValue: `${which}已複製到剪貼簿` }))
@@ -83,7 +79,6 @@ export function useEntryActions() {
       id: 'markRead',
       label: t('entry_actions.mark_as_read'),
       icon: 'icon-[mingcute--round-line]',
-      // 已讀空心、未讀實心
       getIcon: (entry) => (entry.read ? 'icon-[mingcute--round-line]' : 'icon-[mingcute--round-fill]'),
       shortcut: 'M',
       run: (entry) => setEntryState(queryClient, entry.id, { read: !entry.read }),
@@ -133,7 +128,6 @@ export function useEntryActions() {
       danger: true,
       available: isReadLater,
       run: async (entry) => {
-        // 稍後閱讀的文章刪了沒有來源可以重抓，已收藏的話會一起從收藏消失，先問一聲
         if (entry.starred && !await confirmDialog({
           title: t('lite.read_later.remove_starred_title'),
           description: t('lite.read_later.remove_starred_description', { title: entry.title }),
@@ -142,7 +136,6 @@ export function useEntryActions() {
         })) return
         api.deleteReadLater(entry.id)
           .then(() => {
-            // 正在看的這篇被移除就關掉閱讀頁。不跳到下一篇：打開就會標成已讀，還沒要看的文章會跟著變已讀
             if (nav.selectedId === entry.id) nav.closeEntry()
             removeFromEntriesCache(queryClient, entry.id)
             toast.success(t('lite.read_later.removed'))
@@ -154,7 +147,6 @@ export function useEntryActions() {
 
   const getAction = (id: string) => actions.find((a) => a.id === id)
 
-  /* 該視圖現有分類（目前所屬的打勾，點擊切換加入/移出）＋ 新增分類 */
   const buildMoveToCategorySubmenu = useCallback((feed: Feed): MenuItem => {
     const categories = [...new Set(ctx.feeds.filter((f) => f.group === feed.group && f.folder).map((f) => f.folder!))]
     const setCategory = (folder: string | null, msg: string) =>
@@ -183,10 +175,6 @@ export function useEntryActions() {
     }
   }, [ctx, queryClient, t])
 
-  /** 右鍵／長按／⋯ 更多選單的項目組合，各組之間加分隔線。feed 層級操作（改名、移動、取消跟隨）只放 sidebar。
-   *  mediaCard：媒體牆卡片精簡版——不放以上/以下標為已讀（牆面無線性順序），
-   *  也不放影像圖庫（直接點卡片就是開燈箱）。
-   *  translatable：社群貼文在列表裡直接翻，選單放翻譯開關（手機沒有 hover 列，只能從這裡翻） */
   const buildEntryMenu = (entry: EntrySummary, { mediaCard = false, translatable = false } = {}): MenuItem[] => {
     const item = (id: string): MenuItem | null => {
       const a = getAction(id)

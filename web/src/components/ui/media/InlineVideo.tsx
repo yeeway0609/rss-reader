@@ -1,5 +1,3 @@
-// 貼文與圖片牆裡的影片：平常只放封面，滑鼠移上去靜音預覽，點了才有聲播放。
-// 電腦在原位播放（要全螢幕按控制列的鈕）；iPhone 直接進系統的全螢幕播放器
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -8,23 +6,22 @@ import { thumbnailImage } from '@/api'
 import { cn } from '@/lib/cn'
 import { isIPhone, playFullscreen, prepareVideo } from './native-video'
 
-/** iPhone：影片在畫面上停留這麼久才預先載入，快速滑過的不載 */
 const PREPARE_DWELL_MS = 300
 
-/** 正在有聲播放的那一部：同時只播一部 */
 let active: HTMLVideoElement | null = null
 function takeOver(video: HTMLVideoElement) {
   if (active !== video) active?.pause()
   active = video
 }
 
+export const isInsidePlayingVideo = (target: EventTarget | null) =>
+  target instanceof Element && target.closest('[data-playing]') !== null
+
 export function InlineVideo({ src, poster, className, onStart, onRatio }: {
   src: string
   poster?: string
   className?: string
-  /** 使用者點了播放 */
   onStart?: () => void
-  /** 開始播放後回報影片的寬高比（寬 / 高） */
   onRatio?: (ratio: number) => void
 }) {
   const { t } = useTranslation('common')
@@ -34,7 +31,6 @@ export function InlineVideo({ src, poster, className, onStart, onRatio }: {
   const playing = mode === 'playing'
   const videoRef = useRef<HTMLVideoElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
-  /** iPhone：點了，還在等系統播放器打開 */
   const [loading, setLoading] = useState(false)
 
   const fail = () => toast.error(t('lite.ui.media_load_failed'))
@@ -83,7 +79,7 @@ export function InlineVideo({ src, poster, className, onStart, onRatio }: {
     }
   }, [src])
 
-  // 捲出畫面、輪播滑到別張時暫停。全螢幕與子母畫面時頁面版面會變，不能照位置判斷
+  // 全螢幕與子母畫面時頁面版面會變，不能照位置判斷
   useEffect(() => {
     const video = videoRef.current
     if (!playing || !video) return

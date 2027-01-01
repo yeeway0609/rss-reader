@@ -11,7 +11,6 @@ import { AppearanceTab } from './tabs/appearance'
 import { TranslationTab } from './tabs/translation'
 import { DataTab } from './tabs/data'
 
-/* label 為 settings ns 的 titles.* key */
 const TABS = [
   { key: 'general', labelKey: 'titles.general', icon: <SettingsGearIcon className="shrink-0 text-[19px] text-accent" /> },
   { key: 'appearance', labelKey: 'titles.appearance', icon: <PaletteIcon className="shrink-0 text-[19px] text-accent" /> },
@@ -90,13 +89,9 @@ function TabContent({ tab }: { tab: Exclude<TabKey, 'feeds'> }) {
   return tab === 'general' ? <GeneralTab /> : tab === 'appearance' ? <AppearanceTab /> : tab === 'translation' ? <TranslationTab /> : <DataTab />
 }
 
-/* 手機版設定：分類清單點進去推入該分類頁。
- * 目前在哪一頁由網址決定（MobileLayout 的 ?settings=<tab>），這裡只負責畫面 */
 export function MobileSettingsPage({ tab, onOpenTab, onBack }: {
-  /** 目前的分類頁；null 或不認得的值就是第一層 */
   tab: string | null
   onOpenTab: (tab: TabKey) => void
-  /** 左上角返回：在分類頁是回第一層，在第一層是關掉設定 */
   onBack: () => void
 }) {
   const { t } = useTranslation('settings')

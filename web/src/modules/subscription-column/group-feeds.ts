@@ -1,12 +1,8 @@
-// 訂閱源的分組與排序：桌面側欄（SubscriptionColumn）與手機版訂閱列表（MobileSubscriptionList）共用
 import { useMemo } from 'react'
 import type { Feed } from '@/api'
 import { useSettings } from '@/atoms/settings'
-// autoGroup：無資料夾的訂閱源依網域自動聚合（≥2 個同網域才成組）。
-// 網域的算法跟路由（資料夾網址換算 feed 清單）必須一致，所以共用同一個函式
 import { domainOf } from '@/hooks/biz/useRouteParams'
 
-/** 依資料夾（含 autoGroup 的網域組）分組，資料夾與訂閱源依設定排序（未讀多到少／名稱 A-Z） */
 export function useGroupedFeeds(feeds: Feed[]) {
   const { settings } = useSettings()
   return useMemo(() => {

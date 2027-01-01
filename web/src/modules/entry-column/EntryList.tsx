@@ -63,7 +63,6 @@ export function EntryList({
     return out
   }, [entries, groupByDate])
 
-  /* sticky 日期標題：目前這組的標題要一直留在渲染範圍裡 */
   const stickyIndexes = useMemo(
     () => rows.map((r, i) => (r.type === 'date' ? i : -1)).filter((i) => i >= 0),
     [rows],
@@ -97,17 +96,14 @@ export function EntryList({
     if (last && last.index >= rows.length - 5 && hasNextPage && !isFetchingNextPage) fetchNextPage()
   }, [virtualItems, rows.length, hasNextPage, isFetchingNextPage, fetchNextPage])
 
-  /* 鍵盤切換文章時，把選中列帶進視野（見 scroll-into-view.ts） */
   const prevSelectedRef = useRef<number | null | undefined>(undefined)
   useEffect(() => {
     const prev = prevSelectedRef.current
     prevSelectedRef.current = selectedEntryId
-    // 首次掛載不捲：那一刻要留給捲動位置記憶還原
     if (prev === undefined || prev === selectedEntryId || selectedEntryId == null || !scrollElement) return
     const index = rows.findIndex((r) => r.type === 'entry' && r.entry.id === selectedEntryId)
     const m = index >= 0 ? virtualizer.measurementsCache[index] : undefined
     if (!m) return
-    // 日期分組時上緣要多留一個 sticky 日期標題的高度，否則會被壓住
     scrollRangeIntoView(scrollElement, m.start, m.end, groupByDate ? 44 : 8)
   }, [selectedEntryId, rows, virtualizer, scrollElement, groupByDate])
 
@@ -129,19 +125,16 @@ export function EntryList({
 
   const translatable = view === 'SocialMedia'
   const { settings: { toolbarMain } } = useSettings()
-  // 社群貼文的 hover 列不放複製連結（收在 ⋯ 裡）；文章列表照閱讀面板的自訂工具列
   const hoverActionIds = useMemo(
     () => (translatable ? toolbarMain.filter((id) => id !== 'copyLink') : undefined),
     [translatable, toolbarMain],
   )
-  // 列是 memo 的：傳進去的 callback 身分要穩定
   const selectEntry = useEventCallback(onSelectEntry)
   const scrolledPast = useEventCallback((ids: number[]) => onScrolledPast?.(ids))
 
   return (
     <div
       className="relative w-full select-none"
-      // 攔下 ArrowUp/ArrowDown 的原生捲動，交給 useGlobalShortcuts
       onKeyDown={(e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') e.preventDefault()
       }}
@@ -182,8 +175,6 @@ export function EntryList({
   )
 }
 
-/* 一列文章。hover 狀態放在列自己裡面：原本放在整個列表上，滑鼠移進任何一列
- * 就讓所有可見列（含 SocialMediaItem 的整段內文）一起重繪 */
 const EntryRow = memo(function EntryRow({
   entry, view, isActive, isFirstItem, onSelect, onScrolledPast, hoverMarkUnread, hoverActionIds,
 }: {
@@ -200,16 +191,12 @@ const EntryRow = memo(function EntryRow({
   const toggleState = useCallback((e: EntrySummary, state: { read?: boolean; starred?: boolean }) =>
     setEntryState(queryClient, e.id, state), [queryClient])
   const { buildEntryMenu } = useEntryActions()
-  // 社群貼文的選單有「翻譯／取消翻譯」，開關變動時要重算標籤
   useEntryTranslationVersion()
   const translatable = view === 'SocialMedia'
-  // 手機沒有 hover：不掛 hover 工具列（改長按開選單）、不做滑過標已讀、不做雙擊開原文。
   // iOS 在 mouseover 讓畫面內容變化時會把第一下點擊當成 hover 吃掉，工具列一出現點文章就要點兩次
   const isMobile = useMobile()
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }, [])
-  // hover 到哪列才「掛載」那列的工具列
-  // （不能常駐渲染再用 CSS 藏：幾十列隱形 backdrop-blur/Radix 元件會拖垮 GPU）
   const [hovered, setHovered] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 

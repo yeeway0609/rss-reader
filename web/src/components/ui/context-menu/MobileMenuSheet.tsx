@@ -1,4 +1,3 @@
-// 手機版的選單：右鍵選單與「⋯」下拉選單在手機上都改成底部 sheet，子選單在 sheet 內推入下一層
 import { useState, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useTranslation } from 'react-i18next'

@@ -1,4 +1,3 @@
-// 手機版版面（PWA）：底部視圖切換、點文章進閱讀頁、返回
 import { expect, test } from '@playwright/test'
 
 test('手機版：列表 → 閱讀頁 → 返回，底部切換視圖', async ({ page }) => {
@@ -35,28 +34,24 @@ test('手機版：閱讀頁左右滑動換篇，螢幕邊緣起手的滑動不�
   const main = page.getByRole('main')
   await main.getByText('Understanding SQLite WAL').click()
   await expect(page).toHaveURL(/\/timeline\/articles\/all\/\d+$/)
-  // 閱讀頁是從右邊滑進來的：等它就定位再開始滑，不然觸控會打在底下的列表上
   const back = page.getByRole('button', { name: '返回' })
   await expect.poll(async () => (await back.boundingBox())?.x ?? 999).toBeLessThan(10)
   const first = page.url()
   const width = page.viewportSize()!.width
 
-  // 往左滑：下一篇
   await swipe(page, width - 60, 60)
   await expect(page).not.toHaveURL(first)
   const second = page.url()
 
-  // 從左右邊緣起手：留給系統的返回／前進手勢，就算兩邊都有文章也不換篇
+  // 從左右邊緣起手：留給系統的返回／前進手勢
   await swipe(page, 5, width - 60)
   await swipe(page, width - 5, 60)
   await page.waitForTimeout(400)
   expect(page.url()).toBe(second)
 
-  // 往右滑：回到上一篇
   await swipe(page, 60, width - 60)
   await expect(page).toHaveURL(first)
 
-  // 換篇用 replace，返回一次就回到列表
   await page.goBack()
   await expect(page).toHaveURL(/\/timeline\/articles\/all$/)
 })
@@ -123,7 +118,6 @@ test.describe('iPhone', () => {
     const card = page.locator('[data-entry-id]', { hasText: 'A portrait clip' })
     const button = card.getByRole('button', { name: '播放影片' })
     await button.scrollIntoViewIfNeeded()
-    // 停留一下就先載好，還沒點之前不顯示、不播放
     await expect.poll(() => page.locator('body > video[src$="/clip/1.webm"]').count()).toBe(1)
     expect(await state(page)).toEqual(closed)
     const preview = (await card.locator('img[src$="/img/c1.png"]').boundingBox())!

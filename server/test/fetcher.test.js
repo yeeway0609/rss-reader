@@ -84,8 +84,6 @@ describe('preserveLineBreaks（Threads 換行）', () => {
   })
 })
 
-/* ---- 實際抓 feed：本機 HTTP 伺服器當 RSS 來源 ---- */
-
 const rss = (items, { image } = {}) => `<?xml version="1.0"?>
 <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 <channel><title>Test Feed</title><link>https://site.example</link><description>desc</description>
@@ -132,7 +130,6 @@ describe('fetchFeed', () => {
     const [entry] = entriesOf(id)
     expect(entry.title).toBe('a')
     expect(entry.url).toBe('https://site.example/a')
-    // media:content 排最前面，內文 <img> 的 &amp; 要解碼回原始網址
     expect(JSON.parse(entry.media)).toEqual([
       { url: 'https://img.example/m.png', type: 'photo' },
       { url: 'https://v.example/a.mp4', type: 'video', previewImageUrl: 'https://img.example/p.jpg' },

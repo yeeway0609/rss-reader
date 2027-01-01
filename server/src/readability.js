@@ -11,7 +11,6 @@ export class PageError extends Error {
   }
 }
 
-/** 用一般瀏覽器的 UA 抓網頁，回傳 HTML 與轉址後的最終網址 */
 export async function fetchPage(url) {
   try {
     const { text, url: finalUrl } = await fetchText(url, {
@@ -27,24 +26,20 @@ export async function fetchPage(url) {
   }
 }
 
-/** 把網頁 HTML 解析成 document，圖片與連結轉成絕對網址。
- *  跟 extractArticle 分兩步：Readability 會改動 DOM，要讀 <meta> 的呼叫端得在抽正文之前讀 */
+/** 跟 extractArticle 分兩步：Readability 會改動 DOM，要讀 <meta> 的呼叫端得在抽正文之前讀 */
 export function parsePage(html, pageUrl) {
   const { document } = parseHTML(html)
-  // 相對路徑轉絕對，圖片才會正常顯示
   const base = document.createElement('base')
   base.href = pageUrl
   document.head?.prepend(base)
   for (const el of document.querySelectorAll('img[src], a[href]')) {
     const attr = el.tagName === 'IMG' ? 'src' : 'href'
-    // 頁內錨點（註腳等）保持 #fn1，sanitize 時才認得出是頁內連結
     if (attr === 'href' && el.getAttribute('href').startsWith('#')) continue
-    try { el.setAttribute(attr, new URL(el.getAttribute(attr), pageUrl).href) } catch { /* 保留原值 */ }
+    try { el.setAttribute(attr, new URL(el.getAttribute(attr), pageUrl).href) } catch {}
   }
   return document
 }
 
-/** 回傳 Readability 的結果（content 已 sanitize），抽不出正文時丟 PageError */
 export function extractArticle(document, pageUrl) {
   const article = new Readability(document, { charThreshold: 100 }).parse()
   if (!article?.content) throw new PageError('無法從原文抽出正文', 422)

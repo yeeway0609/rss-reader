@@ -9,20 +9,17 @@ export type SortField = 'name' | 'view' | 'unread'
 export type SortDirection = 'asc' | 'desc'
 type FeedFilter = 'all' | 'rsshub' | 'autoReadability' | 'autoTranslate'
 
-/** 後端存進資料庫前就把 rsshub:// 轉成 https://rsshub.app/... */
 export const isRSSHubFeed = (feed: Feed) => feed.url.includes('rsshub.app')
 
 export function useFeedsTable() {
   const { t } = useTranslation('settings')
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds })
-  // 稍後閱讀是內建的，不是訂閱，不列在這裡管理
   const allFeeds = useMemo(() => (feedsQuery.data ?? []).filter((f) => f.kind === 'rss'), [feedsQuery.data])
 
   const [selectedFeeds, setSelectedFeeds] = useState<Set<number>>(() => new Set())
   const [sortField, setSortField] = useState<SortField>('name')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
   const [filter, setFilter] = useState<FeedFilter>('all')
-  // 視圖／分類篩選，跟上面的類型篩選是 AND。分類值加 f: 前綴，避免跟 all / none 撞名
   const [viewFilter, setViewFilter] = useState<ViewName | 'all'>('all')
   const [folderFilter, setFolderFilter] = useState<string>('all')
 
@@ -46,12 +43,10 @@ export function useFeedsTable() {
       .sort((a, b) => a.localeCompare(b)),
     [allFeeds],
   )
-  // 分類被改名或清空後，選著的值可能已經不存在，退回全部
   useEffect(() => {
     if (folderFilter.startsWith('f:') && !folderNames.includes(folderFilter.slice(2))) setFolderFilter('all')
   }, [folderNames, folderFilter])
 
-  // 三種篩選收在同一個「篩選」選單裡，各自一個子選單，目前選的打勾
   const viewLabel = (v: (typeof views)[number]) => t(v.i18nKey, { ns: 'common', defaultValue: v.label })
   const typeOptions: { value: Exclude<FeedFilter, 'all'>; label: string; count: number }[] = [
     { value: 'rsshub', label: 'RSSHub', count: rsshubFeedsCount },
@@ -133,7 +128,6 @@ export function useFeedsTable() {
     return true
   }), [allFeeds, filter, viewFilter, folderFilter])
 
-  // 切換過濾器時清空勾選：否則帶著「隱藏中的勾選」按批次退訂會刪到看不見的 feed
   useEffect(() => setSelectedFeeds(new Set()), [filter, viewFilter, folderFilter])
 
   const sortedFeeds = useMemo(() => {
@@ -158,7 +152,6 @@ export function useFeedsTable() {
         setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'))
         return prev
       }
-      // 未讀數第一次點就由多到少
       setSortDirection(field === 'unread' ? 'desc' : 'asc')
       return field
     })

@@ -1,5 +1,3 @@
-// 閱讀頁工具列的動作定義：桌面 header（entry-header.tsx）與手機 header（mobile-reader.tsx）共用，
-// 兩邊只差在哪些放成按鈕、哪些收進 ⋯，以及怎麼排版
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { EntryFull } from '@/api'
@@ -10,7 +8,6 @@ import { useEntryActions } from '@/modules/command/entry-actions'
 import { FontZoomIcon } from '@/modules/customize-toolbar/font-zoom-icon'
 
 export interface ReaderControls {
-  /** 還在載入時是 undefined：header 只顯示關閉鈕 */
   entry: EntryFull | undefined
   onClose: () => void
   readabilityOn: boolean
@@ -18,7 +15,6 @@ export interface ReaderControls {
   translateOn: boolean
   translating: boolean
   toggleTranslate: () => void
-  /** 翻好之後才有東西可以切換「只看譯文」 */
   hasTranslation: boolean
   translationOnly: boolean
   toggleTranslationOnly: () => void
@@ -26,9 +22,7 @@ export interface ReaderControls {
 
 export interface ReaderAction {
   id: string
-  /** 按鈕的 tooltip */
   tooltip: string
-  /** 選單項目的文字（多數跟 tooltip 一樣） */
   label: string
   icon: ReactNode | string
   shortcut?: string
@@ -36,7 +30,6 @@ export interface ReaderAction {
   run: () => void
 }
 
-/** 回傳查詢函式：給工具列 id，拿到這篇文章目前可用的動作（不適用就是 null） */
 export function useReaderActions(ctl: ReaderControls) {
   const { t } = useTranslation()
   const { settings, set } = useSettings()
@@ -45,7 +38,6 @@ export function useReaderActions(ctl: ReaderControls) {
 
   return (id: string): ReaderAction | null => {
     if (!entry) return null
-    // readability / translate / translationOnly / zoomIn / zoomOut 是閱讀頁的特殊動作，不在 entry-actions registry
     switch (id) {
       case 'zoomIn':
       case 'zoomOut': {

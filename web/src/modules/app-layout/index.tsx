@@ -1,4 +1,3 @@
-// 路由：/timeline/:timelineId/:feedId?/:entryId? 與 /discover（見 hooks/biz/useRouteParams.ts）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -38,7 +37,6 @@ export default function App() {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [moveFeed, setMoveFeed] = useState<Feed | null>(null)
-  // sidebar 就地改名中的 feed（sidebar 右鍵、E 快捷鍵共用）
   const [renamingFeedId, setRenamingFeedId] = useState<number | null>(null)
   const [gallery, setGallery] = useState<{ entry: EntrySummary; index: number } | null>(null)
   const [entryColWidth, setEntryColWidth] = useState(() => loadWidth('rss-reader:entryColWidth', ENTRY_COL_DEFAULT))
@@ -49,20 +47,15 @@ export default function App() {
   const feedsQuery = useQuery({ queryKey: ['feeds'], queryFn: api.feeds, refetchInterval: 60_000 })
 
   const showDiscover = location.pathname === '/discover'
-  // 內容沒變就沿用同一個物件：feeds 每分鐘重抓、讀一篇未讀數就變，selection 若跟著換新，
-  // 列表的 query key 與新文章輪詢的 interval 會一直被重設（每 2 分鐘內讀一篇，輪詢就永遠跑不到）
   const selection = useStableValue(useMemo(
     () => paramsToSelection({ timelineId, feedId }, feedsQuery.data ?? []),
     [timelineId, feedId, feedsQuery.data],
   ))
-  // 僅接受純數字段，避免 /timeline/.../abc 產生 NaN 去打 /api/entries/NaN
   const selectedEntryId = entryId && /^\d+$/.test(entryId) ? Number.parseInt(entryId, 10) : null
 
   const view = getView(selection.view)
   const wideMode = !!view.wideMode || !!view.gridMode
 
-  /* 手機版：從列表點進文章時記一下，關閉時用上一頁回列表，瀏覽器／系統的返回手勢才對得上；
-   * 閱讀頁裡切上下篇用 replace，不然一路累積的歷史紀錄要按好幾次返回才回得了列表 */
   const entryPushedRef = useRef(false)
   const selectEntry = useCallback((id: number) => {
     const path = selectionToPath(selection, id)
@@ -71,7 +64,6 @@ export default function App() {
       if (isMobile) entryPushedRef.current = true
       navigate(path)
     }
-    // 就地更新列表快取的已讀狀態（不重抓、不跳動），側欄計數重新抓
     setEntryState(queryClient, id, { read: true })
   }, [queryClient, navigate, selection, isMobile, selectedEntryId])
 
@@ -80,7 +72,6 @@ export default function App() {
   })
   const openDiscover = useEventCallback(() => navigate('/discover'))
 
-  /* 搜尋結果跳轉：目標文章不一定在目前的視圖／訂閱源，改用它自己的 group + feedId 組路由 */
   const openSearchEntry = useCallback((entry: SearchEntry) => {
     setShowSearch(false)
     navigate(selectionToPath({ view: entry.group, feedId: entry.feedId }, entry.id))
@@ -92,7 +83,6 @@ export default function App() {
     navigate(selectionToPath({ view: feed.group, feedId: feed.id }))
   }, [navigate])
 
-  /* 在 sidebar 就地改名：feed 不在目前視圖就先切過去（sidebar 只渲染目前視圖） */
   const renameFeed = useCallback((feed: Feed) => {
     if (feed.group !== selection.view) changeSelection({ view: feed.group })
     setRenamingFeedId(feed.id)
@@ -111,12 +101,10 @@ export default function App() {
     navigate(selectionToPath(selection), isMobile ? { replace: true } : undefined)
   }, [navigate, selection, isMobile])
 
-  /* 手機版：用系統返回手勢離開閱讀頁時，上面的旗標也要跟著清掉 */
   useEffect(() => {
     if (selectedEntryId == null) entryPushedRef.current = false
   }, [selectedEntryId])
 
-  /* 手機版沒有「發現」頁，直接開 /discover 的話導回時間軸 */
   useEffect(() => {
     if (isMobile && showDiscover) navigate('/timeline/articles/all', { replace: true })
   }, [isMobile, showDiscover, navigate])
@@ -149,14 +137,12 @@ export default function App() {
 
   const showRightColumn = !wideMode
 
-  // 下面這些都會傳進 memo 的側欄／context：身分要穩定，不然每點一篇文章整片重繪
   const feeds = feedsQuery.data ?? NO_FEEDS
   const entryActionsValue = useMemo(() => ({
     feeds,
     openMoveFeed: setMoveFeed,
     openGallery: (entry: EntrySummary, index = 0) => setGallery({ entry, index }),
   }), [feeds])
-  // 已有資料時背景重抓失敗就沿用舊資料，只有完全沒資料才算載入失敗
   const loadFailed = feedsQuery.isError && !feedsQuery.data
   const refetchFeeds = feedsQuery.refetch
   const feedsLoadError = useMemo(
@@ -198,7 +184,6 @@ export default function App() {
           <DiscoverPage feeds={feeds} onClose={closeDiscover} />
         ) : (
         <div className="flex h-full min-w-0 flex-1">
-          {/* 第二欄：entry list（非寬模式時寬度可拖，第三欄常駐） */}
           <div
             className={
               showRightColumn
@@ -284,12 +269,9 @@ function Splitter({ onDrag, getStart, onEnd, onReset }: {
   const { t } = useTranslation()
   const [dragging, setDragging] = useState(false)
   const state = useRef({ startX: 0, startWidth: 0 })
-  // onEnd 走 ref：pointerdown 當下捕的 closure 抓的是拖拉前的寬度 state，
-  // 直接呼叫會把「拖拉前」的寬度存進 localStorage
   const onEndRef = useRef(onEnd)
   onEndRef.current = onEnd
 
-  // 拖曳期間對 document 注入全域 cursor style，避免游標掃過其他元素時樣式亂跳
   useEffect(() => {
     if (!dragging) return
     const $css = document.createElement('style')

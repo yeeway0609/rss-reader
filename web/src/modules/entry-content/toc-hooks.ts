@@ -1,4 +1,3 @@
-// 目錄用的 hooks：標題掃描、捲動追蹤、閱讀進度與目錄擺法
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 function throttle<T extends (...args: never[]) => void>(fn: T, wait: number) {
@@ -22,7 +21,6 @@ function throttle<T extends (...args: never[]) => void>(fn: T, wait: number) {
   return wrapped
 }
 
-/** 元素相對 scroll 容器內容頂端的位置 */
 function elementTopIn(el: HTMLElement, container: HTMLElement) {
   return el.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
 }
@@ -34,12 +32,8 @@ export interface ITocItem {
   $heading: HTMLHeadingElement
 }
 
-/** 被 CSS 藏起來的元素（display: none）沒有 client rect，位置算不出來、也捲不過去 */
 const isRendered = (el: Element | null) => !!el && el.getClientRects().length > 0
 
-/* 翻譯後的內文每個標題後面會多一個譯文標題（.fl-translation，見 lib/translation.ts）。
- * 只收畫面上看得到的：雙語對照時用原文標題（譯文那個略過，免得每個標題出現兩次），
- * 只顯示譯文時原文被藏起來，改用譯文標題 */
 function visibleHeadings(root: HTMLElement): HTMLHeadingElement[] {
   return Array.from(root.querySelectorAll<HTMLHeadingElement>('h1, h2, h3, h4, h5, h6')).filter((el) => {
     if (!isRendered(el)) return false
@@ -59,8 +53,6 @@ export function useTocItems(markdownElement: HTMLElement | null) {
     }
     const scan = () => setHeadings(visibleHeadings(markdownElement))
     scan()
-    // 切換「只顯示譯文」只改內文的 class、不重新掛載；串流翻譯會陸續插入譯文標題。兩者都要重新抓標題，
-    // 一個 frame 內的多次變動只掃一次
     let frame = 0
     const observer = new MutationObserver(() => {
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; scan() })
@@ -107,7 +99,6 @@ export function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | 
       setHeadingTopsVersion((v) => v + 1)
     }
     measure()
-    // 圖片載入、程式碼高亮替換、調整字級/內文寬度都會位移標題，內容尺寸一變就重新量測
     const ro = contentEl ? new ResizeObserver(measure) : null
     if (contentEl) ro!.observe(contentEl)
     return () => ro?.disconnect()
@@ -150,7 +141,6 @@ export function useScrollTracking(toc: ITocItem[], scrollElement: HTMLElement | 
   }, [scrollElement, toc, headingTopsVersion])
 
   const handleScrollTo = useCallback((_i: number, $el: HTMLElement | null) => {
-    // 偏移用 scroll-margin-top（見內文 prose-headings:scroll-mt-6；header 在捲動區外，只需留一點空隙）
     $el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
@@ -176,10 +166,9 @@ export function useReadPercent(scrollEl: HTMLElement | null) {
   }, [scrollEl, scrollTop])
 }
 
-/* 目錄擺法：依內文右側剩餘空間決定
- * wide：>250px，直接列完整標題
- * line：放得下 100px 寬的橫條目錄
- * edge：放不下，改成滑鼠靠近 panel 右緣才浮出 */
+const MIN_GAP_FOR_FULL_TITLES = 250
+const MIN_GAP_FOR_LINES = 156
+
 export type TocLayout = 'edge' | 'line' | 'wide'
 
 export function useTocLayout(scrollEl: HTMLElement | null, contentEl: HTMLElement | null): TocLayout {
@@ -190,9 +179,8 @@ export function useTocLayout(scrollEl: HTMLElement | null, contentEl: HTMLElemen
       return
     }
     const measure = () => {
-      // 內文外框有 px-4，目錄定位在外框 right-[-130px]，再留 10px 捲軸
       const gap = (scrollEl.clientWidth - contentEl.offsetWidth) / 2
-      setLayout(gap > 250 ? 'wide' : gap >= 156 ? 'line' : 'edge')
+      setLayout(gap > MIN_GAP_FOR_FULL_TITLES ? 'wide' : gap >= MIN_GAP_FOR_LINES ? 'line' : 'edge')
     }
     measure()
     const ro = new ResizeObserver(measure)

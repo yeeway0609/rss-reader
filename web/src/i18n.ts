@@ -1,5 +1,3 @@
-// locale 檔源自 Folo，只留程式有用到的 key；要找原本的其他字串，看 git 歷史裡 2026-12 修剪前的版本。
-// 預設正體中文，缺字回退英文
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
 

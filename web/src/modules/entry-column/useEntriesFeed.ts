@@ -47,15 +47,12 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
         ? { after: last.publishedAt, afterId: last.id }
         : { before: last.publishedAt, beforeId: last.id }
     },
-    // 列表不自動整份重抓。
-    // infinite query 的重抓會把已累積的每一頁都重打一次，捲得越深越貴，
-    // 而且整批 entry 物件換新會讓卡片重掛、圖片重載。新文章改由下面只補第一頁
+    // infinite query 的重抓會把已累積的每一頁都重打一次，捲得越深越貴
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
 
-  /* 上面關掉了 refetchOnReconnect，首次載入失敗後就算恢復連線也不會自己重抓。
-   * 只補「完全沒資料」的情況；暫停中（fetchStatus paused）的請求 TanStack 會自己續跑 */
+  /* 暫停中（fetchStatus paused）的請求 TanStack 會自己續跑 */
   const isOnline = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
   const entriesQueryRef = useRef(entriesQuery)
   entriesQueryRef.current = entriesQuery
@@ -68,16 +65,11 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
     return () => window.removeEventListener('online', onOnline)
   }, [])
 
-  /* 新文章輪詢：只抓第一頁，把「比目前最新一筆更新」的項目補進 page 0 的最前面。
-   * 成本固定是一次請求，跟已捲多深無關。
-   * 只往前補、不改動既有頁面，所以不會和 getNextPageParam 的 cursor 打架產生破洞 */
   useEffect(() => {
     const timer = setInterval(async () => {
       if (document.visibilityState !== 'visible') return
       const cached = queryClient.getQueryData<{ pages: EntrySummary[][]; pageParams: unknown[] }>(entriesQueryKey)
       if (oldestFirst) {
-        /* 舊到新：新文章排在最尾端。還有下一頁時捲到底自然會抓到；
-         * 已經到底（最後一頁不滿）才主動從最後一筆往後補，接在最後一頁後面 */
         const lastPage = cached?.pages.at(-1)
         const tail = lastPage?.at(-1)
         if (!tail || lastPage!.length >= PAGE_SIZE) return
@@ -92,7 +84,6 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
           entriesQueryKey,
           (data) => {
             if (!data) return data
-            // 等待回應期間列表可能已經變了（例如捲到底又抓了一頁），尾端不同就放棄這輪
             if (data.pages.at(-1)?.at(-1)?.id !== tail.id) return data
             return { ...data, pages: [...data.pages.slice(0, -1), [...data.pages.at(-1)!, ...fresh]] }
           },
@@ -105,9 +96,8 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
       try {
         firstPage = await api.entries(selection, entriesFetchOpts)
       } catch {
-        return // 網路暫時不通就等下一輪
+        return
       }
-      // 後端排序是 published_at DESC, id DESC，用同一組鍵判斷「更新」
       const fresh = firstPage.filter((e) =>
         e.publishedAt > head.publishedAt || (e.publishedAt === head.publishedAt && e.id > head.id))
       if (!fresh.length) return
@@ -124,8 +114,6 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
     onSuccess: () => invalidateFeedData(queryClient),
   })
 
-  /* 「全部標為已讀」按兩下確認：第一下只把按鈕切成待確認（實心圖示），第二下才 mutate。
-   * 滑鼠移開或切換 feed / 篩選就回到未確認，避免之後誤觸一下就執行 */
   const [markAllArmed, setMarkAllArmed] = useState(false)
   const onMarkAllClick = () => {
     if (!markAllArmed) {
@@ -137,7 +125,6 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
   }
   const refreshMutation = useMutation({
     mutationFn: api.refresh,
-    // 後端背景抓取，輪詢進度，完成後刷新列表
     onSuccess: () => new Promise<void>((resolve) => {
       const poll = setInterval(async () => {
         try {
@@ -149,7 +136,6 @@ export function useEntriesFeed({ selection, unreadOnly, oldestFirst }: {
             resolve()
           }
         } catch {
-          // 查詢失敗就停止輪詢，避免 interval 一直打下去
           clearInterval(poll)
           resolve()
         }

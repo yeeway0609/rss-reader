@@ -1,4 +1,3 @@
-// 翻譯檔的一致性
 import { describe, expect, it } from 'vitest'
 
 const files = import.meta.glob<Record<string, string>>('./*/*.json', { eager: true, import: 'default' })
@@ -17,9 +16,6 @@ describe('翻譯檔', () => {
     expect(zh.filter((k) => !en.includes(k)), '只有中文').toEqual([])
   })
 
-  /* 每個寫死 key 的 t() 都要在「它實際查的 namespace」的中英文檔裡。
-   * 有 defaultValue 也要：defaultValue 只有中文，英文介面缺 key 時會直接顯示中文。
-   * namespace 的判斷：key 寫成 ns:key > 選項裡的 ns > 往上最近的 useTranslation('ns') > app */
   it('程式裡寫死的 key 在對應 namespace 的中英文檔都有', () => {
     const missing: string[] = []
     let checked = 0
@@ -27,7 +23,6 @@ describe('翻譯檔', () => {
       for (const m of code.matchAll(/\b(i18next\.|i18n\.)?t\(\s*['"]([\w.:-]+)['"]\s*(,[^)]*)?\)/g)) {
         const before = code.slice(0, m.index)
         let ns = m[1] ? 'app' : ([...before.matchAll(/useTranslation\((?:'(\w+)')?\)/g)].at(-1)?.[1] ?? 'app')
-        // 選項裡巢狀的 t(..., { ns }) 不算：只看第一個 t( 之前的部分
         const opts = m[3]?.split(/\bt\(/)[0]
         const nsOpt = opts?.match(/\bns:\s*'(\w+)'/)
         if (nsOpt) ns = nsOpt[1]
@@ -40,7 +35,6 @@ describe('翻譯檔', () => {
       }
     }
     expect(missing).toEqual([])
-    // glob 沒抓到檔案的話上面會空跑通過
     expect(checked).toBeGreaterThan(300)
   })
 })

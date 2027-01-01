@@ -26,18 +26,14 @@ import { IMG_PROXY_ALLOW, readCachedImage, fetchAndCacheImage, pruneImageCache }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
-// 只註冊路由、不 listen：測試直接用 app.request() 打，不用真的開 port。
-// 啟動、排程在 index.js
 export const app = new Hono()
 
 const MB = 1024 * 1024
 const tooLarge = (c) => c.json({ error: '內容太大' }, 413)
-// 一般 API 的 body 上限；稍後閱讀可以帶整頁 HTML，另外放寬
 const defaultLimit = bodyLimit({ maxSize: 1 * MB, onError: tooLarge })
 const READ_LATER_PATHS = new Set(['/api/read-later', '/api/service/read-later'])
 app.use('/api/*', (c, next) => (READ_LATER_PATHS.has(c.req.path) ? next() : defaultLimit(c, next)))
 
-/** JSON body；沒有 body 或格式錯誤時當成空物件（各路由自己檢查必填欄位） */
 const jsonBody = async (c) => {
   try {
     const body = await c.req.json()
@@ -56,7 +52,6 @@ app.onError((err, c) => {
 
 app.get('/api/feeds', (c) => c.json(listFeeds()))
 
-/** 時間軸要不要排除稍後閱讀（收藏視圖照樣顯示收藏的稍後閱讀文章） */
 const hideReadLaterInTimeline = (starred) => !starred && getSettings().readLaterInTimeline === false
 
 app.get('/api/entries', (c) => {
@@ -92,11 +87,8 @@ app.get('/api/entries/:id', (c) => {
   return c.json(entry)
 })
 
-/* ---- 稍後閱讀 ----
- * html 選填：呼叫端自己帶網頁原始碼時就不由 server 抓（Chrome 擴充功能會帶），所以 body 上限放寬。
- * /api/service/read-later 是同一支 API，給 iOS 捷徑和 Chrome 擴充功能用 Access service token 呼叫；分開路徑的話，
- * 想縮小 token 範圍時可以另外開一個只涵蓋 /api/service 的 Access 應用程式。
- * app 裡的加入網址與移除走 /api/read-later，用登入的 cookie */
+/* /api/service/read-later 是同一支 API，給 iOS 捷徑和 Chrome 擴充功能用 Access service token 呼叫；分開路徑的話，
+ * 想縮小 token 範圍時可以另外開一個只涵蓋 /api/service 的 Access 應用程式。 */
 const saveReadLaterHandler = async (c) => {
   const { url, html } = await jsonBody(c)
   try {
@@ -112,7 +104,6 @@ const readLaterLimit = bodyLimit({ maxSize: 20 * MB, onError: tooLarge })
 app.post('/api/read-later', readLaterLimit, saveReadLaterHandler)
 app.post('/api/service/read-later', readLaterLimit, saveReadLaterHandler)
 
-/** 從稍後閱讀移除（只能刪稍後閱讀的文章，RSS 的文章刪了下次抓取又會回來） */
 app.delete('/api/read-later/:id', (c) => {
   const result = deleteReadLaterEntry(Number(c.req.param('id')))
   if (!result.changes) return notFound(c)
@@ -144,7 +135,6 @@ app.get('/api/img', async (c) => {
   }
 })
 
-/** 網站 icon；沒有就回 404（不附圖），前端改顯示字母頭像 */
 app.get('/api/favicon', async (c) => {
   const host = String(c.req.query('host') ?? '').toLowerCase()
   if (!/^[a-z\d.-]+(:\d+)?$/.test(host)) return c.json({ error: 'host 格式不對' }, 400)
@@ -175,7 +165,6 @@ app.post('/api/data/clear-translations', (c) => c.json({ ok: true, cleared: clea
 app.get('/api/data/backup', (c) => {
   const dest = join(tmpdir(), `rss-reader-backup-${Date.now()}.db`)
   backupDatabase(dest)
-  // 串流送出、送完（或中斷）就刪掉暫存檔：資料庫可能上百 MB，不整個讀進記憶體
   const file = createReadStream(dest)
   file.on('close', () => unlink(dest, () => {}))
   return c.body(Readable.toWeb(file), 200, {
@@ -190,15 +179,12 @@ app.get('/api/export-opml', (c) => c.body(buildOpml(), 200, {
 }))
 
 app.post('/api/refresh', (c) => {
-  // 背景執行，前端輪詢 /api/refresh/status 看進度
   refreshFeeds({}).catch((err) => console.error(err))
   return c.json({ ok: true })
 })
 
 app.get('/api/refresh/status', (c) => c.json(refreshStatus))
 
-// S3 secret 與翻譯 API key 不回傳給前端，只告訴它「有沒有設過」。前端顯示成佔位符，
-// 存檔時原樣送回空字串，這裡再把舊值接上——避免金鑰在每次讀設定時往外送。
 const maskSettings = (s) => {
   const out = { ...s }
   if (s.s3) {
@@ -214,21 +200,18 @@ const maskSettings = (s) => {
 
 app.get('/api/settings', (c) => c.json(maskSettings(getSettings())))
 
+const keepStoredUnlessCleared = (sent, stored) => (sent === null ? '' : sent || stored || '')
+
 app.put('/api/settings', async (c) => {
   const next = await jsonBody(c)
   if (next.s3) {
     const { hasSecret, ...s3 } = next.s3
-    // 空字串＝沒填新的，沿用舊金鑰（每次存設定都要求重打一次不合理）；
-    // null＝明確要求清除，否則金鑰一旦設定就再也拿不掉
-    if (s3.secretAccessKey === null) s3.secretAccessKey = ''
-    else if (!s3.secretAccessKey) s3.secretAccessKey = getSettings().s3?.secretAccessKey ?? ''
+    s3.secretAccessKey = keepStoredUnlessCleared(s3.secretAccessKey, getSettings().s3?.secretAccessKey)
     next.s3 = s3
   }
   if (next.translation) {
     const { hasApiKey, ...translation } = next.translation
-    // 規則同 S3 secret：空字串沿用舊值，null 明確清除
-    if (translation.apiKey === null) translation.apiKey = ''
-    else if (!translation.apiKey) translation.apiKey = getSettings().translation?.apiKey ?? ''
+    translation.apiKey = keepStoredUnlessCleared(translation.apiKey, getSettings().translation?.apiKey)
     next.translation = translation
   }
   saveSettings(next)
@@ -293,12 +276,10 @@ app.post('/api/entries/:id/translate', async (c) => {
     if (err instanceof TranslateError) return c.json({ error: err.message }, err.status)
     return c.json({ error: `翻譯失敗：${errorText(err)}` }, 500)
   }
-  // 串流回 NDJSON：每翻好一段就送一行，前端邊收邊插（格式見 prepareEntryTranslation）
   c.header('Content-Type', 'application/x-ndjson; charset=utf-8')
   c.header('Cache-Control', 'no-cache')
   c.header('X-Accel-Buffering', 'no')
   return stream(c, async (out) => {
-    // 前端斷線（關掉分頁、重新整理）只停止送出；翻譯本身會跑完並存進快取
     const controller = new AbortController()
     out.onAbort(() => controller.abort())
     c.req.raw.signal?.addEventListener('abort', () => controller.abort(), { once: true })
@@ -311,7 +292,6 @@ app.post('/api/entries/:id/translate', async (c) => {
   })
 })
 
-// 背景預翻：app 開著時前端定期呼叫，馬上回應，翻譯在背景跑（見 prefetchTranslations）
 app.post('/api/translate/prefetch', (c) => {
   prefetchTranslations().catch((err) => console.error('[translate] prefetch', err))
   return c.json({ ok: true })
@@ -359,7 +339,6 @@ app.patch('/api/feeds/:id', async (c) => {
   const feed = getFeed(Number(c.req.param('id')))
   if (!feed) return notFound(c)
   const body = await jsonBody(c)
-  // 稍後閱讀固定在文章視圖，不能搬走
   if (feed.kind !== 'rss' && (body.group !== undefined || body.folder !== undefined)) {
     return c.json({ error: '稍後閱讀不能移動' }, 400)
   }
@@ -369,7 +348,6 @@ app.patch('/api/feeds/:id', async (c) => {
 
 app.post('/api/import-opml', async (c) => {
   const type = c.req.header('content-type') ?? ''
-  // 沒帶 Content-Type 的空 body 交給 importOpml 回報「沒有內容」；其他型別才是送錯 Content-Type
   const text = await c.req.text()
   if (text && !/^(text|application)\/xml\b/i.test(type)) {
     return c.json({ error: '請以 text/xml 傳送 OPML 內容' }, 415)
@@ -392,7 +370,6 @@ app.delete('/api/feeds/:id', (c) => {
   return c.json({ ok: true })
 })
 
-/* ---- 前端靜態檔（SPA）：找不到的非 API GET 一律回 index.html，交給前端路由 ---- */
 const webDist = join(__dirname, '..', '..', 'web', 'dist')
 const hasWebDist = existsSync(webDist)
 if (hasWebDist) app.use('*', serveStatic({ root: webDist }))

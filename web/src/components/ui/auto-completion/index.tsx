@@ -1,4 +1,3 @@
-// 輸入框＋下拉建議（immediate：聚焦即展開），可自由輸入也可選建議
 import { Fragment, useMemo } from 'react'
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from '@headlessui/react'
 import { AnimatePresence, motion } from 'motion/react'

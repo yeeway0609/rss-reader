@@ -133,7 +133,6 @@ export function DiscoverPage({ feeds, onClose }: Props) {
         </div>
       </section>
 
-      {/* 只保留訂閱中有在用的平台 */}
       {!preview.data && (
         <section className="mx-auto w-full max-w-5xl">
           <div className="relative mx-auto w-full max-w-[880px] space-y-5">
@@ -273,7 +272,6 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
         <div className="mt-4 flex items-center justify-between gap-4">
           <div className="text-sm text-text-secondary">{t('lite.discover.item_count', { count: data.itemCount })}</div>
           <div className="flex items-center gap-2">
-            {/* 沒有 feed 內頁路由，預覽改開新分頁 */}
             {!isSubscribed && (
               <Button
                 variant="ghost"
@@ -282,7 +280,6 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
                 {t('discover.preview')}
               </Button>
             )}
-            {/* 已跟隨也可再開表單更新 */}
             <Button variant={isSubscribed ? 'outline' : 'primary'} onClick={onSubscribe}>
               {isSubscribed ? t('lite.discover.subscribed') : t('feed_form.follow')}
             </Button>
@@ -293,7 +290,6 @@ function FeedResultCard({ data, isSubscribed, onSubscribe }: {
   )
 }
 
-/* 路由清單從 RSSHub API 動態取得 */
 function PlatformCard({ meta, onRouteClick }: {
   meta: (typeof NAMESPACES)[number]
   onRouteClick: (route: RSSHubRoute, nsName: string) => void
@@ -373,7 +369,6 @@ function PlatformCard({ meta, onRouteClick }: {
   )
 }
 
-/* 路由參數表單由 RSSHub metadata 自動生成 + 即時預覽 */
 function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
   namespace: string
   nsName: string
@@ -392,7 +387,6 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
   const builtUrl = useMemo(() => buildRouteUrl(namespace, route, values), [namespace, route, values])
   const isMissing = (p: (typeof params)[number]) => !p.optional && !(values[p.key] ?? '').trim()
   const valid = !params.some(isMissing)
-  // 必填提示等使用者動過該欄位或按過預覽才出現，不在剛打開時就整排標紅
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [triedPreview, setTriedPreview] = useState(false)
   const isDirty = useMemo(
@@ -477,7 +471,6 @@ function RouteFormModal({ namespace, nsName, route, onClose, onPreview }: {
             </div>
           )
         })}
-        {/* 不 disable：按下去才能告訴使用者還缺哪個參數 */}
         <Button type="submit" className="w-full">
           {t('discover.preview')}
         </Button>

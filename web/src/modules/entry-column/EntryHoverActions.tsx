@@ -1,6 +1,3 @@
-// hover 出現的迷你工具列。列表與圖片瀑布牆共用。
-// 按鈕組成依 settings.toolbarMain 排序渲染；
-// 進出動畫用 motion/react（宿主需以 AnimatePresence 包住條件渲染才有退場動畫）
 import { useTranslation } from 'react-i18next'
 import { motion } from 'motion/react'
 import type { EntrySummary } from '@/api'
@@ -16,14 +13,10 @@ import { toggleEntryTranslation, useEntryTranslationOn } from '@/lib/translation
 export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, isFirstItem, onMenuOpenChange, translatable, className }: {
   entry: EntrySummary
   toggleState: (entry: EntrySummary, state: { read?: boolean; starred?: boolean }) => void
-  /** 要顯示的按鈕；未提供則依 settings.toolbarMain */
   actionIds?: string[]
   moreItems?: MenuItem[]
-  /** 第一列改成貼齊列的上緣，避免被捲動容器上緣裁掉 */
   isFirstItem?: boolean
-  /** ⋯ 選單開闔通知：宿主用來在滑鼠離開時保住工具列不被卸載 */
   onMenuOpenChange?: (open: boolean) => void
-  /** 顯示翻譯鈕（社群貼文直接在列表裡翻；文章要到閱讀面板翻） */
   translatable?: boolean
   className?: string
 }) {
@@ -32,11 +25,6 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
   const { settings } = useSettings()
   const { getAction } = useEntryActions()
 
-  /* 依 settings.toolbarMain 排序組出按鈕。
-   * star / 已讀切換 / 開原網站有 hover 列專屬的切換視覺（實心星、已讀圈），特別處理；
-   * markRead 與 markUnread 都是同一顆已讀切換鈕，去重只渲染一次；
-   * 其餘 id 走 entry-actions.tsx 的 ActionDef（readability / zoom 等閱讀面板專屬 id
-   * 沒有對應 ActionDef，自然被略過——它們本來就放不進列項 hover 列） */
   const rendered = new Set<string>()
   const buttons = (actionIds ?? settings.toolbarMain).map((id) => {
     switch (id) {
@@ -118,7 +106,6 @@ export function EntryHoverActions({ entry, toggleState, actionIds, moreItems, is
     }
   }).filter(Boolean)
 
-  // 本元件由宿主「hover 才掛載」（showAction state），平時 DOM 裡完全不存在。
   // 切勿改回常駐＋CSS 隱藏——幾十個隱形 backdrop-blur 層會把 GPU 撐爆（整頁黑屏）
   return (
     <div

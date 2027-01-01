@@ -81,7 +81,6 @@ describe('buildOpml', () => {
 
     const exported = buildOpml()
     expect(exported).not.toContain('local://read-later')
-    // 匯出的檔案本身要是合法 XML
     expect(() => new XMLParser().parse(exported)).not.toThrow()
 
     resetDb()

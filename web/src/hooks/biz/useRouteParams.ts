@@ -1,6 +1,3 @@
-// /timeline/:timelineId/:feedId?/:entryId? 與 /discover
-// timelineId 用 slug（articles / social-media / pictures），認不得的一律當 articles
-// feedId 段：all｜collections（收藏）｜folder-<名稱>｜<feed id>
 import type { Feed, Selection } from '@/api'
 import type { ViewName } from '@/constants/views'
 
@@ -22,7 +19,6 @@ export function parseView(input: string | undefined): ViewName {
   return 'Articles'
 }
 
-/** autoGroup 的網域推導（sidebar 與路由解析共用） */
 export function domainOf(feed: Feed): string | null {
   try {
     const host = new URL(feed.htmlUrl ?? feed.url).host.replace(/^www\./, '')
@@ -42,7 +38,6 @@ export function selectionToPath(sel: Selection, entryId?: number | null): string
   return entryId != null ? `${base}/${entryId}` : base
 }
 
-/** URL 參數 → Selection（autoGroup 資料夾在 DB 沒有 folder 欄位，用 feeds 資料換算成 feedIds） */
 export function paramsToSelection(
   params: { timelineId?: string; feedId?: string },
   feeds: Feed[],

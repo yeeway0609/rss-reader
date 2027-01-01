@@ -17,7 +17,6 @@ const TARGET_LANGUAGES = [
 
 type TranslationServiceDraft = Pick<TranslationSettings, 'baseUrl' | 'model' | 'apiKey' | 'hasApiKey'>
 
-/* 翻譯分頁。服務設定含金鑰，跟 S3 一樣用本地草稿 + 明確「儲存」；偏好設定改了就存 */
 export function TranslationTab() {
   const { t } = useTranslation('settings')
   const { settings, set } = useSettings()
@@ -37,7 +36,6 @@ export function TranslationTab() {
   const queryClient = useQueryClient()
   const save = () => {
     set('translation', { ...settings.translation, ...draft })
-    // 存完把 key 從畫面和前端快取拿掉，只留「已設定」：之後別的設定 PUT 時送空字串，後端會沿用舊 key
     const masked: TranslationServiceDraft = {
       ...draft,
       apiKey: '',

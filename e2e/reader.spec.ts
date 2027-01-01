@@ -1,6 +1,3 @@
-// 桌面版主要流程。資料由 e2e/start-server.mjs 灌入：
-//   文章 Dev Blog（Tech 資料夾）3 篇、社群媒體 Alice 4 則、圖片 Gallery 2 張，翻譯 API 回「【譯】原文」
-// 測試共用同一個資料庫、依序執行，每個測試動不同的文章
 import { expect, test, type Page } from '@playwright/test'
 
 const sidebar = (page: Page) => page.getByRole('complementary')
@@ -21,11 +18,9 @@ test('打開文章：顯示內文、網址帶上文章 id、標成已讀', async
   await expect(page.getByRole('code').getByText('PRAGMA journal_mode = WAL;')).toBeVisible()
   await expect(viewTab(page, '文章')).toHaveText('2')
 
-  // 重新整理後還是同一篇（深層連結）
   await page.reload()
   await expect(page.getByRole('link', { name: 'Understanding SQLite WAL' })).toBeVisible()
 
-  // 標回未讀
   await reader(page).getByRole('button', { name: '標記為未讀' }).click()
   await expect(viewTab(page, '文章')).toHaveText('3')
 })
@@ -36,7 +31,6 @@ test('收藏後出現在收藏列表', async ({ page }) => {
 
   await sidebar(page).getByRole('button', { name: '收藏', exact: true }).click()
   await expect(page).toHaveURL(/\/collections/)
-  // 列表只剩收藏的那一篇
   const items = page.locator('[data-entry-id]')
   await expect(items).toHaveCount(1)
   await expect(items).toContainText('Rust 2026 roadmap')
@@ -46,7 +40,6 @@ test('翻譯：譯文插在原文後面', async ({ page }) => {
   await page.getByText('CSS anchor positioning').click()
   await reader(page).getByRole('button', { name: '翻譯' }).click()
   await expect(page.getByText('【譯】Anchor positioning is finally here.')).toBeVisible()
-  // 原文還在（雙語對照）
   await expect(page.getByRole('main').getByRole('paragraph').filter({ hasText: /^Anchor positioning is finally here\.$/ })).toBeVisible()
 })
 
@@ -78,7 +71,6 @@ test('只顯示未讀時從搜尋打開文章，那篇仍留在列表上', async
     const marked = page.waitForResponse((r) => r.url().endsWith(`/api/entries/${entryId}/state`))
     await dialog.getByRole('option', { name: /CSS anchor positioning/ }).click()
     await marked
-    // 標成已讀後列表若重抓，這列會不見；等背景請求都結束再看
     await page.waitForLoadState('networkidle')
     await expect(row).toBeVisible()
   } finally {
@@ -118,7 +110,6 @@ test('稍後閱讀：用 API 存網址，背景抓到全文後在列表與閱讀
   expect(await res.json()).toMatchObject({ ok: true, created: true })
 
   await sidebar(page).getByRole('button', { name: '稍後閱讀' }).click()
-  // 全文在背景抓：標題會從網址換成網頁標題
   await expect(async () => {
     await page.reload()
     await expect(page.getByRole('main').getByText('Saved: hello').first()).toBeVisible({ timeout: 1000 })
@@ -195,7 +186,6 @@ test('列表：滑過才出現工具列，右鍵選單打開時才建', async ({
   await expect(row.getByTitle('更多操作')).toHaveCount(0)
   await row.hover()
   await expect(row.getByTitle('更多操作')).toBeVisible()
-  // 換到別列：原本那列的工具列收掉，只有滑到的那列有
   await other.hover()
   await expect(other.getByTitle('更多操作')).toBeVisible()
   await expect(row.getByTitle('更多操作')).toHaveCount(0)
@@ -231,7 +221,6 @@ test('影片在貼文原位播放，不開燈箱，同時只播一部', async ({
 
   await clip.getByRole('button', { name: '播放影片' }).click()
   await expect.poll(() => state(clip)).toEqual({ paused: false, muted: false })
-  // 直式影片照自己的比例顯示
   await expect.poll(async () => {
     const box = (await clip.locator('video').boundingBox())!
     return box.width / box.height
@@ -243,7 +232,6 @@ test('影片在貼文原位播放，不開燈箱，同時只播一部', async ({
   await expect.poll(() => state(mixed)).toEqual({ paused: false, muted: false })
   expect((await state(clip)).paused).toBe(true)
 
-  // 點圖片照舊開燈箱，裡面只有圖片
   await mixed.locator('img[src$="/img/m2.png"]').click()
   const close = page.getByRole('button', { name: '關閉' })
   await expect(close).toBeVisible()

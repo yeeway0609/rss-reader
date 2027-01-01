@@ -1,4 +1,3 @@
-// 手機版（< 768px）版面零件
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams, type To } from 'react-router-dom'
 import clsx from 'clsx'
@@ -42,9 +41,6 @@ export function MobileViewTabBar({ active, onChange }: {
   )
 }
 
-/* 手機版主版面：跟桌面三欄差太多，整個另外寫。
- * 文章列表＋底部三個視圖的切換列；點文章時閱讀頁整片蓋上來，列表留在底下不卸載
- * （保留捲動位置，上下篇也靠它的清單）；訂閱列表在左上角漢堡選單打開的側欄，設定在側欄底部 */
 export function MobileLayout({
   feeds, isFeedsLoading, selection, onChangeSelection, selectedEntryId, onSelectEntry, onCloseEntry, wideMode,
 }: {
@@ -55,7 +51,6 @@ export function MobileLayout({
   selectedEntryId: number | null
   onSelectEntry: (id: number) => void
   onCloseEntry: () => void
-  /** 社群媒體／圖片：內容本來就短，不提示抓全文 */
   wideMode: boolean
 }) {
   const isSingleSource = selection.feedId != null || !!selection.folder || !!selection.starred
@@ -63,12 +58,8 @@ export function MobileLayout({
   const location = useLocation()
   const [searchParams] = useSearchParams()
 
-  /* 設定頁走網址的 ?settings（子頁是 ?settings=appearance 這樣），留在原本的列表路徑上：
-   * 底下的列表不受影響，iOS 邊緣滑動返回／瀏覽器返回鍵也能關掉設定、退回上一層 */
   const settingsParam = searchParams.get('settings')
   const showSettings = settingsParam !== null
-  /* 從 app 裡點進去的設定頁帶 pushed 標記：返回鈕就用上一頁，跟系統返回手勢走同一條歷史紀錄；
-   * 直接開網址或重新整理進來的沒有上一頁可退，改成就地換掉網址 */
   const pushed = !!(location.state as { pushed?: boolean } | null)?.pushed
   const goBack = (fallback: To) => {
     if (pushed) navigate(-1)
@@ -89,7 +80,6 @@ export function MobileLayout({
           onOpenMenu={() => setDrawerOpen(true)}
         />
       </main>
-      {/* 切視圖一律回到該視圖的全部文章（單一 feed 的列表沒有返回鈕，回全部文章也是點這裡） */}
       <MobileViewTabBar active={selection.view} onChange={(v) => onChangeSelection({ view: v })} />
 
       <AnimatePresence>
@@ -120,8 +110,6 @@ export function MobileLayout({
                 setDrawerOpen(false)
                 const target = selectionToPath(sel)
                 if (target === location.pathname) return
-                // 從全部文章點進 feed 是推入新的一頁（返回會回到全部文章）；
-                // 已經在某個 feed 時改看別的，就取代掉這筆，返回一樣直接回全部文章
                 if (isSingleSource) navigate(target, { replace: true, state: { pushed } })
                 else navigate(target, { state: { pushed: true } })
               }}

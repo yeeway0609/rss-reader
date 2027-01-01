@@ -87,7 +87,6 @@ export function AppearanceTab() {
       <SettingRow label={t('entry_list_header.masonry', { ns: 'app' })} description={t('lite.appearance.masonry_description')}>
         <Switch checked={settings.pictureViewMasonry} onChange={(v) => set('pictureViewMasonry', v)} />
       </SettingRow>
-      {/* 手機的欄數另外存（圖片視圖 toolbar 的放大／縮小鈕調整），這裡只管桌面 */}
       {!isMobile && <SettingRow label={t('entry_list_header.masonry_column', { ns: 'app' })}>
         <Select
           value={settings.pictureViewColumns}
@@ -157,7 +156,6 @@ export function AppearanceTab() {
         <Switch checked={settings.guessCodeLanguage} onChange={(v) => set('guessCodeLanguage', v)} />
       </SettingRow>
 
-      {/* 自訂工具列只影響桌面（手機閱讀頁的按鈕是固定的） */}
       {!isMobile && (
         <>
           <SectionTitle>{t('customizeToolbar.title')}</SectionTitle>

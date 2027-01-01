@@ -25,20 +25,16 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const dnd = useContext(SidebarDndContext)
-  // 切換視圖的動畫期間，離場的列表還掛著、選中的視圖卻已經換了：視圖要看資料夾自己的 feed
   const [open, setOpen] = useFolderOpen(feeds[0]?.group ?? selection.view, folderName)
   const unread = feeds.reduce((s, f) => s + f.unread, 0)
   const isActive = selection.folder === folderName
   const isRenaming = dnd.renamingFolder === folderName
   const isDropOver = dnd.dropTarget === `folder-${folderName}`
-  // 資料夾裡的 feed 要改名時自動展開，不然看不到輸入框
   const containsRenamingFeed = feeds.some((f) => f.id === dnd.renamingFeedId)
   useEffect(() => {
     if (containsRenamingFeed) setOpen(true)
   }, [containsRenamingFeed, setOpen])
 
-  /* 從 ⌘K、文章欄或深層連結開到這個資料夾裡的 feed：展開資料夾並把該列捲進可視範圍。
-   * 只在選中的 feed「換了」才做，使用者之後自己收合就不再硬撐開 */
   const itemsRef = useRef<HTMLDivElement>(null)
   const lastFeedIdRef = useRef<number | undefined>(undefined)
   const pendingScrollRef = useRef(false)
@@ -53,7 +49,6 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
     lastFeedIdRef.current = selection.feedId
     if (!containsSelectedFeed) return
     pendingScrollRef.current = true
-    // 已展開就直接捲；收合中的話列還沒掛上，等展開動畫跑完（onAnimationComplete）再捲，高度還在長時位置不準
     if (open) scrollToSelectedFeed()
     else setOpen(true)
   }, [selection.feedId, containsSelectedFeed, open, scrollToSelectedFeed, setOpen])
@@ -66,7 +61,6 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
         className={clsx(
           'my-px px-2.5',
           itemStyle,
-          // 用 ring 不用 border，避免 1px 位移
           isDropOver && 'bg-accent/10 ring-1 ring-inset ring-accent',
         )}
         onContextMenu={() => dnd.setCtxMenuKey(`folder-${folderName}`)}
@@ -88,7 +82,6 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
           onSelect({
             view: selection.view,
             folder: folderName,
-            // autoGroup 的組在 DB 沒有 folder 欄位，帶 feed id 清單查詢
             feedIds: feeds.some((f) => f.folder === folderName) ? undefined : feeds.map((f) => f.id),
           })
         }}
@@ -110,7 +103,6 @@ export function FeedCategory({ folderName, feeds, selection, onSelect, buildFeed
               type="button"
               data-state={open ? 'open' : 'close'}
               tabIndex={-1}
-              // 狀態交給 aria-expanded，名稱固定不跟著切換
               aria-label={t('lite.sidebar.expand_folder')}
               aria-expanded={open}
               onClick={(e) => { e.stopPropagation(); setOpen((v) => !v) }}

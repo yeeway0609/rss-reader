@@ -38,7 +38,7 @@ describe('createReadBatcher', () => {
     b.add([1])
     await vi.advanceTimersByTimeAsync(60_000)
     const calls = send.mock.calls.length
-    expect(calls).toBe(4) // 第一次 + 3 次重試
+    expect(calls).toBe(4)
     await vi.advanceTimersByTimeAsync(600_000)
     expect(send).toHaveBeenCalledTimes(calls)
     send.mockResolvedValue(undefined)

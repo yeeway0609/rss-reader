@@ -32,7 +32,6 @@ export interface ToolbarItemMeta {
   icon: ReactNode
 }
 
-/** 工具欄項目的 icon/label（含 readability / translate / translationOnly / zoomIn / zoomOut 這些非 entry-action 的特殊 id） */
 export function useToolbarItemMeta() {
   const { t } = useTranslation('settings')
   const { getAction } = useEntryActions()
@@ -126,8 +125,6 @@ function CustomizeToolbarContent() {
     const isCrossContainer = isActiveInMain !== isOverInMain
 
     if (isCrossContainer) {
-      // 跨容器搬移：兩個列表一次原子寫入（拆成兩次 set 會產生
-      // 「項目兩邊都不在」的中間狀態 PUT，亂序時項目會憑空消失）
       const source = isActiveInMain ? 'main' : 'more'
       const target = isActiveInMain ? 'more' : 'main'
       const sourceKey = source === 'main' ? 'toolbarMain' : 'toolbarMore'

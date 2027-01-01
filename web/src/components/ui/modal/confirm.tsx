@@ -1,4 +1,3 @@
-// confirmDialog() 可在任何地方呼叫（Promise<boolean>），由 ConfirmDialogHost 呈現
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from './index'
@@ -18,7 +17,6 @@ let presenter: Presenter | null = null
 export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {
     if (presenter) presenter(opts, resolve)
-    // host 尚未掛載時退回原生（理論上不會發生）
     else resolve(window.confirm(`${opts.title}\n\n${opts.description}`))
   })
 }
@@ -29,7 +27,6 @@ export function ConfirmDialogHost() {
 
   useEffect(() => {
     presenter = (opts, resolve) => {
-      // 已有開啟中的對話框時，先把前一個以 false 結案，避免呼叫端 await 永遠不返回
       setState((prev) => {
         prev?.resolve(false)
         return { opts, resolve }
@@ -38,7 +35,6 @@ export function ConfirmDialogHost() {
     return () => { presenter = null }
   }, [])
 
-  // host 卸載時把未結案的 promise 以 false 結案
   useEffect(() => () => { state?.resolve(false) }, [state])
 
   if (!state) return null

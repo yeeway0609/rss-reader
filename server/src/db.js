@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const defaultDataDir = join(__dirname, '..', '..', 'data')
-// DATA_DIR：測試用暫存目錄，正式環境不設，沿用專案的 data/
 export const dataDir = resolve(process.env.DATA_DIR || defaultDataDir)
 if (process.env.VITEST && dataDir === defaultDataDir) {
   throw new Error('測試不能開正式資料庫：先把 DATA_DIR 設成暫存目錄（見 server/test/setup.js）')
@@ -66,7 +65,6 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_entries_read ON entries(read);
 `)
 
-// translations：條目譯文快取。hash 是原文 HTML 的雜湊，原文變了（例如全文重抓）就當作沒快取
 db.exec(`
   CREATE TABLE IF NOT EXISTS translations (
     entry_id INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
@@ -82,7 +80,6 @@ db.exec(`
 
 export const READ_LATER_URL = 'local://read-later'
 
-/** 稍後閱讀的內建 feed，第一次用到時建立，回傳它的 id */
 export function readLaterFeedId() {
   const row = db.prepare("SELECT id FROM feeds WHERE kind = 'read_later'").get()
   if (row) return row.id
@@ -92,12 +89,10 @@ export function readLaterFeedId() {
 }
 readLaterFeedId()
 
-// 稍後閱讀的文章：來源名稱顯示網站名稱，圖示用文章網址抓 favicon
 const ENTRY_SOURCE_COLS = `
   COALESCE(e.site_name, f.title) AS feedTitle,
   CASE WHEN f.kind = 'read_later' THEN e.url ELSE f.html_url END AS feedHtmlUrl`
 
-// settings：單列 JSON（自架單人版不需要 Folo 的同步佇列）
 db.exec('CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)')
 
 export function getSettings() {
@@ -146,12 +141,8 @@ export function getReadabilityContent(id) {
   return db.prepare('SELECT readability_content AS content, url FROM entries WHERE id = ?').get(id)
 }
 
-/** 新增或更新 feed，回傳是否為新建（false 代表原本就已訂閱） */
 export function upsertFeed({ url, title, htmlUrl, group, folder }) {
   const existed = !!db.prepare('SELECT 1 FROM feeds WHERE url = ?').get(url)
-  // 已存在的 feed 保留使用者現有的標題、分組與資料夾
-  // （否則重複訂閱或重新匯入 OPML 會蓋掉改過的名稱、把 feed 默默搬走）
-  // 標題只在原本是空的、或只是拿網址充數時才補上；網站連結沒帶就沿用舊值
   db.prepare(`
     INSERT INTO feeds (url, title, html_url, group_name, folder)
     VALUES (?, ?, ?, ?, ?)
@@ -174,7 +165,6 @@ export function listFeeds() {
   `).all()
 }
 
-/* 回傳的 changes 只計新增：呼叫端靠它算新文章數 */
 export function insertEntry(e) {
   const media = e.media?.length ? JSON.stringify(e.media) : null
   const result = db.prepare(`
@@ -193,14 +183,12 @@ export function insertEntry(e) {
   return result
 }
 
-// excludeReadLater：時間軸（整個視圖）不混入稍後閱讀；只作用在沒指定 feed／資料夾的查詢
 export function queryEntries({ group, folder, feedId, feedIds, unread, starred, before, beforeId, after, afterId, asc, limit, withContent, excludeReadLater }) {
   const where = []
   const params = []
   if (feedId) { where.push('e.feed_id = ?'); params.push(feedId) }
   else if (feedIds?.length) { where.push(`e.feed_id IN (${feedIds.map(() => '?').join(',')})`); params.push(...feedIds) }
   else if (folder) {
-    // folder 一定要和 group 一起過濾：不同視圖可以有同名資料夾
     where.push('f.folder = ?'); params.push(folder)
     if (group) { where.push('f.group_name = ?'); params.push(group) }
   }
@@ -214,7 +202,6 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
     where.push('(e.published_at < ? OR (e.published_at = ? AND e.id < ?))')
     params.push(before, before, beforeId)
   }
-  // 舊到新排序的分頁 cursor：取比上一頁最後一筆更新的
   if (after && afterId) {
     where.push('(e.published_at > ? OR (e.published_at = ? AND e.id > ?))')
     params.push(after, after, afterId)
@@ -234,10 +221,8 @@ export function queryEntries({ group, folder, feedId, feedIds, unread, starred, 
 }
 
 /* 全文搜尋用 LIKE 而不是 FTS5：FTS5 的 unicode61 分詞器會把整串中文當成單一 token，
- * 「供應鏈」查不到「npm 供應鏈攻擊從頭談起」。
- * 比對範圍是標題／摘要／作者／網址，不含 content（HTML 原始碼會誤命中標籤與屬性） */
+ * 「供應鏈」查不到「npm 供應鏈攻擊從頭談起」。 */
 function likePattern(keyword) {
-  // LIKE 的萬用字元要跳脫，否則使用者打 % 或 _ 會變成比對全部
   return `%${keyword.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`
 }
 
@@ -248,7 +233,7 @@ function urlPattern(keyword) {
   try {
     const { pathname } = new URL(keyword)
     if (pathname.length > 1) return likePattern(pathname)
-  } catch { /* 不是合法網址，當一般關鍵字處理 */ }
+  } catch {}
   return likePattern(keyword)
 }
 
@@ -303,9 +288,7 @@ export function setEntryState(id, { read, starred }) {
 }
 
 export function markAllRead({ group, folder, feedId, feedIds, starred, excludeReadLater }) {
-  // starred：收藏視圖的「全部已讀」只該標記收藏的文章
   const starCond = starred ? ' AND starred = 1' : ''
-  // 時間軸沒顯示稍後閱讀時，整個視圖的「全部已讀」也不該動到它
   const readLaterCond = excludeReadLater ? " AND feed_id NOT IN (SELECT id FROM feeds WHERE kind = 'read_later')" : ''
   if (feedId) return db.prepare(`UPDATE entries SET read = 1 WHERE feed_id = ? AND read = 0${starCond}`).run(feedId)
   if (feedIds?.length) return db.prepare(
@@ -328,7 +311,6 @@ export function setFeedFetchResult(feedId, { error, image } = {}) {
   if (image) db.prepare('UPDATE feeds SET image = ? WHERE id = ?').run(image, feedId)
 }
 
-/** 要定期抓取的 feed（稍後閱讀沒有來源可抓） */
 export function allFeedRows() {
   return db.prepare("SELECT id, url, title, last_fetched_at AS lastFetchedAt FROM feeds WHERE kind = 'rss'").all()
 }
@@ -344,7 +326,6 @@ export function insertReadLaterEntry({ url, title, siteName }) {
   `).run(readLaterFeedId(), url, title, url, siteName, Date.now()).lastInsertRowid)
 }
 
-/** 重複存同一個網址：移回清單最上面、標回未讀 */
 export function bumpReadLaterEntry(id) {
   db.prepare('UPDATE entries SET published_at = ?, read = 0 WHERE id = ?').run(Date.now(), id)
 }
@@ -374,8 +355,6 @@ export function getDataStats() {
   }
 }
 
-/** 文章媒體與訂閱源頭貼的所有網址；圖片快取清理時，不在這裡的檔案就是沒用的 */
-/** host 屬於某個訂閱源或已存的文章時，回傳那個網站的 origin，否則 null */
 export function originOfHost(host) {
   const urls = db.prepare(`
     SELECT html_url AS url FROM feeds WHERE html_url LIKE ?1 OR html_url LIKE ?2
@@ -386,7 +365,7 @@ export function originOfHost(host) {
     try {
       const u = new URL(url)
       if (u.host === host) return u.origin
-    } catch { /* 壞掉的網址略過 */ }
+    } catch {}
   }
   return null
 }
@@ -403,7 +382,6 @@ export function allImageUrls() {
   return urls
 }
 
-/** 清理 N 天前的已讀文章（星標與稍後閱讀保留：稍後閱讀刪了就沒有來源可以再抓回來） */
 export function cleanupOldEntries(days) {
   const cutoff = Date.now() - days * 86400000
   const result = db.prepare(`
@@ -438,12 +416,7 @@ export function clearTranslationCache() {
   return db.prepare('DELETE FROM translations').run().changes
 }
 
-/**
- * 每日自動清理的快取（加星標與稍後閱讀的文章一律保留，可能還會再看）：
- * - 譯文：存進來超過 days 天的；以及不是目前目標語言的
- * - 全文：已讀、發布超過 days 天的（沒有抓取時間，用發布時間估）
- * 不 VACUUM：空出來的頁面 SQLite 會自己重用
- */
+/** 不 VACUUM：空出來的頁面 SQLite 會自己重用 */
 export function pruneCaches({ days, lang, now = Date.now() }) {
   const cutoff = now - days * 86400000
   const keep = `SELECT e.id FROM entries e JOIN feeds f ON f.id = e.feed_id WHERE e.starred = 1 OR f.kind != 'rss'`
@@ -457,7 +430,6 @@ export function pruneCaches({ days, lang, now = Date.now() }) {
   return { translations, readability }
 }
 
-/** 背景預翻的候選：開了自動翻譯的 feed 裡，since 之後發布的未讀文章，新的在前 */
 export function translationPrefetchCandidates(since, limit) {
   return db.prepare(`
     SELECT e.id, e.url, (e.content IS NOT NULL AND e.content != '') AS hasContent, f.auto_readability AS autoReadability
@@ -467,7 +439,6 @@ export function translationPrefetchCandidates(since, limit) {
   `).all(since, limit)
 }
 
-/** 備份：VACUUM INTO 產生一致的資料庫快照 */
 export function backupDatabase(destPath) {
   db.prepare('VACUUM INTO ?').run(destPath)
 }

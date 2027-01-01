@@ -1,4 +1,3 @@
-// 有 width/height 時用 AspectRatio 佔位防版面跳動
 import { memo, useState, type FC, type ImgHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import { thumbnailImage } from '@/api'
@@ -17,7 +16,6 @@ export type MediaProps = ImgHTMLAttributes<HTMLImageElement> & {
 
 const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbnail, ...props }) => {
   const { src: rawSrc, style, showFallback, inline, fitContent, fitContainer, ...rest } = props
-  // 縮圖改抓小尺寸版本（目前只有 Twitter）
   const src = thumbnail ? thumbnailImage(rawSrc) : rawSrc
 
   const [isError, setIsError] = useState(false)
@@ -27,7 +25,6 @@ const MediaImpl: FC<MediaProps> = ({ className, mediaContainerClassName, thumbna
 
   if (!src) return null
 
-  // 注意：不能用 useMemo 包（先前版本漏掉 rest 依賴，onClick/onLoad 會抓到過期 closure）
   const image = (
     <img
       {...rest}
@@ -121,9 +118,6 @@ const FallbackMedia: FC<MediaProps> = ({ mediaContainerClassName, className, ...
   )
 }
 
-/* fitContent＝可放大到容器寬；
- * 預設＝只縮不放（width 上限 + max-w-full）；
- * fitContainer＝直接撐滿容器。高度以 CSS aspect-ratio 隨寬度推算，載入前就佔好版面 */
 const AspectRatio: FC<{
   width: number
   height: number

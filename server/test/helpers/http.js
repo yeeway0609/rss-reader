@@ -1,6 +1,5 @@
 import { createServer } from 'node:http'
 
-/** 開一個本機 HTTP 伺服器當外部服務的替身（RSS、網頁、翻譯 API），回傳 { url, requests, close } */
 export async function startServer(handler) {
   const requests = []
   const server = createServer(async (req, res) => {
@@ -26,7 +25,6 @@ export async function startServer(handler) {
   }
 }
 
-/** 等到 check() 回傳 truthy（背景工作，例如稍後閱讀補抓全文） */
 export async function waitFor(check, { timeout = 3000, interval = 20 } = {}) {
   const started = Date.now()
   for (;;) {

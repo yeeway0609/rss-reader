@@ -6,7 +6,6 @@ import { normalizeFeedUrl } from './feed-url.js'
 import { prefetchImages } from './img-cache.js'
 import { fetchText } from './fetch-text.js'
 
-// 只用 parseString：抓取與解碼由 parseFeedUrl 負責
 const parser = new Parser({
   customFields: {
     item: [
@@ -46,31 +45,20 @@ function resolveUrl(url) {
   return url
 }
 
-// 內文的 id／name 一律加前綴，避免跟 app 自己的 id 撞名（註腳 fn1 → entry-fn1），
-// 指向內文的連結（#fn1）同步改寫成 #entry-fn1，由前端攔截點擊、在文章內捲動
 export const ENTRY_ID_PREFIX = 'entry-'
 
 const stripHash = (url) => url.split('#')[0]
 
-// 相對路徑補成絕對網址：留著的話瀏覽器會拿閱讀器自己的網域去找，圖片全破。
-// 已經有 scheme 的原樣保留，不讓 new URL() 改寫編碼
 function absoluteUrl(url, base) {
   if (!url || !base || /^\s*[a-z][a-z\d+.-]*:/i.test(url)) return url
   try { return new URL(url, base).href } catch { return url }
 }
 
-/**
- * 內文 HTML 的 sanitize（RSS 內文與 Readability 全文共用）
- * pageUrl 是文章網址：相對路徑以它為準補成絕對網址；
- * 寫成絕對網址的同頁錨點（https://blog/post#fn1）也當作頁內連結
- */
 export function sanitizeEntryHtml(html, pageUrl) {
   html = html ?? ''
-  // 絕對網址的錨點只有在內文真的有這個 id 時才改成頁內連結，否則照舊開原文
   const anchorIds = new Set(Array.from(html.matchAll(/\s(?:id|name)\s*=\s*["']?([^"'\s>]+)/gi), (m) => m[1]))
   const page = pageUrl ? stripHash(pageUrl) : null
 
-  // 回傳頁內連結的 fragment（不含 #），不是頁內連結則回傳 null
   const inPageFragment = (href) => {
     if (!href) return null
     if (href.startsWith('#')) return href.slice(1)
@@ -80,7 +68,7 @@ export function sanitizeEntryHtml(html, pageUrl) {
       const fragment = url.hash.slice(1)
       if (!fragment || stripHash(url.href) !== page) return null
       let decoded = fragment
-      try { decoded = decodeURIComponent(fragment) } catch { /* 編碼壞掉就照原字串比對 */ }
+      try { decoded = decodeURIComponent(fragment) } catch {}
       return anchorIds.has(fragment) || anchorIds.has(decoded) ? fragment : null
     } catch {
       return null
@@ -90,7 +78,6 @@ export function sanitizeEntryHtml(html, pageUrl) {
   return sanitizeHtml(html, {
     allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'figure', 'figcaption', 'video', 'source', 'h1', 'h2']),
     allowedAttributes: {
-      // id 已加前綴，任何標籤都可以留著當錨點目標
       '*': ['id'],
       a: ['href', 'title', 'name', 'target', 'rel'],
       img: ['src', 'alt', 'title', 'width', 'height'],
@@ -118,7 +105,6 @@ export function sanitizeEntryHtml(html, pageUrl) {
             next.target = '_blank'
             next.rel = 'noopener noreferrer'
           } else {
-            // 頁內連結與純錨點不開新分頁
             delete next.target
             delete next.rel
           }
@@ -159,7 +145,6 @@ function collectMedia(item, content) {
   if (item.mediaThumbnail?.$?.url) push(item.mediaThumbnail.$.url)
   if (item.enclosure?.url && /image/.test(item.enclosure.type ?? '')) push(item.enclosure.url)
   if (item.enclosure?.url && /video/.test(item.enclosure.type ?? '')) push(item.enclosure.url, 'video')
-  // 內文中的 <video>：src 可能在 video 或內層 <source>，poster 作為預覽圖
   for (const v of (content ?? '').matchAll(/<video[^>]*>[\s\S]*?<\/video>|<video[^>]*\/?>/gi)) {
     const tag = v[0]
     const src = /src="(https?:\/\/[^"]+?)"/i.exec(tag)?.[1]
@@ -173,13 +158,11 @@ function collectMedia(item, content) {
 /* RSSHub 的 Threads 內文把貼文換行留成純文字 \n、直接夾在 <p> 裡；HTML 會把 \n 當空白，整篇擠成一段。
  * 照 Threads App 的顯示方式還原：單一換行＝<br>，連續兩個以上的換行＝分段（拆成新的 <p>，
  * 段距由前端 CSS 控制，約半行；直接放兩個 <br> 會空出整整一行）。
- * 翻譯也靠這些標記保住換行：送翻譯前文字裡的空白會被壓成一格。
  * 只處理 Threads：一般文章 feed 的 \n 多半只是 HTML 原始碼排版，轉了反而亂斷行 */
 const isThreadsFeed = (url) => /rsshub[^/]*\/threads\//.test(url)
 
 const SKIP_LINE_BREAK_TAGS = new Set(['PRE', 'CODE', 'SCRIPT', 'STYLE', 'TEXTAREA'])
 
-/** 文字節點 → 一串節點：\n 換成 <br>（緊貼段落頭尾的 <br> 最後統一清掉） */
 function linesToNodes(document, text) {
   const nodes = []
   text.split('\n').forEach((line, i) => {
@@ -189,7 +172,6 @@ function linesToNodes(document, text) {
   return nodes
 }
 
-/** 還原換行（見上）。重複執行結果不變：轉完的內容已經不含 \n */
 export function preserveLineBreaks(html) {
   if (!html.includes('\n')) return html
   const { document } = parseHTML(`<!doctype html><html><body><div id="fl-root">${html}</div></body></html>`)
@@ -209,7 +191,6 @@ export function preserveLineBreaks(html) {
     const paragraphs = text.textContent.replace(/\r\n?/g, '\n').split(/\n\s*\n/)
     const parent = text.parentNode
     if (paragraphs.length === 1 || parent.tagName !== 'P') {
-      // 不在 <p> 底下（例如連結文字裡）就不拆段，分段處退回兩個 <br>
       const nodes = paragraphs.flatMap((para, i) => [
         ...(i ? [document.createElement('br'), document.createElement('br')] : []),
         ...linesToNodes(document, para),
@@ -217,7 +198,6 @@ export function preserveLineBreaks(html) {
       text.replaceWith(...nodes)
       continue
     }
-    // 在 <p> 底下：第一段留在原本的 <p>，之後每段各開一個新的 <p>，原本在這段文字後面的節點跟著最後一段走
     const after = []
     for (let n = text.nextSibling; n; n = n.nextSibling) after.push(n)
     text.replaceWith(...linesToNodes(document, paragraphs[0]))
@@ -230,7 +210,6 @@ export function preserveLineBreaks(html) {
     }
     last.append(...after)
   }
-  // 拆完可能留下空段落，或緊貼段落頭尾的 <br>
   for (const p of Array.from(root.querySelectorAll('p'))) {
     while (p.firstChild?.nodeName === 'BR') p.firstChild.remove()
     while (p.lastChild?.nodeName === 'BR') p.lastChild.remove()
@@ -246,7 +225,6 @@ function toEntry(feed, item) {
   const feedId = feed.id
   const snippet = textOf(rawContent).slice(0, 240)
   const published = item.isoDate ? Date.parse(item.isoDate) : Date.now()
-  // 用 sanitize 過的內文：相對路徑的圖已補成絕對網址，才收得到
   const media = collectMedia(item, sanitized)
   return {
     feedId,
@@ -266,21 +244,18 @@ export async function fetchFeed(feed) {
   try {
     const parsed = await parseFeedUrl(resolveUrl(feed.url))
     let added = 0
-    // 非首次抓取時，超過 7 天的舊文以「已讀」寫入：
-    // 否則資料清理刪掉的舊文（feed 裡還列著）下次抓取會復活成未讀
-    const staleCutoff = Date.now() - 7 * 86400000
+    const cleanedUpEntriesMayReappearBefore = feed.lastFetchedAt ? Date.now() - 7 * 86400000 : -Infinity
     const imageUrls = []
     for (const item of parsed.items ?? []) {
       const entry = toEntry(feed, item)
-      if (feed.lastFetchedAt && entry.publishedAt < staleCutoff) entry.read = true
+      if (entry.publishedAt < cleanedUpEntriesMayReappearBefore) entry.read = true
       const result = insertEntry(entry)
       if (result.changes > 0) added++
       for (const m of entry.media) imageUrls.push(m.type === 'photo' ? m.url : m.previewImageUrl)
     }
-    // 頻道圖（社群 feed 的用戶頭貼）；fbcdn 網址會過期，每次抓取都更新
+    // fbcdn 網址會過期，每次抓取都更新
     const channelImage = parsed.image?.url ? decodeEntities(parsed.image.url) : null
     setFeedFetchResult(feed.id, { image: channelImage })
-    // 簽章網址過期前先存進圖片快取（只處理 IG/FB CDN，已快取的會略過）
     prefetchImages([...imageUrls, channelImage])
     return { ok: true, added }
   } catch (err) {
@@ -301,7 +276,6 @@ function previewItems(items) {
   })
 }
 
-/** 訂閱前預覽：解析 feed URL；支援 rsshub:// 協議；若給的是網頁則嘗試從 <link> 探索 feed */
 export async function previewFeed(rawUrl) {
   const url = normalizeFeedUrl(rawUrl)
   try {
@@ -316,7 +290,6 @@ export async function previewFeed(rawUrl) {
       items: previewItems(parsed.items),
     }
   } catch (err) {
-    // 可能給的是網頁網址：抓 HTML 找 <link rel="alternate">
     const notFeed = (cause) => new Error(`不是有效的 feed，頁面裡也找不到 feed 連結（${String(err.message ?? err).slice(0, 80)}）`, { cause })
     const res = await fetchText(url, {
       timeout: 15000,
@@ -343,7 +316,6 @@ export async function previewFeed(rawUrl) {
   }
 }
 
-/** 從 RSSHub 實例取得 namespace 的完整路由定義（/api/namespace/:ns），記憶體快取 24h */
 const namespaceCache = new Map()
 export async function rsshubNamespace(ns) {
   const cached = namespaceCache.get(ns)

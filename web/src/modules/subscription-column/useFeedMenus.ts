@@ -38,7 +38,6 @@ export function useFeedMenus({ selectionView, onRenamingFeedIdChange, setRenamin
     return [
       { label: t('sidebar.feed_actions.mark_all_as_read'), icon: 'icon-[mingcute--check-circle-line]', onClick: () => api.markAllRead({ view: feed.group, feedId: feed.id }).then(() => invalidateFeedData(queryClient)) },
       { type: 'separator' },
-      // feed 只能改標題，所以「編輯」改成「重新命名」並就地編輯
       { label: t('sidebar.feed_actions.rename'), icon: 'icon-[mingcute--edit-line]', shortcut: 'E', onClick: () => onRenamingFeedIdChange(feed.id) },
       {
         label: t('sidebar.feed_actions.unfollow'),

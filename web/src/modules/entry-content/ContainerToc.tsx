@@ -123,7 +123,6 @@ function TocTitleList({ toc, rootDepth, activeIndex, onClick }: {
 function Toc({ contentEl, scrollEl, wide, className }: {
   contentEl: HTMLElement | null
   scrollEl: HTMLElement | null
-  /** 右側空間夠寬時直接列出完整標題文字 */
   wide?: boolean
   className?: string
 }) {
@@ -268,8 +267,6 @@ export const ContainerToc = memo(({ contentEl, scrollEl, layout }: {
   )
 })
 
-/* ---- EdgeToc：panel 太窄放不下目錄時，滑鼠移到 panel 右緣 32px 內浮出標題卡 ----
- * 用 window pointermove 判斷位置而不是蓋一層感應區，才不會擋到右緣的捲軸 */
 const EDGE_ZONE = 32
 
 export const EdgeToc = memo(({ contentEl, scrollEl }: {
@@ -296,7 +293,6 @@ export const EdgeToc = memo(({ contentEl, scrollEl }: {
     }
   }, [scrollEl, toc.length])
 
-  // 開啟即時、關閉延遲一點，從感應區移進卡片的途中不會閃掉
   useEffect(() => {
     if (inZone || overCard) {
       setOpen(true)

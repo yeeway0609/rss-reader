@@ -38,7 +38,6 @@ export function EntryHeader({ controls, isAtTop }: { controls: ReaderControls; i
         >
           <CloseIcon className="size-5" />
         </button>
-        {/* feed 段恆常顯示，文章標題段捲動後淡入（恆掛載） */}
         {entry && <>
         <span className="min-w-0 max-w-[40vw] shrink-0 truncate px-1.5 py-0.5 text-sm" title={entry.feedTitle}>
           {entry.feedTitle}

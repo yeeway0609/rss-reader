@@ -21,7 +21,6 @@
   color-scheme: light;
 }
 
-/* 主題由 JS 寫入 data-theme（system 模式跟隨 matchMedia） */
 :root[data-theme="dark"] {
     color-scheme: dark;
     --c-background: hsl(0 0% 7.1%);
@@ -89,8 +88,7 @@ body {
   mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent 100%);
 }
 
-/* Radix Dialog 進出場動畫（Radix 會等 CSS 動畫跑完才卸載）
- * 注意：置中靠 Tailwind 的 translate 屬性，動畫只碰 opacity/scale，
+/* 注意：置中靠 Tailwind 的 translate 屬性，動畫只碰 opacity/scale，
  * 否則 transform 與 translate 疊加會從左上角飛進來 */
 @keyframes dialog-overlay-show { from { opacity: 0 } }
 @keyframes dialog-overlay-hide { to { opacity: 0 } }
@@ -100,8 +98,7 @@ body {
 @keyframes dialog-content-hide {
   to { opacity: 0; scale: 0.96 }
 }
-/* 陰影永不攔截點擊。
- * Radix 會 inline pointerEvents:auto，需 !important 蓋回；
+/* Radix 會 inline pointerEvents:auto，需 !important 蓋回；
  * 點外關閉不受影響（modal 模式由 DismissableLayer 的 document 監聽處理） */
 .dialog-overlay { pointer-events: none !important }
 .dialog-overlay[data-state="open"] { animation: dialog-overlay-show 200ms ease }
@@ -113,12 +110,11 @@ body {
 .sheet-content[data-state="open"] { animation: sheet-show var(--duration-fast) var(--ease-smooth-out) }
 
 /* 手機版各頁 header 上緣的留白：瀏海／狀態列的 safe area 再多留一點，
- * 避開 iOS 26 Safari 在畫面頂端的光暈（Liquid Glass）效果。要調整只改這裡 */
+ * 避開 iOS 26 Safari 在畫面頂端的光暈（Liquid Glass）效果 */
 :root {
   --mobile-top-inset: calc(env(safe-area-inset-top) + 12px);
 }
 
-/* ── 手機版（< 768px，與 hooks/useMobile.ts 同一個斷點） ── */
 @media (max-width: 767px) {
   /* iOS Safari 遇到字級小於 16px 的輸入框會在 focus 時自動放大畫面。
    * 刻意不放進 @layer，才能蓋過各處 text-sm 之類的 utility */
@@ -127,13 +123,11 @@ body {
   select {
     font-size: 16px;
   }
-  /* 點擊時不要閃 iOS 預設的灰色高亮 */
   * {
     -webkit-tap-highlight-color: transparent;
   }
 }
 
-/* 搜尋面板的查詢進度掃描線與長列表最佳化 */
 .cmdk-status-bar {
   position: relative;
   z-index: 10;
@@ -158,7 +152,6 @@ body {
   contain-intrinsic-size: auto 44px;
 }
 
-/* shiki 雙主題：深色時切到 --shiki-dark 變數 */
 .shiki {
   border-radius: 0.5rem;
   padding: 1rem;
@@ -171,8 +164,6 @@ body {
   background-color: var(--shiki-dark-bg) !important;
 }
 
-/* Radix 浮層（選單/下拉/select/tooltip）進出場動畫，參數照 transitions.dev 的 menu dropdown / tooltip：
- * 選單從 0.97 長出、收回只縮到 0.99；tooltip 進場輕縮放、離開幾乎立即消失（延遲由 Radix delayDuration 負責） */
 @keyframes menu-in {
   from { opacity: 0; transform: scale(0.97) }
 }
@@ -253,14 +244,11 @@ body {
     0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
-/* 捲軸依 Radix data-state 淡入淡出
- * （Radix 會等 CSS 動畫跑完才卸載，hidden 動畫結束前保持可見） */
 @keyframes scrollbar-fade-in { from { opacity: 0 } }
 @keyframes scrollbar-fade-out { to { opacity: 0 } }
 .scrollbar-fade[data-state="visible"] { animation: scrollbar-fade-in 150ms ease }
 .scrollbar-fade[data-state="hidden"] { animation: scrollbar-fade-out 150ms ease; opacity: 0 }
 
-/* 桌機（lg 以上）關閉選單的縮放進場動畫 */
 @media (min-width: 1024px) {
   .menu-content[data-state="open"] { animation: none }
 }
@@ -272,7 +260,6 @@ body {
   }
 }
 
-/* transitions.dev（https://transitions.dev）的 motion tokens，只收用得到的部分 */
 :root {
   --duration-quick: 150ms;
   --duration-fast: 250ms;
@@ -315,12 +302,9 @@ body {
   .t-icon-swap .t-icon { transition: none !important; }
 }
 
-/* 條目翻譯：lib/translation.ts 把譯文插進內文。原文標 data-fl-original、譯文標 .fl-translation，
- * 外層容器掛 fl-bilingual 或 fl-translation-only 決定顯示方式（切換不用重新翻） */
 .fl-translation-only [data-fl-original] {
   display: none;
 }
-/* 雙語對照時譯文標題縮小、變淡，免得兩個大標題疊在一起 */
 .fl-bilingual :is(h1, h2, h3, h4, h5, h6).fl-translation {
   margin-top: 0.25em;
   font-size: 0.85em;
@@ -331,13 +315,10 @@ body {
   margin-top: 0.25em;
 }
 
-/* 內文裡的長網址是一整串沒有空白的字，預設不會斷行，會撐破內文欄寬（閱讀面板、社群貼文都會）。
- * 連結文字允許在任意位置斷行；一般文字維持原本的斷詞 */
 .prose a {
   overflow-wrap: anywhere;
 }
 
-/* 寬表格在自己的框裡橫捲（見 lib/wrap-tables.ts）；手機的滑動換篇會讓給可橫捲的元素 */
 .table-scroll {
   overflow-x: auto;
 }

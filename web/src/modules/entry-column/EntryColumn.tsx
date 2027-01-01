@@ -20,7 +20,6 @@ import { FooterMarkItem } from './FooterMarkItem'
 import { useEntriesFeed } from './useEntriesFeed'
 import { useEntryHeaderActions } from './useEntryHeaderActions'
 
-/* 捲動位置記憶：最多記 50 個列表，超過就丟最早加入的 */
 const scrollMemory = new Map<string, number>()
 
 interface Props {
@@ -28,7 +27,6 @@ interface Props {
   feeds: Feed[]
   selectedEntryId: number | null
   onSelectEntry: (id: number) => void
-  /** 手機版：header 左側的漢堡選單，打開訂閱列表側欄 */
   onOpenMenu?: () => void
 }
 
@@ -53,7 +51,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     entriesQuery, isOnline, entries, markAllArmed, setMarkAllArmed, onMarkAllClick, refreshMutation, markScrolledPast,
   } = useEntriesFeed({ selection, unreadOnly, oldestFirst })
 
-  /* 這次掛載的列表是不是剛從骨架屏換過來（決定進場用 skeleton reveal 還是一般淡入） */
   const revealFromSkeletonRef = useRef(false)
   if (entriesQuery.isLoading) revealFromSkeletonRef.current = true
 
@@ -63,7 +60,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     return () => { nav.listEl = null }
   })
 
-  /* 切換視圖/訂閱源後回來還原捲動位置 */
   const scrollKey = JSON.stringify([selection, unreadOnly, oldestFirst])
   useLayoutEffect(() => {
     if (entriesQuery.isLoading) return
@@ -81,8 +77,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     return () => el.removeEventListener('scroll', onScroll)
   }, [scrollKey, scrollEl])
 
-  /* 多選模式（只有圖片視圖有；工具列「選取」鈕開關）。
-   * 狀態放這裡而不是 PictureMasonry，因為底部的 SelectionBar 也要用同一份 */
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
   const toggleSelect = useCallback((id: number) => {
@@ -96,7 +90,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     setSelectMode(false)
     setSelectedIds(new Set())
   }, [])
-  /* 換訂閱源 / 換視圖就退出選取：留著的選取集合會指向已經不在畫面上的文章 */
   useEffect(() => { exitSelectMode() }, [scrollKey, exitSelectMode])
   useEffect(() => { setMarkAllArmed(false) }, [scrollKey, setMarkAllArmed])
   useEffect(() => {
@@ -129,8 +122,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     return () => el.removeEventListener('scroll', onScroll)
   }, [view.gridMode, entriesQuery, scrollEl])
 
-  /* 滾動即標已讀的收尾：列表／瀑布牆都是「捲出視野頂端」才標，但尾端沒有留白，
-   * 最後一屏永遠捲不出去。沒有下一頁時捲到底，就把剩下的未讀一起標掉 */
   const scrollMarkRead = settings.scrollMarkUnread[selection.view]
   const hasNextPage = entriesQuery.hasNextPage
   useEffect(() => {
@@ -146,7 +137,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     return () => el.removeEventListener('scroll', onScroll)
   }, [scrollMarkRead, hasNextPage, entries, markScrolledPast, scrollEl])
 
-  /* 「N 篇新內容」提示：使用者捲在下方時有新文章抵達 */
   const [newCount, setNewCount] = useState(0)
   const newestIdRef = useRef<number | null>(null)
   useEffect(() => {
@@ -187,7 +177,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
     <div className="@container relative flex h-full flex-1 flex-col">
       {isMobile
         ? <MobileEntryListHeader
-            // 單一 feed／資料夾／收藏才顯示名稱；視圖的全部文章看底部列就知道在哪
             title={selection.feedId != null || selection.folder || selection.starred ? headerTitle : null}
             actions={headerActions}
             onOpenMenu={onOpenMenu}
@@ -212,16 +201,13 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
           </motion.button>
         )}
       </AnimatePresence>
-      {/* 空狀態不進捲動區，直接在 flex-1 容器置中（h-full 在捲動內容裡撐不起來） */}
       {entriesQuery.isLoading ? (
         <div className="flex-1 overflow-hidden">
           <EntryItemSkeleton view={selection.view} count={10} />
         </div>
       ) : entries.length === 0 ? (
-        /* 只看伺服器回傳是否為空：這次才讀完的項目還留在列表上，不能一讀完就整片換成空狀態 */
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-text-tertiary">
-          {/* 載入失敗 / 離線時 isLoading 已是 false、列表也是空的，不先攔下來會誤顯示成「全部已讀」。
-              離線開頁時 TanStack 不知道離線，請求照發、失敗成 error，所以 error 也要看瀏覽器連線狀態 */}
+          {/* 離線開頁時 TanStack 不知道離線，請求照發、失敗成 error，所以 error 也要看瀏覽器連線狀態 */}
           {entriesQuery.fetchStatus === 'paused' || (entriesQuery.isError && !isOnline) ? (
             <>
               <span className="icon-[mingcute--wifi-off-line] -mt-11 text-3xl" />
@@ -258,7 +244,6 @@ export function EntryColumn({ selection, feeds, selectedEntryId, onSelectEntry, 
         <motion.div
           key={scrollKey}
           {...(revealFromSkeletonRef.current ? {
-            // 從骨架屏換成內容：照 transitions.dev skeleton reveal 帶模糊淡入。
             // 結束後拿掉 filter，否則 blur(0) 仍會成為 backdrop root，讓列表裡的 backdrop-blur 失效
             initial: { opacity: 0.01, filter: 'blur(2px)' },
             animate: { opacity: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } },
@@ -337,7 +322,6 @@ function EntryListHeader({ title, actions, view }: { title: string; actions: Hea
           {actions.map((a) => (
             <Tooltip key={a.key} label={a.title}>
               <button
-                // 只有圖示，tooltip 的文字報讀器讀不到，名稱得另外掛上
                 aria-label={a.title}
                 onClick={a.onClick}
                 onMouseLeave={a.onMouseLeave}

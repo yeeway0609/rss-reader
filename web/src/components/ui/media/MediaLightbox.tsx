@@ -1,5 +1,3 @@
-// 圖片燈箱（影片在原位播放，見 InlineVideo）。縮放用 react-zoom-pan-pinch，左右切換用 embla-carousel（拖曳期間不經過 React render），上下拖曳關閉用 motion。
-// 目前第幾張由燈箱自己管，不回報給上層：上層（整個 App 版面、瀑布牆）每換一張就重 render 會讓動畫卡頓
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useEmblaCarousel from 'embla-carousel-react'
@@ -19,7 +17,6 @@ export interface LightboxOrigin {
   height: number
 }
 
-/** 上下拖曳關閉：拖曳距離換算縮放（1.0→0.7）、透明度（1.0→0.5），只看垂直距離 */
 const DISMISS_DISTANCE = 300
 const SPRING_BACK = { type: 'spring', stiffness: 380, damping: 40, mass: 0.9 } as const
 
@@ -28,7 +25,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
   initialIndex: number
   title?: string
   entryUrl?: string | null
-  /** 點擊來源卡片的位置（FLIP 放大過渡；缺省時退回縮放淡入） */
   origin?: LightboxOrigin | null
   onOpenEntry?: () => void
   onClose: () => void
@@ -60,7 +56,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
   const [emblaOptions] = useState<NonNullable<Parameters<typeof useEmblaCarousel>[0]>>(() => ({
     startIndex: index,
     duration: 24,
-    // 縮放中交給 TransformWrapper 平移
     watchDrag: () => !zoomedRef.current,
   }))
   const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions)
@@ -78,7 +73,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
     else setIndex(i)
   }
 
-  /* 換張時把離開那張的縮放歸零（不重掛 TransformWrapper，免得切換瞬間重建 DOM 卡一下） */
   const zoomRefs = useRef(new Map<number, ReactZoomPanPinchRef>())
   const prevIndex = useRef(index)
   useEffect(() => {
@@ -88,11 +82,9 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
     setScale(1)
   }, [index])
 
-  /* 看過的（含左右相鄰）就一直掛著：滑回去不用重新載入、解碼 */
   const mounted = useRef(new Set<number>())
   for (let i = index - 1; i <= index + 1; i++) mounted.current.add(i)
 
-  // overlayCount 只在掛載期間 ++ 一次，不跟著 index 變，疊層計數才不會抖動
   useEffect(() => {
     nav.overlayCount++
     return () => { nav.overlayCount-- }
@@ -110,8 +102,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
     }
   }, [emblaApi, onClose])
 
-  /* FLIP 進場：initial 從來源卡片位置起跳，由 controls 放大到定位；
-   * 拖曳關閉時也用 controls 把整個內容淡出 */
   useEffect(() => {
     controls.start(
       { x: 0, y: 0, scale: 1, opacity: 1 },
@@ -121,7 +111,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
 
   if (!current) return null
 
-  /* 未縮放時才能拖曳關閉 */
   const canDismiss = !isZoomed
 
   const onDismissEnd = async (_: unknown, info: PanInfo) => {
@@ -142,7 +131,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
     }
   }
 
-  /* fetch blob 下載；CORS 擋下時退回開新分頁 */
   const onDownload = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
@@ -205,7 +193,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
       </div>
 
       <div className="group relative min-h-0 flex-1 overflow-hidden">
-        {/* 每層各管一件事：最外層 FLIP 進場、中間層上下拖曳關閉、embla 左右切換、每張裡的 TransformWrapper 縮放 */}
         <motion.div
           className="size-full overflow-hidden"
           initial={origin ? {
@@ -253,7 +240,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
                         centerZoomedOut
                         smooth
                         disabled={i !== index}
-                        /* 未縮放時停用平移，讓左右切換／拖曳關閉接手 */
                         panning={{ disabled: !isZoomed }}
                         onTransform={(_, state) => { if (i === index) setScale(state.scale) }}
                       >
@@ -320,7 +306,6 @@ export function MediaLightbox({ media, initialIndex, title, entryUrl, origin, on
 
 function NavArrow({ side, label, onClick, children }: {
   side: 'left' | 'right'
-  /** 箭頭只有圖示，螢幕閱讀器靠這個念出用途 */
   label: string
   onClick: (e: React.MouseEvent) => void
   children: React.ReactNode
@@ -332,7 +317,6 @@ function NavArrow({ side, label, onClick, children }: {
       className={cn(
         'absolute top-1/2 center size-10 -translate-y-1/2 rounded-full bg-white/10 text-white',
         'opacity-0 transition-opacity duration-200 hover:bg-white/20 group-hover:opacity-100',
-        // 觸控裝置沒有 hover，改用左右滑動換張
         'pointer-coarse:hidden',
         side === 'left' ? 'left-4' : 'right-4',
       )}

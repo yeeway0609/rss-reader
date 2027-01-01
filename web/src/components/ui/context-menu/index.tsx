@@ -11,9 +11,7 @@ export type MenuItem =
   | {
       type?: 'item'
       label: string
-      /** iconify class 字串或自訂節點 */
       icon?: string | ReactNode
-      /** 例如 "S"、"⇧⌘V" */
       shortcut?: string
       checked?: boolean
       danger?: boolean
@@ -58,7 +56,6 @@ function MenuItemContent({ item }: { item: Extract<MenuItem, { onClick: () => vo
       )}
       <MenuIcon icon={item.icon} />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {/* 有 icon 時右側補等寬佔位讓文字置中對齊 */}
       {item.icon && <span className="size-4 shrink-0" />}
       {item.shortcut && <Kbd wrapButton={false} className="shrink-0">{item.shortcut}</Kbd>}
     </>
@@ -119,12 +116,9 @@ function renderContextItems(items: MenuItem[]) {
   })
 }
 
-/** 選單項目可以直接給陣列，或給函式在打開時才建：列表每一列都掛一個右鍵選單，
- *  平常就把全部選單建好（還要掃一遍所有 feed 組「移動到資料夾」子選單）很浪費 */
 export type MenuItems = MenuItem[] | (() => MenuItem[])
 const resolveItems = (items: MenuItems) => (typeof items === 'function' ? items() : items)
 
-/* 只在選單打開（Content 掛載）時才 render，函式形式的 items 這時才會被呼叫 */
 function ContextItems({ items }: { items: MenuItems }) {
   return <div className="relative">{renderContextItems(resolveItems(items))}</div>
 }
@@ -192,7 +186,6 @@ export function DropdownMenu({ items, children, onOpenChange }: {
     }
     return (
       <>
-        {/* display: contents 不影響版面，只借它接住觸發鈕冒泡上來的點擊 */}
         <div className="contents" onClick={(e) => { e.stopPropagation(); setOpen(true) }}>{children}</div>
         <MobileMenuSheet open={sheetOpen} onOpenChange={setOpen} items={items} />
       </>
@@ -211,15 +204,13 @@ export function DropdownMenu({ items, children, onOpenChange }: {
   )
 }
 
-/* 手機版右鍵選單：長按 500ms 打開底部 sheet。
- * iOS Safari 長按不會發 contextmenu，只能自己計時；Android Chrome 會發，兩邊誰先到都算。
+/* iOS Safari 長按不會發 contextmenu，只能自己計時；Android Chrome 會發，兩邊誰先到都算。
  * 長按觸發後，手指放開補發的 click 要吃掉，不然會順便打開文章 */
 const LONG_PRESS_MS = 500
 const MOVE_TOLERANCE = 10
 
 function LongPressMenu({ items, children }: { items: MenuItems; children: ReactNode }) {
   const [open, setOpen] = useState(false)
-  // 長按觸發時才建選單
   const [resolved, setResolved] = useState<MenuItem[]>([])
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const startRef = useRef<{ x: number; y: number } | null>(null)

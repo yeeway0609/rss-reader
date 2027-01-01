@@ -8,7 +8,6 @@ import { markEntriesRead } from '@/lib/entry-state'
 export function FooterMarkItem({ view, entries }: { view: string; entries: EntrySummary[] }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  // 常駐 footer：是否可按由目前載入的未讀數推導（標完後又載入新未讀可再按）
   const hasUnread = entries.some((e) => !e.read)
 
   const markAbove = () => {
